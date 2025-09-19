@@ -1,0 +1,27 @@
+.idea
+venv/
+.venv/
+dist/
+build/
+.DS_Store
+*.jar
+# Local credentials, generated accounts and private operations
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.key
+*.pem
+/deployment.conf
+/config.yml
+/scripts/*-data.json
+/scripts/nuc_*.py
+/scripts/android_*/
+/scripts/*android*signer*.py
+/scripts/ci-images/
+/scripts/get_agent_token.py
+/.cursor/plans/
+/.codex-attachments/
