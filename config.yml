@@ -4,7 +4,7 @@ docker:
   default_push: false
   expose_port: 8080
   username: ""
-  password: 
+  password: 123456
 server:
   host: 0.0.0.0
   port: 8000
