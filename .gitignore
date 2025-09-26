@@ -5,6 +5,7 @@ dist/
 build/
 .DS_Store
 *.jar
+docker_build/
 # Local credentials, generated accounts and private operations
 .env
 .env.*
