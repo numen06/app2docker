@@ -6,6 +6,7 @@ build/
 .DS_Store
 *.jar
 docker_build/
+/__pycache__
 # Local credentials, generated accounts and private operations
 .env
 .env.*
