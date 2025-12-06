@@ -52,6 +52,7 @@ Thumbs.db
 .cache/
 /backend/__pycache__
 /data/logs
+/data/logs
 # Local credentials, generated accounts and private operations
 .env
 .env.*
