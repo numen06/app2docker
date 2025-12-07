@@ -54,6 +54,7 @@ Thumbs.db
 /data/logs
 /data/logs
 /data
+/data
 # Local credentials, generated accounts and private operations
 .env
 .env.*
