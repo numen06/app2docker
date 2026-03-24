@@ -55,6 +55,7 @@ Thumbs.db
 /data/logs
 /data
 /data
+/.workbuddy
 # Local credentials, generated accounts and private operations
 .env
 .env.*
