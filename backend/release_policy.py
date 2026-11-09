@@ -5,6 +5,7 @@ their claim: retries require a new release number, never an overwritten image.
 """
 from datetime import datetime
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
@@ -36,6 +37,22 @@ def recorded_policy(db_file, git_url, proposed=None):
         raise ValueError('仓库主线规则与持久发布台账不一致')
     return {**(proposed or {}), 'enabled':True, 'mainline':mainline, 'platform':platform,
             'version_file':'VERSION', 'timezone':'Asia/Shanghai', 'immutable':True, 'require_git_tag':True}
+
+
+def approved_dev_target(task, *, git_url, image, tag, commit):
+    """Bind a mutable dev image to one server-approved Git webhook pipeline."""
+    pipeline_id = os.environ.get("APP2DOCKER_DEV_PIPELINE_ID")
+    if (
+        pipeline_id
+        and task.get("pipeline_id") == pipeline_id
+        and task.get("trigger_source") == "webhook"
+        and git_url == os.environ.get("APP2DOCKER_DEV_GIT_URL")
+        and image == os.environ.get("APP2DOCKER_DEV_IMAGE")
+        and tag == "dev"
+        and re.fullmatch(r"[0-9a-f]{40}", commit)
+    ):
+        return image.rsplit("/", 1)[-1]
+    return None
 
 
 def validate_release(policy, *, source_dir, source_mode, branch, git_tag, commit, images, build_args=None, dockerfile_name=None):

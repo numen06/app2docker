@@ -2909,6 +2909,7 @@ class BuildManager:
         config_overrides = config_overrides or {}
         build_args = {}
         platforms = []
+        dev_target = None
         # 兼容场景：页面选择多阶段模式但仅选了一个服务时，实际会走单服务构建分支。
         # 此时应优先使用该服务在 service_push_config 中的镜像名/标签，避免出现
         # push 到 registry/namespace（缺少镜像名）导致本地 tag 不存在。
@@ -3161,6 +3162,7 @@ class BuildManager:
             )
 
             actual_branch = branch or ""
+            checked_out_branch = None
             commit_hash = source_commit or ""
             if source_mode != "local":
                 try:
@@ -3187,6 +3189,7 @@ class BuildManager:
                         ref_name = ref_result.stdout.strip()
                         if ref_name and ref_name != "HEAD":
                             actual_branch = ref_name
+                            checked_out_branch = ref_name
                 except Exception as e:
                     log(f"⚠️ 获取 Git 引用信息失败: {e}\n")
 
@@ -3258,7 +3261,9 @@ class BuildManager:
                     push_mode = merged["push_mode"]
 
                 # A profile cannot bypass the repository's common release policy.
-                from backend.release_policy import validate_release, claim_release, recorded_policy
+                from backend.release_policy import (
+                    approved_dev_target, claim_release, recorded_policy, validate_release,
+                )
                 from backend.database import DB_FILE
                 common_path = os.path.join(actual_clone_dir, '.app2docker.yaml')
                 common_config = {}
@@ -3274,9 +3279,27 @@ class BuildManager:
                             output_images.append(service_config.get('imageName', image_name + '-' + service) + ':' + service_config.get('tag', tag))
                 elif should_push:
                     output_images.append(image_name + ':' + tag)
+                if (
+                    policy and source_mode == "git" and effective_git_ref_type == "branch"
+                    and checked_out_branch == "dev" and not profile_tag_name
+                    and should_push and use_project_dockerfile
+                    and f"{image_name}:{tag}" in output_images
+                    and os.environ.get("APP2DOCKER_DEV_PIPELINE_ID")
+                ):
+                    dev_target = approved_dev_target(
+                        self.task_manager.get_task(task_id), git_url=git_url,
+                        image=image_name, tag=tag, commit=commit_hash,
+                    )
+                if dev_target:
+                    if dev_target not in (selected_services or []):
+                        raise ValueError("开发镜像配置缺少指定的 Dockerfile 构建阶段")
+                    selected_services = [dev_target]
+                    service_push_config = {dev_target: (service_push_config or {}).get(dev_target, {})}
+                    push_mode = "single"
+                    log(f"✅ 开发镜像仅构建和推送 {image_name}:{tag}（阶段 {dev_target}）")
                 proof = validate_release(policy, source_dir=actual_clone_dir, source_mode=source_mode,
                     branch=actual_branch or branch, git_tag=profile_tag_name, commit=commit_hash,
-                    images=output_images, build_args=build_args, dockerfile_name=dockerfile_name) if output_images else None
+                    images=output_images, build_args=build_args, dockerfile_name=dockerfile_name) if output_images and not dev_target else None
                 if proof:
                     remote_head = subprocess.run(['git', '-C', actual_clone_dir, 'ls-remote', 'origin',
                         'refs/heads/' + proof['mainline']], capture_output=True, text=True, timeout=60)
@@ -4178,6 +4201,8 @@ logs/
                         "dockerfile": dockerfile_relative,
                         "buildargs": build_args,
                     }
+                    if dev_target:
+                        build_kwargs["target"] = dev_target
                     if platforms:
                         build_kwargs["platforms"] = platforms
                         log(f"🌐 目标平台: {', '.join(platforms)}\n")
