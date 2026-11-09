@@ -2988,9 +2988,8 @@ class BuildManager:
         except Exception as e:
             print(f"⚠️ 更新任务状态失败: {e}")
 
-        reg_team_id, reg_user_id = self._registry_scope_for_task(task_id)
-
         try:
+            reg_team_id, reg_user_id = self._registry_scope_for_task(task_id)
             log(f"🚀 开始从 Git 源码构建: {git_url}\n")
 
             # 打印构建配置信息（过滤敏感信息）

@@ -4,7 +4,6 @@ import os
 import uuid
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker, scoped_session
-from sqlalchemy.pool import StaticPool
 import threading
 import sqlite3
 
@@ -20,11 +19,10 @@ connect_args = {
 }
 
 # 创建数据库引擎
-# 使用 StaticPool 和 check_same_thread=False 以支持多线程
+# 文件数据库使用默认 QueuePool，并发会话各自借用连接。
 engine = create_engine(
     DB_URL,
     connect_args=connect_args,
-    poolclass=StaticPool,
     echo=False,  # 设置为 True 可以查看 SQL 语句
     pool_pre_ping=True,  # 连接前ping，检测连接是否有效
 )
