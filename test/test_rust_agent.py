@@ -102,3 +102,30 @@ def test_admin_local_summary_has_no_credentials_or_team_hosts():
     assert local_agent.admin_summary([host], is_admin=True) == {
         "status": "online", "last_heartbeat": None, "version": "3.1.0", "deploy_enabled": False,
     }
+
+
+def test_offline_check_never_invokes_docker_or_prints_config(tmp_path):
+    import subprocess
+
+    binary = shutil.which(os.environ.get("A2D_AGENT_BIN", "app2docker-agent"))
+    if not binary:
+        pytest.skip("Build agent or set A2D_AGENT_BIN to run offline check")
+    sentinel = tmp_path / "called"
+    docker = tmp_path / "docker"
+    docker.write_text("#!/bin/sh\n: > called\n")
+    docker.chmod(0o700)
+    messages = [
+        {"deploy_config": {"deploy_mode": "docker_run", "command": "-d -e KEY=PRIVATE app:v1"},
+         "registry_auth": {"username": "qa", "password": "PRIVATE", "registry": "registry.invalid"}},
+        {"deploy_config": {"command": "docker run demo && echo PRIVATE"}},
+        {"deploy_config": {"steps": [{"command": "-d web"}, {"command": "-d api"}]}},
+    ]
+    process = subprocess.run([os.path.abspath(binary), "--check-config"], cwd=tmp_path,
+                             env={"PATH": str(tmp_path), "AGENT_ALLOW_DEPLOY": "1"},
+                             input="".join(json.dumps(row) + "\n" for row in messages),
+                             timeout=10, capture_output=True, text=True)
+    assert process.returncode != 0 and not sentinel.exists()
+    assert "PRIVATE" not in process.stdout + process.stderr
+    assert [json.loads(line) for line in process.stdout.splitlines()] == [
+        {"valid": True, "steps": 1}, {"valid": False}, {"valid": True, "steps": 2},
+    ]
