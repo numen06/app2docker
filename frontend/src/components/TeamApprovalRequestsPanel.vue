@@ -22,13 +22,13 @@
       </template>
     </PageToolbar>
 
-    <div v-if="loading && !requests.length" class="flex justify-center py-12 text-slate-500">
+    <div v-if="loading && !requests.length" class="flex justify-center py-12 text-muted-foreground">
       <AppIcon name="spinner" class="mr-2" spin /> 加载中...
     </div>
 
     <EmptyState v-else-if="!requests.length" message="暂无团队申请" icon="inbox" />
 
-    <div v-else class="overflow-x-auto rounded-lg border border-slate-200">
+    <div v-else class="overflow-x-auto rounded-lg border border-border">
       <Table>
         <TableHeader>
           <TableRow>
@@ -45,8 +45,8 @@
           <TableRow v-for="item in requests" :key="item.request_id">
             <TableCell>
               <div class="max-w-md">
-                <div class="font-medium text-slate-900">{{ item.title || "-" }}</div>
-                <div v-if="isImageRequest(item)" class="mt-1 text-xs text-slate-500">
+                <div class="font-medium text-foreground">{{ item.title || "-" }}</div>
+                <div v-if="isImageRequest(item)" class="mt-1 text-xs text-muted-foreground">
                   <code>{{ imageRequestSummary(item) }}</code>
                 </div>
               </div>
@@ -60,7 +60,7 @@
               </div>
             </TableCell>
             <TableCell>{{ userLabel(item.reviewed_by_username, item.reviewed_by) }}</TableCell>
-            <TableCell class="text-sm text-slate-500">
+            <TableCell class="text-sm text-muted-foreground">
               <div>{{ formatTime(item.created_at) }}</div>
               <div v-if="item.reviewed_at" class="text-xs">审核 {{ formatTime(item.reviewed_at) }}</div>
             </TableCell>
@@ -86,36 +86,36 @@
       <div v-if="selected" class="space-y-4 text-sm">
         <div class="grid gap-3 sm:grid-cols-2">
           <div>
-            <div class="text-xs text-slate-500">类型</div>
+            <div class="text-xs text-muted-foreground">类型</div>
             <div class="font-medium">{{ requestTypeLabel(selected.request_type) }}</div>
           </div>
           <div>
-            <div class="text-xs text-slate-500">状态</div>
+            <div class="text-xs text-muted-foreground">状态</div>
             <Badge :variant="statusVariant(selected.status)">{{ statusLabel(selected.status) }}</Badge>
           </div>
           <div>
-            <div class="text-xs text-slate-500">申请人</div>
+            <div class="text-xs text-muted-foreground">申请人</div>
             <div>{{ userLabel(selected.requested_by_username, selected.requested_by) }}</div>
           </div>
           <div>
-            <div class="text-xs text-slate-500">审核人</div>
+            <div class="text-xs text-muted-foreground">审核人</div>
             <div>{{ userLabel(selected.reviewed_by_username, selected.reviewed_by) }}</div>
           </div>
         </div>
 
-        <div v-if="isImageRequest(selected)" class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+        <div v-if="isImageRequest(selected)" class="rounded-lg border border-border bg-muted/50 p-3">
           <dl class="grid gap-2 sm:grid-cols-[7rem_1fr]">
-            <dt class="text-slate-500">源仓库</dt>
+            <dt class="text-muted-foreground">源仓库</dt>
             <dd>{{ sourceRegistryFor(selected.payload) }}</dd>
-            <dt class="text-slate-500">源镜像</dt>
+            <dt class="text-muted-foreground">源镜像</dt>
             <dd><code>{{ sourceImageFor(selected) }}</code></dd>
-            <dt class="text-slate-500">目标仓库</dt>
+            <dt class="text-muted-foreground">目标仓库</dt>
             <dd>{{ targetRegistryFor(selected.payload) }}</dd>
-            <dt class="text-slate-500">目标镜像</dt>
+            <dt class="text-muted-foreground">目标镜像</dt>
             <dd><code>{{ targetImageFor(selected) }}</code></dd>
-            <dt class="text-slate-500">允许覆盖</dt>
+            <dt class="text-muted-foreground">允许覆盖</dt>
             <dd>{{ selected.payload?.allow_overwrite ? "是" : "否" }}</dd>
-            <dt v-if="selected.result?.migration_task_id" class="text-slate-500">迁移任务</dt>
+            <dt v-if="selected.result?.migration_task_id" class="text-muted-foreground">迁移任务</dt>
             <dd v-if="selected.result?.migration_task_id">
               <code>{{ selected.result.migration_task_id }}</code>
             </dd>
@@ -123,7 +123,7 @@
         </div>
 
         <div v-else>
-          <div class="mb-1 text-xs text-slate-500">Payload</div>
+          <div class="mb-1 text-xs text-muted-foreground">Payload</div>
           <pre class="max-h-80 overflow-auto rounded-md bg-slate-950 p-3 text-xs text-slate-100">{{ prettyJson(selected.payload) }}</pre>
         </div>
 

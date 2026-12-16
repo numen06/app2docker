@@ -42,7 +42,7 @@
         <p v-else-if="!isNew && projectTypeChanged" class="text-xs text-sky-700">
           <AppIcon  name="info-circle" /> 修改项目类型后，模板将移动到新目录
         </p>
-        <p v-else class="text-xs text-slate-500">
+        <p v-else class="text-xs text-muted-foreground">
           <AppIcon  name="lightbulb" /> 请从下拉列表中选择项目类型
         </p>
       </div>
@@ -54,7 +54,7 @@
         <AppIcon  name="upload" /> 从文件加载
       </Button>
     </div>
-    <input
+    <UiInput
       ref="fileInput"
       type="file"
       class="hidden"

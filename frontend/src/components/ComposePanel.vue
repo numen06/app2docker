@@ -1,29 +1,15 @@
 <template>
   <div class="compose-panel">
-    <div class="mb-4 inline-flex w-full rounded-lg border border-slate-200 bg-slate-50 p-1">
-      <button
-        type="button"
-        class="flex-1 rounded-md px-4 py-2 text-sm font-medium transition"
-        :class="inputMode === 'file' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
-        @click="inputMode = 'file'"
-      >
-        <AppIcon  name="file-upload" class="mr-1" /> 上传文件
-      </button>
-      <button
-        type="button"
-        class="flex-1 rounded-md px-4 py-2 text-sm font-medium transition"
-        :class="inputMode === 'text' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
-        @click="inputMode = 'text'"
-      >
-        <AppIcon  name="edit" class="mr-1" /> 文本输入
-      </button>
-    </div>
+    <UiTabs class="mb-4" v-model="inputMode" :items="[
+        { value: 'file', label: '上传文件', icon: 'file-upload' },
+        { value: 'text', label: '文本输入', icon: 'edit' }
+      ]" />
 
     <div class="mb-4">
-      <input
+      <UiInput
         v-if="inputMode === 'file'"
         type="file"
-        class="block w-full text-sm text-slate-600 file:mr-4 file:rounded-md file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-blue-700"
+        class="block w-full text-sm text-muted-foreground file:mr-4 file:rounded-md file:border-0 file:bg-primary/5 file:px-4 file:py-2 file:text-sm file:font-medium file:text-primary"
         accept=".yml,.yaml,.YML,.YAML,.txt"
         @change="handleFileChange"
       />
@@ -37,7 +23,7 @@
         :extensions="extensions"
         placeholder="粘贴 docker-compose.yml 内容..."
       />
-      <p class="mt-1 text-xs text-slate-500">自动提取镜像列表</p>
+      <p class="mt-1 text-xs text-muted-foreground">自动提取镜像列表</p>
     </div>
 
     <Button type="button" class="mb-4 w-full" :disabled="parsing" @click="parseCompose">
@@ -47,12 +33,12 @@
 
     <div v-if="images.length > 0" class="mt-3">
       <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <span class="text-sm text-slate-500">共 {{ images.length }} 个镜像</span>
+        <span class="text-sm text-muted-foreground">共 {{ images.length }} 个镜像</span>
         <div class="flex flex-wrap items-center gap-2">
-          <label class="flex items-center gap-2 text-sm text-slate-700">
-            <input v-model="selectAll" type="checkbox" class="h-4 w-4 rounded border-slate-300" @change="toggleSelectAll" />
+          <UiLabel class="flex items-center gap-2 text-sm text-foreground">
+            <UiCheckbox v-model="selectAll" type="checkbox" class="h-4 w-4 rounded border-input" @change="toggleSelectAll" />
             全选
-          </label>
+          </UiLabel>
           <NativeSelect v-model="compress" class="h-9 w-auto">
             <option value="none">tar</option>
             <option value="gzip">tar.gz</option>
@@ -65,9 +51,9 @@
         </div>
       </div>
 
-      <div class="max-h-[300px] overflow-y-auto rounded-lg border border-slate-200">
+      <div class="max-h-[300px] overflow-y-auto rounded-lg border border-border">
         <Table>
-          <TableHeader class="sticky top-0 bg-slate-50">
+          <TableHeader class="sticky top-0 bg-muted/50">
             <TableRow>
               <TableHead class="w-8"></TableHead>
               <TableHead>服务</TableHead>
@@ -78,7 +64,7 @@
           <TableBody>
             <TableRow v-for="(img, index) in images" :key="index">
               <TableCell>
-                <input v-model="img.selected" type="checkbox" class="h-4 w-4 rounded border-slate-300" />
+                <UiCheckbox v-model="img.selected" type="checkbox" class="h-4 w-4 rounded border-input" />
               </TableCell>
               <TableCell>{{ img.service }}</TableCell>
               <TableCell>{{ img.image }}{{ img.tag && img.tag !=="latest" ?":" + img.tag :"" }}</TableCell>
@@ -102,7 +88,7 @@
             当前: <code>{{ currentExporting.image }}{{ currentExporting.tag && currentExporting.tag !=="latest" ?":" + currentExporting.tag :"" }}</code>
             <span v-if="exportProgress.total > 1"> ({{ exportProgress.current }}/{{ exportProgress.total }})</span>
           </div>
-          <p class="mt-1 text-xs text-slate-600">
+          <p class="mt-1 text-xs text-muted-foreground">
             <AppIcon  name="info-circle" /> 任务创建后，请到「导出任务」标签页查看进度和下载文件
           </p>
         </div>

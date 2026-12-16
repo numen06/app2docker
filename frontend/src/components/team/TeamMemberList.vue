@@ -1,14 +1,14 @@
 <template>
-  <div class="rounded-lg border border-slate-200 bg-white shadow-sm">
-    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+  <div class="rounded-lg border border-border bg-background shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
       <div>
-        <h3 class="font-semibold text-slate-900">成员列表</h3>
-        <p v-if="!teamStore.canManageTeam" class="mt-0.5 text-xs text-slate-500">
+        <h3 class="font-semibold text-foreground">成员列表</h3>
+        <p v-if="!teamStore.canManageTeam" class="mt-0.5 text-xs text-muted-foreground">
           普通成员仅可查看，无法邀请或变更角色。
         </p>
         <p
           v-else-if="teamStore.canManageTeam && !teamStore.canAssignTeamAdmin"
-          class="mt-0.5 text-xs text-slate-500"
+          class="mt-0.5 text-xs text-muted-foreground"
         >
           管理员可邀请与移除普通成员；任命管理员仅所有者可操作。
         </p>
@@ -19,7 +19,7 @@
       </Button>
     </div>
     <div class="p-4">
-      <div v-if="loading" class="py-8 text-center text-sm text-slate-500">加载中…</div>
+      <div v-if="loading" class="py-8 text-center text-sm text-muted-foreground">加载中…</div>
       <div v-else-if="error" class="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
         {{ error }}
       </div>
@@ -29,21 +29,21 @@
         <div
           v-for="m in members"
           :key="m.user_id"
-          class="rounded-lg border border-slate-200 bg-slate-50/50 p-3"
+          class="rounded-lg border border-border bg-slate-50/50 p-3"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0 flex-1">
-              <div class="font-medium text-slate-900">{{ m.username }}</div>
-              <div class="mt-0.5 truncate text-xs text-slate-500">{{ m.email ||"—" }}</div>
+              <div class="font-medium text-foreground">{{ m.username }}</div>
+              <div class="mt-0.5 truncate text-xs text-muted-foreground">{{ m.email ||"—" }}</div>
             </div>
             <span
               v-if="!canManageMemberRow(m)"
-              class="shrink-0 text-sm text-slate-600"
+              class="shrink-0 text-sm text-muted-foreground"
             >{{ roleLabel(m.role) }}</span>
           </div>
           <div
             v-if="canManageMemberRow(m)"
-            class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3"
+            class="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3"
           >
             <NativeSelect
               v-if="showRoleDropdown(m)"
@@ -54,7 +54,7 @@
               <option value="member">成员</option>
               <option v-if="teamStore.canAssignTeamAdmin" value="admin">管理员</option>
             </NativeSelect>
-            <span v-else class="text-sm text-slate-600">{{ roleLabel(m.role) }}</span>
+            <span v-else class="text-sm text-muted-foreground">{{ roleLabel(m.role) }}</span>
             <Button
               variant="destructive"
               size="sm"
@@ -105,7 +105,7 @@
                 >
                   移除
                 </Button>
-                <span v-else class="text-xs text-slate-400">—</span>
+                <span v-else class="text-xs text-muted-foreground">—</span>
               </TableCell>
             </TableRow>
           </TableBody>

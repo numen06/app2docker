@@ -1,31 +1,18 @@
-<template>
-  <input
-    :class="cn(
-        'flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-50',
-        $attrs.class ?? ''
-      )"
-    :value="modelValue"
-    @input="onInput"
-    v-bind="inputAttrs"
-  />
-</template>
-
-<script setup>
-import { computed, useAttrs } from "vue";
-import { cn } from "@/lib/utils";
-
-defineOptions({ inheritAttrs: false });
-
-const modelValue = defineModel({ type: [String, Number], default:"" });
-
-const attrs = useAttrs();
-const inputAttrs = computed(() => {
-  const { class: _class, ...rest } = attrs;
-  return rest;
-});
-
-function onInput(event) {
-  modelValue.value = event.target.value;
-}
-</script>
-
+<script setup>
+import {ref} from "vue";
+import {cn} from "@/lib/utils";
+defineOptions({inheritAttrs:false});
+const props=defineProps({type:{type:String,default:"text"}});
+const model=defineModel();
+const el=ref();
+defineExpose({
+  click:()=>el.value?.click(),focus:()=>el.value?.focus(),select:()=>el.value?.select(),
+  get value(){return el.value?.value},set value(v){if(el.value)el.value.value=v},
+});
+</script>
+<template>
+  <input v-if="props.type==='file'" ref="el" type="file" v-bind="$attrs"
+    :class="cn('w-full rounded-md border border-input px-3 py-2 text-sm file:mr-3 file:font-medium',$attrs.class)"/>
+  <input v-else-if="model===undefined && 'value' in $attrs" ref="el" :type="type" v-bind="$attrs" :class="cn('shadcn-field',$attrs.class)"/>
+  <input v-else ref="el" v-model="model" :type="type" v-bind="$attrs" :class="cn('shadcn-field',$attrs.class)"/>
+</template>

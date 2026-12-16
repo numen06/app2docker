@@ -1,9 +1,9 @@
 <template>
-  <div class="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
+  <div class="flex min-h-screen items-center justify-center bg-muted/50 px-4 py-12">
     <Card class="w-full max-w-lg shadow-lg shadow-slate-200/70">
       <CardHeader class="pb-4 text-center">
         <div class="mb-2 flex justify-center">
-          <AppIcon  name="people-group" class="text-4xl text-blue-600" />
+          <AppIcon  name="people-group" class="text-4xl text-primary" />
         </div>
         <CardTitle class="text-center">加入或创建团队</CardTitle>
         <CardDescription>
@@ -11,31 +11,10 @@
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div
-          v-if="!activeInviteFromQuery"
-          class="mb-4 flex rounded-lg border border-slate-200 p-1"
-        >
-          <button
-            type="button"
-            class="flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors"
-            :class="mode === 'create'
-                ? 'bg-blue-600 text-white'
-                : 'text-slate-600 hover:bg-slate-100'"
-            @click="mode = 'create'"
-          >
-            创建团队
-          </button>
-          <button
-            type="button"
-            class="flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors"
-            :class="mode === 'join'
-                ? 'bg-blue-600 text-white'
-                : 'text-slate-600 hover:bg-slate-100'"
-            @click="mode = 'join'"
-          >
-            加入团队
-          </button>
-        </div>
+        <UiTabs v-if="!activeInviteFromQuery" class="mb-4" v-model="mode" :items="[
+        { value: 'create', label: '创建团队', icon: 'plus' },
+        { value: 'join', label: '加入团队', icon: 'users' }
+      ]" />
 
         <form v-if="mode === 'create'" class="space-y-4" @submit.prevent="createTeam">
           <div class="space-y-2">
@@ -58,7 +37,7 @@
         </form>
 
         <template v-else>
-          <div v-if="previewLoading" class="py-8 text-center text-sm text-slate-500">
+          <div v-if="previewLoading" class="py-8 text-center text-sm text-muted-foreground">
             <AppIcon  name="spinner" class="mr-2" spin />正在加载邀请信息…
           </div>
 
@@ -82,19 +61,19 @@
             v-else-if="invitePreview?.status === 'valid'"
             class="space-y-4"
           >
-            <div class="rounded-md border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700">
+            <div class="rounded-md border border-border bg-muted/50 px-3 py-3 text-sm text-foreground">
               <p>
                 邀请加入团队：<strong>{{ invitePreview.team_name }}</strong>
               </p>
-              <p class="mt-1 text-slate-600">
+              <p class="mt-1 text-muted-foreground">
                 加入后角色：{{ roleLabel(invitePreview.invite_role) }}
               </p>
             </div>
             <Button type="button" class="w-full" :disabled="loading" @click="acceptInvite">
               {{ loading ?"加入中…" :"接受邀请并进入" }}
             </Button>
-            <details v-if="!activeInviteFromQuery" class="text-sm text-slate-500">
-              <summary class="cursor-pointer hover:text-slate-700">手动粘贴邀请链接</summary>
+            <details v-if="!activeInviteFromQuery" class="text-sm text-muted-foreground">
+              <summary class="cursor-pointer hover:text-foreground">手动粘贴邀请链接</summary>
               <form class="mt-3 space-y-2" @submit.prevent="joinTeamManual">
                 <Input
                   v-model="inviteToken"
@@ -157,7 +136,7 @@
                 placeholder="粘贴邀请链接，或直接打开管理员发来的链接"
                 required
               />
-              <p class="text-xs text-slate-500">
+              <p class="text-xs text-muted-foreground">
                 支持完整邀请链接；登录后即可接受邀请加入团队。
               </p>
             </div>
@@ -169,7 +148,7 @@
 
         <div
           v-if="infoMessage"
-          class="mt-4 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800"
+          class="mt-4 rounded-md border border-blue-200 bg-primary/5 px-3 py-2 text-sm text-blue-800"
         >
           {{ infoMessage }}
         </div>
@@ -181,10 +160,10 @@
           {{ error }}
         </div>
 
-        <p v-if="showBackLink" class="mt-4 text-center text-sm text-slate-500">
+        <p v-if="showBackLink" class="mt-4 text-center text-sm text-muted-foreground">
           <RouterLink
             :to="backLinkTo"
-            class="font-medium text-blue-600 hover:text-blue-700"
+            class="font-medium text-primary hover:text-primary"
           >
             {{ backLinkLabel }}
           </RouterLink>
@@ -192,12 +171,12 @@
 
         <p
           v-if="authStore.isGlobalAdmin"
-          class="mt-4 text-center text-sm text-slate-500"
+          class="mt-4 text-center text-sm text-muted-foreground"
         >
           您是系统管理员，可
           <RouterLink
             to="/app/dashboard"
-            class="font-medium text-blue-600 hover:text-blue-700"
+            class="font-medium text-primary hover:text-primary"
           >
             跳过并进入系统后台
           </RouterLink>

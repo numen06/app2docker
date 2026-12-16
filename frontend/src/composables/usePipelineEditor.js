@@ -6,7 +6,7 @@ import { javascript } from "@codemirror/legacy-modes/mode/javascript";
 import { oneDark } from "@codemirror/theme-one-dark";
 import axios from "axios";
 import { filePayload, isFileCI } from "@/utils/fileCI";
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from "vue";
 import { copyToClipboard } from "@/utils/clipboard.js";
 import { getDockerfilesWithCache } from "@/utils/dockerfileCache.js";
 import {
@@ -186,6 +186,9 @@ const formData = ref({
   resource_package_configs: [], // 资源包配置
 });
 
+const lookups = new AbortController();
+onScopeDispose(() => lookups.abort());
+
 onMounted(() => {
   loadProjectTypes();
   loadTemplates();
@@ -197,9 +200,10 @@ onMounted(() => {
 
 async function loadGitSources() {
   try {
-    const res = await axios.get("/api/git-sources");
+    const res = await axios.get("/api/git-sources", { signal: lookups.signal });
     gitSources.value = res.data.sources || [];
   } catch (error) {
+    if (axios.isCancel(error)) return;
     console.error("加载数据源列表失败:", error);
   }
 }
@@ -671,27 +675,30 @@ async function fetchPipelineNames() {
 
 async function loadTemplates() {
   try {
-    const res = await axios.get("/api/list-templates");
+    const res = await axios.get("/api/list-templates", { signal: lookups.signal });
     templates.value = res.data || [];
   } catch (error) {
+    if (axios.isCancel(error)) return;
     console.error("加载模板列表失败:", error);
   }
 }
 
 async function loadRegistries() {
   try {
-    const res = await axios.get("/api/registries");
+    const res = await axios.get("/api/registries", { signal: lookups.signal });
     registries.value = res.data.registries || [];
   } catch (error) {
+    if (axios.isCancel(error)) return;
     console.error("加载仓库列表失败:", error);
   }
 }
 
 async function loadDeployTasks() {
   try {
-    const res = await axios.get("/api/deploy-tasks");
+    const res = await axios.get("/api/deploy-tasks", { signal: lookups.signal });
     deployTaskList.value = res.data.tasks || [];
   } catch (error) {
+    if (axios.isCancel(error)) return;
     console.error("加载部署任务列表失败:", error);
   }
 }
@@ -2500,7 +2507,7 @@ function resourcePackagePathPlaceholder() {
 // 加载资源包列表
 async function loadResourcePackages() {
   try {
-    const res = await axios.get("/api/resource-packages");
+    const res = await axios.get("/api/resource-packages", { signal: lookups.signal });
     resourcePackages.value = res.data.packages || [];
 
     // 编辑模式下：确保已保存的资源包配置中的 target_path 有默认值
@@ -2515,6 +2522,7 @@ async function loadResourcePackages() {
       });
     }
   } catch (error) {
+    if (axios.isCancel(error)) return;
     console.error("加载资源包列表失败:", error);
   }
 }

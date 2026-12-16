@@ -1,8 +1,8 @@
 <template>
   <div v-if="resourceId" class="space-y-4">
     <div>
-      <h4 class="text-sm font-semibold text-slate-900">成员权限</h4>
-      <p class="mt-1 text-xs text-slate-500">
+      <h4 class="text-sm font-semibold text-foreground">成员权限</h4>
+      <p class="mt-1 text-xs text-muted-foreground">
         为当前资源指定团队成员的访问级别（查看 / 运行 / 编辑 / 管理员）。
       </p>
     </div>
@@ -41,19 +41,19 @@
         </Button>
       </div>
 
-      <div v-if="permLoading" class="text-sm text-slate-500">加载权限…</div>
+      <div v-if="permLoading" class="text-sm text-muted-foreground">加载权限…</div>
       <ul
         v-else
-        class="divide-y divide-slate-100 rounded-md border border-slate-200"
+        class="divide-y divide-border rounded-md border border-border"
       >
         <li
           v-for="row in resourceMembers"
           :key="row.user_id"
           class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
         >
-          <span class="font-medium text-slate-800">{{ row.username }}</span>
+          <span class="font-medium text-foreground">{{ row.username }}</span>
           <div class="flex items-center gap-2">
-            <span class="text-slate-600">{{ permLabel(row.permission) }}</span>
+            <span class="text-muted-foreground">{{ permLabel(row.permission) }}</span>
             <Button
               type="button"
               size="sm"
@@ -67,14 +67,14 @@
         </li>
         <li
           v-if="!resourceMembers.length"
-          class="px-3 py-4 text-center text-slate-500"
+          class="px-3 py-4 text-center text-muted-foreground"
         >
           暂无单独设置的成员权限
         </li>
       </ul>
       <p v-if="permError" class="text-sm text-amber-700">{{ permError }}</p>
     </div>
-    <p v-else class="text-sm text-slate-500">
+    <p v-else class="text-sm text-muted-foreground">
       您对该资源无管理员权限，无法管理成员。
     </p>
   </div>

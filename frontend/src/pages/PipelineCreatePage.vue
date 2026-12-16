@@ -8,54 +8,52 @@
         <div class="pipeline-create-toolbar__meta min-w-0">
           <p class="pipeline-create-toolbar__name">新建流水线</p>
           <p class="pipeline-create-toolbar__hint">
-            先选择 Git 仓库，再填写流水线名称；创建后可继续完善 Dockerfile、Webhook 等
+            选择构建方式和 Git 仓库，创建后可配置自动触发
           </p>
         </div>
       </div>
     </div>
 
-    <StepsIndicator
-      class-name="mb-4"
+    <Stepper
       :steps="wizardSteps"
       :current-step="currentStep"
-      :allow-jump-ahead="false"
       @step-click="goToStep"
     />
 
     <div class="step-content">
       <div v-if="currentStep === 1" class="step-panel">
         <h5 class="step-panel__title">
-          <AppIcon name="code-branch" class="text-blue-600" /> 步骤 1：Git 仓库
+          <AppIcon name="code-branch" class="text-primary" /> 步骤 1：Git 仓库
         </h5>
         <PipelineCreateStepGit />
       </div>
 
       <div v-else-if="currentStep === 2" class="step-panel">
         <h5 class="step-panel__title">
-          <AppIcon name="info-circle" class="text-blue-600" /> 步骤 2：基本信息
+          <AppIcon name="info-circle" class="text-primary" /> 步骤 2：基本信息
         </h5>
 
         <div class="build-summary-card mb-4">
           <div class="build-summary-card__header">
             <h6 class="mb-0">
-              <AppIcon name="code-branch" class="text-blue-600" /> 已选 Git 仓库
+              <AppIcon name="code-branch" class="text-primary" /> 已选 Git 仓库
             </h6>
           </div>
           <div class="build-summary-card__body">
             <dl class="build-summary-grid">
               <div class="build-summary-grid__item build-summary-grid__item--full">
-                <dt class="text-xs font-medium text-slate-500">Git 仓库</dt>
-                <dd class="break-all text-sm text-slate-900">{{ summaryGitLabel }}</dd>
+                <dt class="text-xs font-medium text-muted-foreground">Git 仓库</dt>
+                <dd class="break-all text-sm text-foreground">{{ summaryGitLabel }}</dd>
               </div>
               <div class="build-summary-grid__item">
-                <dt class="text-xs font-medium text-slate-500">分支</dt>
-                <dd class="text-sm text-slate-900">
+                <dt class="text-xs font-medium text-muted-foreground">分支</dt>
+                <dd class="text-sm text-foreground">
                   {{ summaryBranchLabel }}
                 </dd>
               </div>
               <div class="build-summary-grid__item">
-                <dt class="text-xs font-medium text-slate-500">Tag 构建</dt>
-                <dd class="text-sm text-slate-900">
+                <dt class="text-xs font-medium text-muted-foreground">Tag 构建</dt>
+                <dd class="text-sm text-foreground">
                   {{ formData.tag_build_enabled ? "已启用" : "未启用" }}
                 </dd>
               </div>
@@ -63,26 +61,22 @@
           </div>
         </div>
 
-        <PipelineFormEditor section="basic" />
+        <PipelineFormEditor section="basic" creating />
       </div>
 
-      <div v-else-if="currentStep === 3 && isFileCI(formData)" class="step-panel">
-        <h5 class="step-panel__title">文件构建 · {{ fileModes[formData.project_type] }}</h5>
-        <p class="text-sm text-slate-600">{{ formData.workflow_path || "dev" }} · 由 NUC 执行，制品保存在构建历史中，发布关闭。</p>
-      </div>
-      <div v-else-if="currentStep === 3" class="step-panel">
+      <div v-else-if="currentStep === 3 && !isFileCI(formData)" class="step-panel">
         <h5 class="step-panel__title">
-          <AppIcon name="layer-group" class="text-blue-600" /> 步骤 3：服务模式
+          <AppIcon name="layer-group" class="text-primary" /> 步骤 3：服务模式
         </h5>
-        <p class="mb-3 text-sm text-slate-500">
+        <p class="mb-3 text-sm text-muted-foreground">
           系统将根据仓库中的 Dockerfile 自动判断单应用或多阶段（多服务）构建。
         </p>
         <PipelineCreateStepPushMode />
       </div>
 
-      <div v-else-if="currentStep === 4" class="step-panel">
+      <div v-else-if="currentStep === wizardSteps.length" class="step-panel">
         <h5 class="step-panel__title">
-          <AppIcon name="check-circle" class="text-green-600" /> 步骤 4：确认创建
+          <AppIcon name="check-circle" class="text-green-600" /> 步骤 {{ currentStep }} · 确认创建
         </h5>
 
         <div class="build-summary-card">
@@ -92,43 +86,43 @@
           <div class="build-summary-card__body">
             <dl class="build-summary-grid">
               <div class="build-summary-grid__item">
-                <dt class="text-xs font-medium text-slate-500">流水线名称</dt>
-                <dd class="text-sm text-slate-900">{{ formData.name || "—" }}</dd>
+                <dt class="text-xs font-medium text-muted-foreground">流水线名称</dt>
+                <dd class="text-sm text-foreground">{{ formData.name || "—" }}</dd>
               </div>
               <div class="build-summary-grid__item">
-                <dt class="text-xs font-medium text-slate-500">描述</dt>
-                <dd class="text-sm text-slate-900">{{ formData.description || "（无）" }}</dd>
+                <dt class="text-xs font-medium text-muted-foreground">描述</dt>
+                <dd class="text-sm text-foreground">{{ formData.description || "（无）" }}</dd>
               </div>
               <div class="build-summary-grid__item build-summary-grid__item--full">
-                <dt class="text-xs font-medium text-slate-500">Git 仓库</dt>
-                <dd class="break-all text-sm text-slate-900">{{ summaryGitLabel }}</dd>
+                <dt class="text-xs font-medium text-muted-foreground">Git 仓库</dt>
+                <dd class="break-all text-sm text-foreground">{{ summaryGitLabel }}</dd>
               </div>
               <div class="build-summary-grid__item">
-                <dt class="text-xs font-medium text-slate-500">分支</dt>
-                <dd class="text-sm text-slate-900">{{ summaryBranchLabel }}</dd>
+                <dt class="text-xs font-medium text-muted-foreground">分支</dt>
+                <dd class="text-sm text-foreground">{{ summaryBranchLabel }}</dd>
               </div>
               <div class="build-summary-grid__item">
-                <dt class="text-xs font-medium text-slate-500">Tag 构建</dt>
-                <dd class="text-sm text-slate-900">
+                <dt class="text-xs font-medium text-muted-foreground">Tag 构建</dt>
+                <dd class="text-sm text-foreground">
                   {{ formData.tag_build_enabled ? "已启用" : "未启用" }}
                 </dd>
               </div>
               <div v-if="!isFileCI(formData)" class="build-summary-grid__item">
-                <dt class="text-xs font-medium text-slate-500">Dockerfile</dt>
-                <dd class="text-sm text-slate-900">
+                <dt class="text-xs font-medium text-muted-foreground">Dockerfile</dt>
+                <dd class="text-sm text-foreground">
                   {{ formData.dockerfile_name || "Dockerfile" }}
                 </dd>
               </div>
               <div class="build-summary-grid__item">
-                <dt class="text-xs font-medium text-slate-500">构建方式</dt>
-                <dd class="text-sm text-slate-900">{{ pushModeSummary }}</dd>
+                <dt class="text-xs font-medium text-muted-foreground">构建方式</dt>
+                <dd class="text-sm text-foreground">{{ pushModeSummary }}</dd>
               </div>
               <div
                 v-if="formData.push_mode === 'multi' && services.length"
                 class="build-summary-grid__item build-summary-grid__item--full"
               >
-                <dt class="text-xs font-medium text-slate-500">识别到的服务</dt>
-                <dd class="text-sm text-slate-900">
+                <dt class="text-xs font-medium text-muted-foreground">识别到的服务</dt>
+                <dd class="text-sm text-foreground">
                   {{ services.map((s) => s.name).join("、") }}
                 </dd>
               </div>
@@ -136,7 +130,10 @@
           </div>
         </div>
 
-        <p v-if="!isFileCI(formData)" class="mt-4 text-sm text-slate-500">
+        <p v-if="isFileCI(formData)" class="mt-4 text-sm text-muted-foreground">
+          {{ formData.workflow_path || "dev" }} · 由 NUC 构建并归档，业务发布关闭。
+        </p>
+        <p v-else class="mt-4 text-sm text-muted-foreground">
           创建后将使用项目 Dockerfile 与默认标签 latest，可在配置页继续调整镜像、Webhook 等。
         </p>
       </div>
@@ -157,7 +154,7 @@
       <span v-else></span>
 
       <Button
-        v-if="currentStep < 4"
+        v-if="currentStep < wizardSteps.length"
         type="button"
         size="sm"
         class="w-full sm:w-auto"
@@ -187,7 +184,7 @@ import { isFileCI, fileModes } from "@/utils/fileCI";
 import { computed, onMounted, provide, ref } from "vue";
 import { useRouter } from "vue-router";
 import Button from "@/components/ui/button/Button.vue";
-import StepsIndicator from "@/components/common/StepsIndicator.vue";
+import Stepper from "@/components/ui/Stepper.vue";
 import PipelineFormEditor from "@/components/pipeline/PipelineFormEditor.vue";
 import PipelineCreateStepGit from "@/components/pipeline/PipelineCreateStepGit.vue";
 import PipelineCreateStepPushMode from "@/components/pipeline/PipelineCreateStepPushMode.vue";
@@ -196,12 +193,12 @@ import { usePipelineEditor } from "@/composables/usePipelineEditor";
 const router = useRouter();
 const currentStep = ref(1);
 
-const wizardSteps = [
+const wizardSteps = computed(() => [
   { num: 1, label: "Git 仓库" },
   { num: 2, label: "基本信息" },
-  { num: 3, label: "服务模式" },
-  { num: 4, label: "确认创建" },
-];
+  ...(isFileCI(formData.value) ? [] : [{ num: 3, label: "服务模式" }]),
+  { num: isFileCI(formData.value) ? 3 : 4, label: "确认创建" },
+]);
 
 const editor = usePipelineEditor({
   onSaved: (pipelineId) => {
@@ -241,7 +238,7 @@ const summaryGitLabel = computed(() => {
 
 const summaryBranchLabel = computed(
   () =>
-    formData.value.branch ||
+    (isFileCI(formData.value) && formData.value.project_type !== "github_actions" ? "dev" : formData.value.branch) ||
     branchesAndTags.value.default_branch ||
     "默认分支"
 );
@@ -258,8 +255,9 @@ const pushModeSummary = computed(() => {
 
 const canProceedStep1 = computed(
   () =>
-    Boolean(formData.value.source_id) ||
-    Boolean(formData.value.git_url?.trim())
+    (Boolean(formData.value.source_id) || Boolean(formData.value.git_url?.trim())) &&
+    (formData.value.project_type !== "github_actions" ||
+      Boolean(formData.value.branch?.trim() && formData.value.workflow_path?.trim()))
 );
 
 const canProceedStep2 = computed(() => Boolean(formData.value.name?.trim()));
@@ -288,7 +286,7 @@ function goToStep(num) {
 }
 
 function nextStep() {
-  if (!canProceed.value || currentStep.value >= 4) {
+  if (!canProceed.value || currentStep.value >= wizardSteps.value.length) {
     return;
   }
 

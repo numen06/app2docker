@@ -18,18 +18,18 @@
       <div
         v-for="team in teams"
         :key="team.team_id"
-        class="rounded-lg border border-slate-200 bg-slate-50/50 p-3"
+        class="rounded-lg border border-border bg-slate-50/50 p-3"
       >
-        <div class="font-medium text-slate-900">{{ team.name }}</div>
-        <div class="mt-0.5 text-xs text-slate-500">{{ team.slug }}</div>
-        <div class="mt-2 flex flex-wrap gap-2 text-xs text-slate-600">
+        <div class="font-medium text-foreground">{{ team.name }}</div>
+        <div class="mt-0.5 text-xs text-muted-foreground">{{ team.slug }}</div>
+        <div class="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
           <span>成员 {{ team.member_count }}</span>
           <span>所有者 {{ team.owner_username ||"—" }}</span>
           <span>保留 {{ team.task_cleanup_days }} 天</span>
           <span>并发 {{ team.max_concurrent_tasks ?? 10 }}</span>
         </div>
-        <p class="mt-1 text-xs text-slate-500">{{ formatDate(team.created_at) }}</p>
-        <div class="mt-3 flex flex-wrap gap-2 border-t border-slate-200 pt-3">
+        <p class="mt-1 text-xs text-muted-foreground">{{ formatDate(team.created_at) }}</p>
+        <div class="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
           <Button variant="outline" size="sm" title="编辑" @click="editTeam(team)">
             <AppIcon  name="edit" />
           </Button>
@@ -63,17 +63,17 @@
         </TableHeader>
         <TableBody>
           <TableRow v-if="teams.length === 0">
-            <TableCell colspan="9" class="text-center text-slate-500">暂无团队</TableCell>
+            <TableCell colspan="9" class="text-center text-muted-foreground">暂无团队</TableCell>
           </TableRow>
           <TableRow v-for="team in teams" :key="team.team_id">
-            <TableCell class="font-medium text-slate-900">{{ team.name }}</TableCell>
-            <TableCell class="text-slate-600">{{ team.slug }}</TableCell>
+            <TableCell class="font-medium text-foreground">{{ team.name }}</TableCell>
+            <TableCell class="text-muted-foreground">{{ team.slug }}</TableCell>
             <TableCell>{{ team.member_count }}</TableCell>
             <TableCell>{{ team.owner_username ||"—" }}</TableCell>
             <TableCell>{{ team.created_by_username ||"—" }}</TableCell>
             <TableCell>{{ team.task_cleanup_days }} 天</TableCell>
             <TableCell>{{ team.max_concurrent_tasks ?? 10 }}</TableCell>
-            <TableCell class="text-slate-600">{{ formatDate(team.created_at) }}</TableCell>
+            <TableCell class="text-muted-foreground">{{ formatDate(team.created_at) }}</TableCell>
             <TableCell class="text-end">
               <div class="flex justify-end gap-1">
                 <Button variant="outline" size="sm" title="编辑" @click="editTeam(team)">
@@ -112,7 +112,7 @@
       @update:model-value="(v) => !v && closeDissolveModal()"
     >
       <div class="space-y-4">
-        <p class="text-sm text-slate-600">
+        <p class="text-sm text-muted-foreground">
           解散后该团队及其全部业务数据将被永久删除，且无法恢复。
         </p>
         <p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -174,7 +174,7 @@
             max="365"
             required
           />
-          <p class="text-xs text-slate-500">1–365 天</p>
+          <p class="text-xs text-muted-foreground">1–365 天</p>
         </div>
 
         <div class="space-y-2">
@@ -186,7 +186,7 @@
             max="10"
             required
           />
-          <p class="text-xs text-slate-500">1–10，默认 10</p>
+          <p class="text-xs text-muted-foreground">1–10，默认 10</p>
         </div>
 
         <div v-if="showCreateModal" class="space-y-2">

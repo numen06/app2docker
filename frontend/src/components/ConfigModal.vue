@@ -8,7 +8,7 @@
   >
     <form class="space-y-6" @submit.prevent="save">
       <div>
-        <h4 class="mb-3 flex items-center gap-2 text-sm font-semibold text-blue-600">
+        <h4 class="mb-3 flex items-center gap-2 text-sm font-semibold text-primary">
           <AppIcon  name="server" /> Docker 构建配置
         </h4>
         <Label class="mb-2 block">
@@ -25,23 +25,23 @@
             :key="mode.value"
             :class="[
               'cursor-pointer transition',
-              buildMode === mode.value ? 'border-2 border-blue-600 ring-1 ring-blue-600' : 'hover:border-slate-300',
+              buildMode === mode.value ? 'border-2 border-primary ring-1 ring-blue-600' : 'hover:border-input',
             ]"
             @click="buildMode = mode.value"
           >
             <CardContent class="p-4">
-              <label class="flex cursor-pointer items-start gap-2">
-                <input
+              <UiLabel class="flex cursor-pointer items-start gap-2">
+                <UiCheckbox
                   v-model="buildMode"
                   type="radio"
                   :value="mode.value"
-                  class="mt-1 h-4 w-4 border-slate-300 text-blue-600"
+                  class="mt-1 h-4 w-4 border-input text-primary"
                 />
                 <span>
-                  <span class="font-semibold text-slate-900" v-html="mode.label"></span>
-                  <span class="mt-2 block text-xs text-slate-500" v-html="mode.hint"></span>
+                  <span class="font-semibold text-foreground" v-html="mode.label"></span>
+                  <span class="mt-2 block text-xs text-muted-foreground" v-html="mode.hint"></span>
                 </span>
-              </label>
+              </UiLabel>
             </CardContent>
           </Card>
         </div>
@@ -60,21 +60,21 @@
           <div class="space-y-2">
             <Label>端口</Label>
             <Input v-model.number="config.remote.port" type="number" :placeholder="buildMode === 'tls' ? '2376' : '2375'" />
-            <p class="text-xs text-slate-500">
+            <p class="text-xs text-muted-foreground">
               默认端口：{{ buildMode ==="tls" ?"2376 (TLS)" :"2375 (TCP)" }}
             </p>
           </div>
         </div>
         <div v-if="buildMode === 'tls'" class="grid gap-4 sm:grid-cols-2">
           <AlertBanner variant="success" message="TLS 加密连接已启用" />
-          <label class="flex items-center gap-2 text-sm text-slate-700">
-            <input v-model="config.remote.verify_tls" type="checkbox" class="h-4 w-4 rounded border-slate-300" />
+          <UiLabel class="flex items-center gap-2 text-sm text-foreground">
+            <UiCheckbox v-model="config.remote.verify_tls" type="checkbox" class="h-4 w-4 rounded border-input" />
             验证 TLS 证书
-          </label>
+          </UiLabel>
           <div class="space-y-2 sm:col-span-2">
             <Label>证书路径</Label>
             <Input v-model="config.remote.cert_path" type="text" placeholder="/path/to/certs" />
-            <p class="text-xs text-slate-500">证书目录应包含 ca.pem, cert.pem, key.pem</p>
+            <p class="text-xs text-muted-foreground">证书目录应包含 ca.pem, cert.pem, key.pem</p>
           </div>
         </div>
       </template>
@@ -90,10 +90,10 @@
           <Input v-model.number="config.expose_port" type="number" />
         </div>
         <div class="flex items-end">
-          <label class="flex items-center gap-2 text-sm text-slate-700">
-            <input v-model="config.default_push" type="checkbox" class="h-4 w-4 rounded border-slate-300" />
+          <UiLabel class="flex items-center gap-2 text-sm text-foreground">
+            <UiCheckbox v-model="config.default_push" type="checkbox" class="h-4 w-4 rounded border-input" />
             默认推送镜像
-          </label>
+          </UiLabel>
         </div>
       </div>
 

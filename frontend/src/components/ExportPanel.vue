@@ -1,23 +1,9 @@
 <template>
   <div class="export-panel">
-    <div class="mb-4 flex w-full flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1 sm:inline-flex sm:w-auto">
-      <button
-        type="button"
-        class="flex-1 rounded-md px-4 py-2 text-sm font-medium transition sm:flex-none"
-        :class="exportMode === 'single' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
-        @click="exportMode = 'single'"
-      >
-        <AppIcon  name="cube" class="mr-1" /> 单个镜像
-      </button>
-      <button
-        type="button"
-        class="flex-1 rounded-md px-4 py-2 text-sm font-medium transition sm:flex-none"
-        :class="exportMode === 'compose' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
-        @click="exportMode = 'compose'"
-      >
-        <AppIcon  name="diagram-project" class="mr-1" /> Compose 批量导出
-      </button>
-    </div>
+    <UiTabs class="mb-4" v-model="exportMode" :items="[
+        { value: 'single', label: '单个镜像', icon: 'cube' },
+        { value: 'compose', label: 'Compose 批量导出', icon: 'diagram-project' }
+      ]" />
 
     <div v-if="exportMode === 'single'">
       <form class="space-y-4" @submit.prevent="handleExport">
@@ -28,7 +14,7 @@
               {{ reg.name }} - {{ reg.registry }}{{ reg.active ?" (激活)" :"" }}
             </option>
           </NativeSelect>
-          <p class="text-xs text-slate-500">选择仓库后会自动拼接镜像名，默认使用激活的仓库</p>
+          <p class="text-xs text-muted-foreground">选择仓库后会自动拼接镜像名，默认使用激活的仓库</p>
         </div>
 
         <div class="grid gap-4 md:grid-cols-12">
@@ -42,7 +28,7 @@
               @input="handleImageNameInput"
               @paste="handleImageNamePaste"
             />
-            <p class="text-xs text-slate-500">选择仓库后会自动拼接完整镜像名，您也可以手动修改</p>
+            <p class="text-xs text-muted-foreground">选择仓库后会自动拼接完整镜像名，您也可以手动修改</p>
           </div>
           <div class="space-y-2 md:col-span-3">
             <Label>标签</Label>
@@ -57,13 +43,13 @@
           </div>
         </div>
 
-        <label class="flex items-start gap-2 text-sm text-slate-700">
-          <input v-model="form.useLocal" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300" />
+        <UiLabel class="flex items-start gap-2 text-sm text-foreground">
+          <UiCheckbox v-model="form.useLocal" type="checkbox" class="mt-1 h-4 w-4 rounded border-input" />
           <span>
             <AppIcon  name="server" class="mr-1" /> 使用本地仓库（不执行 pull 操作）
-            <span class="mt-1 block text-xs text-slate-500">勾选后，将直接从本地 Docker 导出镜像，不会从远程仓库拉取</span>
+            <span class="mt-1 block text-xs text-muted-foreground">勾选后，将直接从本地 Docker 导出镜像，不会从远程仓库拉取</span>
           </span>
-        </label>
+        </UiLabel>
 
         <Button type="submit" class="w-full" :disabled="exporting">
           <AppIcon  name="download" />
@@ -81,7 +67,7 @@
           <div>
             <strong>正在创建导出任务...</strong>
             <p class="mt-1 text-xs">镜像: <code>{{ form.image }}:{{ form.tag }}</code></p>
-            <p class="mt-1 text-xs text-slate-600">
+            <p class="mt-1 text-xs text-muted-foreground">
               <AppIcon  name="info-circle" /> 任务创建后，请到「任务管理」标签页查看进度和下载文件
             </p>
           </div>

@@ -3,68 +3,19 @@
     <!-- 统一顶栏：标签 + 当前页操作 -->
     <div class="host-manager-toolbar host-manager-panel__section">
       <div class="host-manager-toolbar__row">
-        <ul class="host-manager-toolbar__tabs" role="tablist">
-          <li role="presentation">
-            <button
-              class="host-manager-toolbar__tab"
-              :class="{ 'is-active': activeTab === 'hosts' }"
-              type="button"
-              @click="activeTab = 'hosts'"
-            >
-              <AppIcon  name="server" /> 主机列表
-            </button>
-          </li>
-          <li role="presentation">
-            <button
-              class="host-manager-toolbar__tab"
-              :class="{ 'is-active': activeTab === 'secrets' }"
-              type="button"
-              @click="activeTab = 'secrets'"
-            >
-              <AppIcon  name="key" /> 密钥管理
-            </button>
-          </li>
-          <li role="presentation">
-            <button
-              class="host-manager-toolbar__tab"
-              :class="{ 'is-active': activeTab === 'pending' }"
-              type="button"
-              @click="activeTab = 'pending'"
-            >
-              <AppIcon  name="clock" /> 待加入
-              <span v-if="pendingHostsCount > 0" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-red-600 text-white ms-1">{{ pendingHostsCount }}</span>
-            </button>
-          </li>
-        </ul>
+        <UiTabs v-model="activeTab" :items="[
+        { value: 'hosts', label: '主机列表', icon: 'server' },
+        { value: 'secrets', label: '密钥管理', icon: 'key' },
+        { value: 'pending', label: '待加入', icon: 'clock', count: pendingHostsCount }
+      ]" />
 
         <div v-if="activeTab === 'hosts'" class="host-manager-toolbar__actions">
-          <div class="host-manager-dropdown">
-            <Button
-              type="button"
-              size="sm"
-              :aria-expanded="showDropdown ? 'true' : 'false'"
-              @click="toggleDropdown"
-            >
-              <AppIcon  name="plus" class="me-1" />添加主机
-            </Button>
-            <ul v-show="showDropdown" class="absolute z-50 mt-1 min-w-40 rounded-md border border-slate-200 bg-white p-1 shadow-lg right-0">
-              <li>
-                <a class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100" href="#" @click.prevent="handleAddHost('ssh')">
-                  <AppIcon  name="server" class="me-2" />SSH 主机
-                </a>
-              </li>
-              <li>
-                <a class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100" href="#" @click.prevent="handleAddHost('agent')">
-                  <AppIcon  name="network-wired" class="me-2" />Agent 主机
-                </a>
-              </li>
-              <li>
-                <a class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100" href="#" @click.prevent="handleAddHost('portainer')">
-                  <AppIcon  name="docker" class="me-2" />Portainer 主机
-                </a>
-              </li>
-            </ul>
-          </div>
+          <UiDropdown>
+            <template #trigger><Button size="sm"><AppIcon name="plus" />添加主机</Button></template>
+            <UiMenuItem @select="handleAddHost('ssh')"><AppIcon name="server" />SSH 主机</UiMenuItem>
+            <UiMenuItem @select="handleAddHost('agent')"><AppIcon name="network-wired" />Agent 主机</UiMenuItem>
+            <UiMenuItem @select="handleAddHost('portainer')"><AppIcon name="docker" />Portainer 主机</UiMenuItem>
+          </UiDropdown>
         </div>
 
         <div v-else-if="activeTab === 'secrets'" class="host-manager-toolbar__actions">
@@ -83,22 +34,22 @@
       <div v-if="activeTab === 'hosts'" class="host-manager-toolbar__filters-row">
         <span class="host-manager-toolbar__filters-label">类型</span>
         <div class="host-manager-filters" role="group">
-          <input id="filter-all" v-model="filterType" type="radio" class="choice-input sr-only" value="all" />
-          <label class="host-manager-filter-button" for="filter-all">
+          <UiCheckbox id="filter-all" v-model="filterType" type="radio" class="choice-input sr-only" value="all" />
+          <UiLabel class="host-manager-filter-button" for="filter-all">
             <AppIcon  name="list" class="me-1" />全部
-          </label>
-          <input id="filter-ssh" v-model="filterType" type="radio" class="choice-input sr-only" value="ssh" />
-          <label class="host-manager-filter-button" for="filter-ssh">
+          </UiLabel>
+          <UiCheckbox id="filter-ssh" v-model="filterType" type="radio" class="choice-input sr-only" value="ssh" />
+          <UiLabel class="host-manager-filter-button" for="filter-ssh">
             <AppIcon  name="server" class="me-1" />SSH
-          </label>
-          <input id="filter-agent" v-model="filterType" type="radio" class="choice-input sr-only" value="agent" />
-          <label class="host-manager-filter-button" for="filter-agent">
+          </UiLabel>
+          <UiCheckbox id="filter-agent" v-model="filterType" type="radio" class="choice-input sr-only" value="agent" />
+          <UiLabel class="host-manager-filter-button" for="filter-agent">
             <AppIcon  name="network-wired" class="me-1" />Agent
-          </label>
-          <input id="filter-portainer" v-model="filterType" type="radio" class="choice-input sr-only" value="portainer" />
-          <label class="host-manager-filter-button" for="filter-portainer">
+          </UiLabel>
+          <UiCheckbox id="filter-portainer" v-model="filterType" type="radio" class="choice-input sr-only" value="portainer" />
+          <UiLabel class="host-manager-filter-button" for="filter-portainer">
             <AppIcon  name="docker" class="me-1" />Portainer
-          </label>
+          </UiLabel>
         </div>
       </div>
     </div>
@@ -120,7 +71,7 @@
             :key="`${host.host_type || 'ssh'}-${host.host_id}`"
           >
             <!-- SSH主机卡片 -->
-            <div v-if="!host.host_type || host.host_type === 'ssh'" class="host-card rounded-lg border border-slate-200 bg-white shadow-sm">
+            <div v-if="!host.host_type || host.host_type === 'ssh'" class="host-card rounded-lg border border-border bg-background shadow-sm">
               <div class="host-card__header">
                 <div class="host-card__headline">
                   <div class="host-card__headline-main">
@@ -150,14 +101,14 @@
               </div>
               <div class="host-card__body">
                 <div class="host-card__body-main">
-                  <div class="host-card__info-row flex items-start gap-2 text-slate-600">
-                    <AppIcon  name="user" class="mt-0.5 w-4 shrink-0 text-slate-400" />
+                  <div class="host-card__info-row flex items-start gap-2 text-muted-foreground">
+                    <AppIcon  name="user" class="mt-0.5 w-4 shrink-0 text-muted-foreground" />
                     <span class="truncate">{{ host.username }}</span>
                   </div>
                   <div class="host-card__docker-row">
                     <template v-if="host.docker_version">
                       <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-green-600 text-white"><AppIcon  name="docker" class="me-1" />Docker可用</span>
-                      <div class="text-sm text-slate-500 mt-1">Docker {{ host.docker_version }}</div>
+                      <div class="text-sm text-muted-foreground mt-1">Docker {{ host.docker_version }}</div>
                     </template>
                     <span v-else class="host-card__placeholder"><AppIcon  name="docker" class="me-1" />未检测</span>
                   </div>
@@ -170,7 +121,7 @@
             </div>
 
             <!-- Agent主机卡片 -->
-            <div v-else class="host-card rounded-lg border border-slate-200 bg-white shadow-sm">
+            <div v-else class="host-card rounded-lg border border-border bg-background shadow-sm">
               <div class="host-card__header">
                 <div class="host-card__headline">
                   <div class="host-card__headline-main">
@@ -194,7 +145,7 @@
                   </div>
                 </div>
                 <div class="host-card__badges">
-                  <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium" :class="host.host_type === 'portainer' ? 'bg-blue-600 text-white' : 'bg-slate-500 text-white'">
+                  <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium" :class="host.host_type === 'portainer' ? 'bg-primary text-primary-foreground' : 'bg-slate-500 text-white'">
                     <AppIcon  name="network-wired" class="me-1" />{{ host.host_type === 'portainer' ? 'Portainer' : 'Agent' }}
                   </span>
                   <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ms-1" :class="getStatusBadgeClass(host.status)">
@@ -206,8 +157,8 @@
               <div class="host-card__body">
                 <div class="host-card__body-main">
                   <div class="host-card__info-row">
-                    <div v-if="host.host_info && host.host_info.os" class="flex items-start gap-2 text-slate-600">
-                      <AppIcon  name="desktop" class="mt-0.5 w-4 shrink-0 text-slate-400" />
+                    <div v-if="host.host_info && host.host_info.os" class="flex items-start gap-2 text-muted-foreground">
+                      <AppIcon  name="desktop" class="mt-0.5 w-4 shrink-0 text-muted-foreground" />
                       <span class="line-clamp-2">{{ host.host_info.os }}</span>
                     </div>
                     <span v-else class="host-card__placeholder"><AppIcon  name="exclamation-circle" class="me-1" />未连接</span>
@@ -243,7 +194,7 @@
           </div>
           <div v-else class="host-cards-grid">
             <div v-for="host in filteredHosts" :key="host.host_id">
-              <div class="host-card rounded-lg border border-slate-200 bg-white shadow-sm">
+              <div class="host-card rounded-lg border border-border bg-background shadow-sm">
                 <div class="host-card__header">
                   <div class="host-card__headline">
                     <div class="host-card__headline-main">
@@ -273,7 +224,7 @@
                     </div>
                   </div>
                   <div class="host-card__badges">
-                    <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium" :class="host.host_type === 'portainer' ? 'bg-blue-600 text-white' : 'bg-slate-500 text-white'">
+                    <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium" :class="host.host_type === 'portainer' ? 'bg-primary text-primary-foreground' : 'bg-slate-500 text-white'">
                       <AppIcon  name="network-wired" class="me-1" />{{ host.host_type === 'portainer' ? 'Portainer' : 'Agent' }}
                     </span>
                     <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ms-1" :class="getStatusBadgeClass(host.status)">
@@ -286,11 +237,11 @@
                   <div class="host-card__body-main">
                     <div class="host-card__info-row">
                       <template v-if="host.host_info && Object.keys(host.host_info).length > 0">
-                        <div v-if="host.host_info.ip" class="font-medium text-slate-800 truncate">{{ host.host_info.ip }}</div>
-                        <div v-if="host.host_info.os" class="mt-1 text-slate-500 line-clamp-2">
+                        <div v-if="host.host_info.ip" class="font-medium text-foreground truncate">{{ host.host_info.ip }}</div>
+                        <div v-if="host.host_info.os" class="mt-1 text-muted-foreground line-clamp-2">
                           <AppIcon  name="desktop" class="me-1" />{{ host.host_info.os }}
                         </div>
-                        <div v-if="host.host_info.cpu_usage !== undefined" class="mt-2 text-slate-500">
+                        <div v-if="host.host_info.cpu_usage !== undefined" class="mt-2 text-muted-foreground">
                           <div class="flex justify-between gap-2">
                             <span>CPU: {{ host.host_info.cpu_usage }}%</span>
                             <span>内存: {{ host.host_info.memory_usage }}%</span>
@@ -305,7 +256,7 @@
                         <span v-if="host.docker_info.version" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-500 text-white">
                           <AppIcon  name="docker" class="me-1" />{{ host.docker_info.version }}
                         </span>
-                        <div class="mt-1 text-slate-500">
+                        <div class="mt-1 text-muted-foreground">
                           <span v-if="host.docker_info.containers !== undefined">容器: {{ host.docker_info.containers }}</span>
                           <span v-if="host.docker_info.images !== undefined" class="ms-2">镜像: {{ host.docker_info.images }}</span>
                         </div>
@@ -348,23 +299,23 @@
       </div>
       <div v-else class="host-manager-panel__section">
         <div class="host-manager-table-wrap p-1">
-          <table class="host-manager-table">
-            <thead>
-                <tr>
-                  <th style="width: 15%;">密钥名称</th>
-                  <th style="width: 35%;">密钥值</th>
-                  <th style="width: 10%;">状态</th>
-                  <th style="width: 20%;">创建时间</th>
-                  <th style="width: 20%;">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="secret in secrets" :key="secret.secret_id">
-                  <td>
+          <UiTable class="host-manager-table">
+            <UiTableHeader>
+                <UiTableRow>
+                  <UiTableHead style="width: 15%;">密钥名称</UiTableHead>
+                  <UiTableHead style="width: 35%;">密钥值</UiTableHead>
+                  <UiTableHead style="width: 10%;">状态</UiTableHead>
+                  <UiTableHead style="width: 20%;">创建时间</UiTableHead>
+                  <UiTableHead style="width: 20%;">操作</UiTableHead>
+                </UiTableRow>
+              </UiTableHeader>
+              <UiTableBody>
+                <UiTableRow v-for="secret in secrets" :key="secret.secret_id">
+                  <UiTableCell>
                     <div v-if="editingSecretId === secret.secret_id" class="flex w-full text-sm">
-                      <input
+                      <UiInput
                         type="text"
-                        class="flex h-10 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+
                         v-model="editingSecretName"
                         placeholder="请输入密钥名称"
                         @keyup.enter="saveSecretName(secret)"
@@ -390,8 +341,8 @@
                         <AppIcon  name="edit" />
                       </Button>
                     </div>
-                  </td>
-                  <td>
+                  </UiTableCell>
+                  <UiTableCell>
                     <div class="flex items-center">
                       <code class="text-sm break-all mr-2" style="max-width: 200px;">{{ secret.secret_key }}</code>
                       <Button
@@ -403,50 +354,50 @@
                         <AppIcon  name="copy" />
                       </Button>
                     </div>
-                  </td>
-                  <td>
+                  </UiTableCell>
+                  <UiTableCell>
                     <span :class="secret.enabled ? 'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-green-600 text-white' : 'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-slate-500 text-white'">
                       {{ secret.enabled ? '启用' : '禁用' }}
                     </span>
-                  </td>
-                  <td class="text-sm text-slate-500">{{ formatTime(secret.created_at) }}</td>
-                  <td>
+                  </UiTableCell>
+                  <UiTableCell class="text-sm text-muted-foreground">{{ formatTime(secret.created_at) }}</UiTableCell>
+                  <UiTableCell>
                     <div class="flex gap-1" role="group">
-                      <Button 
-                        variant="outline" size="sm" 
+                      <Button
+                        variant="outline" size="sm"
                         @click="showSecretDeployCommand(secret)"
                         title="生成部署命令"
                       >
                         <AppIcon  name="code" class="mr-1" />部署
                       </Button>
-                      <Button 
+                      <Button
                         v-if="secret.enabled"
-                        variant="outline" size="sm" 
+                        variant="outline" size="sm"
                         @click="disableSecret(secret)"
                         title="禁用"
                       >
                         <AppIcon  name="ban" />
                       </Button>
-                      <Button 
+                      <Button
                         v-else
-                        variant="outline" size="sm" 
+                        variant="outline" size="sm"
                         @click="enableSecret(secret)"
                         title="启用"
                       >
                         <AppIcon  name="check" />
                       </Button>
-                      <Button 
-                        variant="destructive" size="sm" 
+                      <Button
+                        variant="destructive" size="sm"
                         @click="deleteSecret(secret)"
                         title="删除"
                       >
                         <AppIcon  name="trash" />
                       </Button>
                     </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                  </UiTableCell>
+                </UiTableRow>
+              </UiTableBody>
+            </UiTable>
         </div>
       </div>
     </div>
@@ -459,26 +410,26 @@
       <div v-else-if="pendingHosts.length === 0" class="host-manager-panel__section host-manager-empty">
         <AppIcon  name="clock" class="host-manager-empty__icon" />
         <p class="mb-2">暂无待加入主机</p>
-        <small class="text-slate-500">使用密钥部署 Agent 后，主机将自动出现在这里</small>
+        <small class="text-muted-foreground">使用密钥部署 Agent 后，主机将自动出现在这里</small>
       </div>
       <div v-else class="host-cards-grid">
         <div v-for="host in pendingHosts" :key="host.agent_token">
-          <div class="pending-host-card rounded-lg border border-slate-200 bg-white shadow-sm h-full border-amber-300">
-            <div class="border-b border-slate-200 bg-slate-50 px-4 py-3">
+          <div class="pending-host-card rounded-lg border border-border bg-background shadow-sm h-full border-amber-300">
+            <div class="border-b border-border bg-muted/50 px-4 py-3">
               <div class="flex items-center justify-between gap-2 mb-1">
-                <h6 class="mb-0 font-semibold text-slate-900">
+                <h6 class="mb-0 font-semibold text-foreground">
                   <AppIcon  name="clock" class="me-2" />待加入主机
                 </h6>
-                <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-amber-400 text-slate-900">待批准</span>
+                <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-amber-400 text-foreground">待批准</span>
               </div>
-              <div v-if="host.host_info && host.host_info.ip" class="text-sm text-slate-500">
+              <div v-if="host.host_info && host.host_info.ip" class="text-sm text-muted-foreground">
                 <AppIcon  name="network-wired" class="me-1" />{{ host.host_info.ip }}
               </div>
             </div>
             <div class="p-4">
 
               <div class="mb-3">
-                <label class="text-sm text-slate-500 block mb-1">唯一标识</label>
+                <UiLabel class="text-sm text-muted-foreground block mb-1">唯一标识</UiLabel>
                 <div class="flex items-center">
                   <code class="text-sm break-all mr-2 flex-1">{{ host.agent_token || '生成中...' }}</code>
                   <Button
@@ -490,32 +441,32 @@
                   </Button>
                 </div>
               </div>
-              
-              <div v-if="host.host_info && Object.keys(host.host_info).length > 0" class="mb-3 border-t border-slate-200 pt-3">
-                <h6 class="text-sm text-slate-500 mb-2">主机信息</h6>
-                <div v-if="host.host_info.ip" class="text-sm text-slate-500 mb-1">
+
+              <div v-if="host.host_info && Object.keys(host.host_info).length > 0" class="mb-3 border-t border-border pt-3">
+                <h6 class="text-sm text-muted-foreground mb-2">主机信息</h6>
+                <div v-if="host.host_info.ip" class="text-sm text-muted-foreground mb-1">
                   <AppIcon  name="network-wired" class="mr-1" />IP: {{ host.host_info.ip }}
                 </div>
-                <div v-if="host.host_info.os" class="text-sm text-slate-500 mb-1">
+                <div v-if="host.host_info.os" class="text-sm text-muted-foreground mb-1">
                   <AppIcon  name="desktop" class="mr-1" />{{ host.host_info.os }}
                 </div>
-                <div v-if="host.host_info.hostname" class="text-sm text-slate-500">
+                <div v-if="host.host_info.hostname" class="text-sm text-muted-foreground">
                   <AppIcon  name="server" class="mr-1" />{{ host.host_info.hostname }}
                 </div>
               </div>
-              
-              <div v-if="host.docker_info && Object.keys(host.docker_info).length > 0" class="mb-3 border-t border-slate-200 pt-3">
-                <h6 class="text-sm text-slate-500 mb-2">Docker信息</h6>
+
+              <div v-if="host.docker_info && Object.keys(host.docker_info).length > 0" class="mb-3 border-t border-border pt-3">
+                <h6 class="text-sm text-muted-foreground mb-2">Docker信息</h6>
                 <div v-if="host.docker_info.version" class="text-sm mb-1">
                   <AppIcon  name="docker" class="mr-1 text-sky-600" />
                   <strong>版本:</strong> {{ host.docker_info.version }}
                 </div>
-                <div v-if="host.docker_info.containers !== undefined" class="text-sm text-slate-500">
+                <div v-if="host.docker_info.containers !== undefined" class="text-sm text-muted-foreground">
                   <AppIcon  name="box" class="mr-1" />容器: {{ host.docker_info.containers }}
                 </div>
               </div>
-              
-              <div class="text-sm text-slate-500 border-t border-slate-200 pt-2">
+
+              <div class="text-sm text-muted-foreground border-t border-border pt-2">
                 <div class="mb-1">
                   <AppIcon  name="clock" class="mr-1" />连接: {{ formatTime(host.connected_at) }}
                 </div>
@@ -524,7 +475,7 @@
                 </div>
               </div>
             </div>
-            <div class="border-t border-slate-200 bg-slate-50 px-4 py-3">
+            <div class="border-t border-border bg-muted/50 px-4 py-3">
               <div class="flex flex-col gap-2 sm:flex-row">
                 <Button size="sm" class="flex-1" title="批准加入" @click="approvePendingHost(host)">
                   <AppIcon  name="check" class="me-1" />批准加入
@@ -549,108 +500,108 @@
     >
             <form @submit.prevent="saveHost" novalidate>
               <div class="mb-3" v-if="!editingHost">
-                <label class="block text-sm font-medium text-slate-700">
+                <UiLabel class="block text-sm font-medium text-foreground">
                   主机类型 <span class="text-red-500">*</span>
-                </label>
+                </UiLabel>
                 <div class="rounded-md border px-3 py-2 text-sm border-sky-200 bg-sky-50 text-sky-900 mb-0">
                   <AppIcon :name="hostForm.host_type === 'agent' ? 'network-wired' : 'docker'" />
                   <strong class="ml-2">{{ hostForm.host_type === 'agent' ? 'Agent主机' : 'Portainer主机' }}</strong>
                 </div>
               </div>
               <div class="mb-3" v-else>
-                <label class="block text-sm font-medium text-slate-700">主机类型</label>
-                <div class="text-sm text-slate-700">
-                  <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium" :class="hostForm.host_type === 'portainer' ? 'bg-blue-600 text-white' : 'bg-slate-500 text-white'">
+                <UiLabel class="block text-sm font-medium text-foreground">主机类型</UiLabel>
+                <div class="text-sm text-foreground">
+                  <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium" :class="hostForm.host_type === 'portainer' ? 'bg-primary text-primary-foreground' : 'bg-slate-500 text-white'">
                     <AppIcon :name="hostForm.host_type === 'agent' ? 'network-wired' : 'docker'" />
                     {{ hostForm.host_type === 'portainer' ? 'Portainer' : 'Agent' }}
                   </span>
                 </div>
               </div>
               <div class="mb-3">
-                <label class="block text-sm font-medium text-slate-700">
+                <UiLabel class="block text-sm font-medium text-foreground">
                   主机名称 <span class="text-red-500">*</span>
-                </label>
-                <input 
-                  type="text" 
-                  class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm" 
+                </UiLabel>
+                <UiInput
+                  type="text"
+
                   v-model="hostForm.name"
                   placeholder="例如：生产服务器-Agent"
                   required
                 />
               </div>
               <div class="mb-3">
-                <label class="block text-sm font-medium text-slate-700">描述（可选）</label>
-                <input 
-                  type="text" 
-                  class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm" 
+                <UiLabel class="block text-sm font-medium text-foreground">描述（可选）</UiLabel>
+                <UiInput
+                  type="text"
+
                   v-model="hostForm.description"
                   placeholder="请输入主机描述信息..."
                 />
               </div>
-              
+
               <!-- Portainer 配置 -->
               <div v-if="hostForm.host_type === 'portainer'">
                 <div class="mb-3">
-                  <label class="block text-sm font-medium text-slate-700">
+                  <UiLabel class="block text-sm font-medium text-foreground">
                     Portainer API URL <span class="text-red-500">*</span>
-                  </label>
-                  <input 
-                    type="text" 
-                    class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm" 
+                  </UiLabel>
+                  <UiInput
+                    type="text"
+
                     v-model="hostForm.portainer_url"
                     placeholder="http://portainer.example.com:9000"
                     required
                   />
-                  <small class="text-slate-500">Portainer 服务器的 API 地址</small>
+                  <small class="text-muted-foreground">Portainer 服务器的 API 地址</small>
                 </div>
                 <div class="mb-3">
-                  <label class="block text-sm font-medium text-slate-700 mb-2">认证方式</label>
+                  <UiLabel class="block text-sm font-medium text-foreground mb-2">认证方式</UiLabel>
                   <div class="flex flex-wrap gap-4">
-                    <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
-                      <input
+                    <UiLabel class="inline-flex items-center gap-2 text-sm cursor-pointer">
+                      <UiCheckbox
                         type="radio"
-                        class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+
                         v-model="hostForm.portainer_auth_mode"
                         value="apiKey"
                       />
                       API Key
-                    </label>
-                    <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
-                      <input
+                    </UiLabel>
+                    <UiLabel class="inline-flex items-center gap-2 text-sm cursor-pointer">
+                      <UiCheckbox
                         type="radio"
-                        class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+
                         v-model="hostForm.portainer_auth_mode"
                         value="password"
                       />
                       账号密码
-                    </label>
+                    </UiLabel>
                   </div>
                 </div>
                 <div v-if="hostForm.portainer_auth_mode === 'apiKey'" class="mb-3">
-                  <label class="block text-sm font-medium text-slate-700">
+                  <UiLabel class="block text-sm font-medium text-foreground">
                     Portainer API Key <span v-if="!editingHost" class="text-red-500">*</span>
-                  </label>
-                  <input
+                  </UiLabel>
+                  <UiInput
                     type="password"
-                    class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                     v-model="hostForm.portainer_api_key"
                     placeholder="ptr_xxxxxxxxxxxxx 或 JWT"
                     @blur="autoLoadEndpoints"
                     :required="!editingHost && hostForm.portainer_auth_mode === 'apiKey'"
                   />
-                  <small class="text-slate-500" v-if="editingHost">
+                  <small class="text-muted-foreground" v-if="editingHost">
                     留空表示继续使用已保存的 API Key；填写则更新为新 Key。
                   </small>
-                  <small class="text-slate-500" v-else>在 Portainer 用户设置中生成的 Access Token</small>
+                  <small class="text-muted-foreground" v-else>在 Portainer 用户设置中生成的 Access Token</small>
                 </div>
                 <template v-else>
                   <div class="mb-3">
-                    <label class="block text-sm font-medium text-slate-700">
+                    <UiLabel class="block text-sm font-medium text-foreground">
                       用户名 <span v-if="!editingHost" class="text-red-500">*</span>
-                    </label>
-                    <input
+                    </UiLabel>
+                    <UiInput
                       type="text"
-                      class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                       v-model="hostForm.portainer_username"
                       placeholder="admin"
                       @blur="autoLoadEndpoints"
@@ -658,30 +609,30 @@
                     />
                   </div>
                   <div class="mb-3">
-                    <label class="block text-sm font-medium text-slate-700">
+                    <UiLabel class="block text-sm font-medium text-foreground">
                       密码 <span v-if="!editingHost" class="text-red-500">*</span>
-                    </label>
-                    <input
+                    </UiLabel>
+                    <UiInput
                       type="password"
-                      class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                       v-model="hostForm.portainer_password"
                       placeholder="Portainer 登录密码"
                       @blur="autoLoadEndpoints"
                       :required="!editingHost && hostForm.portainer_auth_mode === 'password'"
                     />
-                    <small class="text-slate-500" v-if="editingHost">
+                    <small class="text-muted-foreground" v-if="editingHost">
                       留空表示继续使用已保存的密码；填写则更新为新密码。
                     </small>
-                    <small class="text-slate-500" v-else>使用 Portainer 管理员账号登录</small>
+                    <small class="text-muted-foreground" v-else>使用 Portainer 管理员账号登录</small>
                   </div>
                 </template>
                 <div class="mb-3">
-                  <label class="block text-sm font-medium text-slate-700">
+                  <UiLabel class="block text-sm font-medium text-foreground">
                     Endpoint <span class="text-red-500">*</span>
-                  </label>
+                  </UiLabel>
                   <div class="flex w-full">
-                    <select 
-                      class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm" 
+                    <UiNativeSelect
+
                       v-model.number="hostForm.portainer_endpoint_id"
                       :disabled="loadingEndpoints"
                       required
@@ -701,10 +652,10 @@
                       <option v-for="ep in availableEndpoints" :key="ep.id" :value="ep.id">
                         {{ ep.name }} (ID: {{ ep.id }})
                       </option>
-                    </select>
-                    <Button 
-                      type="button" 
-                      variant="outline" size="sm" 
+                    </UiNativeSelect>
+                    <Button
+                      type="button"
+                      variant="outline" size="sm"
                       @click="loadEndpoints"
                       :disabled="loadingEndpoints || !hostForm.portainer_url || !canLoadPortainerEndpoints"
                       title="刷新 Endpoints 列表"
@@ -713,7 +664,7 @@
                       <AppIcon v-else  name="sync-alt" />
                     </Button>
                   </div>
-                  <small class="text-slate-500">
+                  <small class="text-muted-foreground">
                     <span v-if="availableEndpoints.length > 0">
                       已加载 {{ availableEndpoints.length }} 个 Endpoint
                     </span>
@@ -723,9 +674,9 @@
                   </small>
                 </div>
                 <div class="mb-3">
-                  <Button 
-                    type="button" 
-                    variant="outline" size="sm" 
+                  <Button
+                    type="button"
+                    variant="outline" size="sm"
                     @click="testPortainerConnection"
                     :disabled="testingConnection"
                   >
@@ -735,7 +686,7 @@
                   </Button>
                 </div>
               </div>
-              
+
               <div v-if="!editingHost && hostForm.host_type === 'agent'" class="rounded-md border px-3 py-2 text-sm border-sky-200 bg-sky-50 text-sky-900 mb-0">
                 <AppIcon  name="info-circle" class="mr-2" />
                 创建后将自动生成Token和部署命令，请按照部署命令在目标主机上部署Agent。
@@ -756,215 +707,215 @@
     </FormDialog>
 
     <!-- 主机详情模态框 -->
-    <div v-if="showDetailModal && selectedHost" class="fixed inset-0 z-[2000] flex items-center justify-center overflow-y-auto bg-black/50 p-4" @click.self="showDetailModal = false">
+    <UiDialog v-if="selectedHost" v-model="showDetailModal" title="主机详情">
       <div class="relative z-10 w-full max-w-3xl">
-        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl" @click.stop>
-          <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h5 class="flex items-center gap-2 text-lg font-semibold text-slate-900 mb-0">
+        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
+          <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+            <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground mb-0">
               <AppIcon  name="info-circle" class="mr-2" /> Agent主机详情
             </h5>
-            <button type="button" class="rounded-md p-2 text-slate-500 hover:bg-slate-100" @click="showDetailModal = false"><AppIcon  name="times" /></button>
+            <UiButton variant="ghost" size="icon" aria-label="关闭" @click="showDetailModal = false"><AppIcon  name="times" /></UiButton>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4" style="max-height: 70vh; overflow-y: auto;">
             <div class="grid grid-cols-1 gap-3 md:grid-cols-12">
               <div class="md:col-span-6">
-                <h6 class="border-b border-slate-200 pb-2">基本信息</h6>
-                <table class="w-full border-collapse text-sm">
-                  <tbody>
-                    <tr>
-                      <td width="40%"><strong>主机名称:</strong></td>
-                      <td>{{ selectedHost.name }}</td>
-                    </tr>
-                    <tr>
-                      <td><strong>连接状态:</strong></td>
-                      <td>
+                <h6 class="border-b border-border pb-2">基本信息</h6>
+                <UiTable class="w-full border-collapse text-sm">
+                  <UiTableBody>
+                    <UiTableRow>
+                      <UiTableCell width="40%"><strong>主机名称:</strong></UiTableCell>
+                      <UiTableCell>{{ selectedHost.name }}</UiTableCell>
+                    </UiTableRow>
+                    <UiTableRow>
+                      <UiTableCell><strong>连接状态:</strong></UiTableCell>
+                      <UiTableCell>
                         <span :class="getStatusBadgeClass(selectedHost.status)" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium">
                           <AppIcon :name="getStatusIcon(selectedHost.status)" :spin="selectedHost.status === 'connecting'" />
                           {{ getStatusText(selectedHost.status) }}
                         </span>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td><strong>Token:</strong></td>
-                      <td>
+                      </UiTableCell>
+                    </UiTableRow>
+                    <UiTableRow>
+                      <UiTableCell><strong>Token:</strong></UiTableCell>
+                      <UiTableCell>
                         <code class="text-sm">{{ selectedHost.token }}</code>
                         <Button variant="outline" size="sm" @click="copyToClipboard(selectedHost.token)">
                           <AppIcon  name="copy" />
                         </Button>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td><strong>创建时间:</strong></td>
-                      <td>{{ formatTime(selectedHost.created_at) }}</td>
-                    </tr>
-                    <tr>
-                      <td><strong>最后心跳:</strong></td>
-                      <td>{{ selectedHost.last_heartbeat ? formatTime(selectedHost.last_heartbeat) : '-' }}</td>
-                    </tr>
-                    <tr>
-                      <td><strong>描述:</strong></td>
-                      <td>{{ selectedHost.description || '-' }}</td>
-                    </tr>
-                  </tbody>
-                </table>
+                      </UiTableCell>
+                    </UiTableRow>
+                    <UiTableRow>
+                      <UiTableCell><strong>创建时间:</strong></UiTableCell>
+                      <UiTableCell>{{ formatTime(selectedHost.created_at) }}</UiTableCell>
+                    </UiTableRow>
+                    <UiTableRow>
+                      <UiTableCell><strong>最后心跳:</strong></UiTableCell>
+                      <UiTableCell>{{ selectedHost.last_heartbeat ? formatTime(selectedHost.last_heartbeat) : '-' }}</UiTableCell>
+                    </UiTableRow>
+                    <UiTableRow>
+                      <UiTableCell><strong>描述:</strong></UiTableCell>
+                      <UiTableCell>{{ selectedHost.description || '-' }}</UiTableCell>
+                    </UiTableRow>
+                  </UiTableBody>
+                </UiTable>
               </div>
               <div class="md:col-span-6">
-                <h6 class="border-b border-slate-200 pb-2">主机信息</h6>
+                <h6 class="border-b border-border pb-2">主机信息</h6>
                 <div v-if="selectedHost.host_info && Object.keys(selectedHost.host_info).length > 0">
-                  <table class="w-full border-collapse text-sm">
-                    <tbody>
-                      <tr v-if="selectedHost.host_info.hostname">
-                        <td width="40%"><strong>主机名:</strong></td>
-                        <td>{{ selectedHost.host_info.hostname }}</td>
-                      </tr>
-                      <tr v-if="selectedHost.host_info.ip">
-                        <td><strong>IP地址:</strong></td>
-                        <td>{{ selectedHost.host_info.ip }}</td>
-                      </tr>
-                      <tr v-if="selectedHost.host_info.os">
-                        <td><strong>操作系统:</strong></td>
-                        <td>{{ selectedHost.host_info.os }}</td>
-                      </tr>
-                      <tr v-if="selectedHost.host_info.kernel">
-                        <td><strong>内核版本:</strong></td>
-                        <td>{{ selectedHost.host_info.kernel }}</td>
-                      </tr>
-                      <tr v-if="selectedHost.host_info.cpu_usage !== undefined">
-                        <td><strong>CPU使用率:</strong></td>
-                        <td>
+                  <UiTable class="w-full border-collapse text-sm">
+                    <UiTableBody>
+                      <UiTableRow v-if="selectedHost.host_info.hostname">
+                        <UiTableCell width="40%"><strong>主机名:</strong></UiTableCell>
+                        <UiTableCell>{{ selectedHost.host_info.hostname }}</UiTableCell>
+                      </UiTableRow>
+                      <UiTableRow v-if="selectedHost.host_info.ip">
+                        <UiTableCell><strong>IP地址:</strong></UiTableCell>
+                        <UiTableCell>{{ selectedHost.host_info.ip }}</UiTableCell>
+                      </UiTableRow>
+                      <UiTableRow v-if="selectedHost.host_info.os">
+                        <UiTableCell><strong>操作系统:</strong></UiTableCell>
+                        <UiTableCell>{{ selectedHost.host_info.os }}</UiTableCell>
+                      </UiTableRow>
+                      <UiTableRow v-if="selectedHost.host_info.kernel">
+                        <UiTableCell><strong>内核版本:</strong></UiTableCell>
+                        <UiTableCell>{{ selectedHost.host_info.kernel }}</UiTableCell>
+                      </UiTableRow>
+                      <UiTableRow v-if="selectedHost.host_info.cpu_usage !== undefined">
+                        <UiTableCell><strong>CPU使用率:</strong></UiTableCell>
+                        <UiTableCell>
                           <div class="progress" style="height: 20px;">
                             <div class="progress-bar" :style="{ width: selectedHost.host_info.cpu_usage + '%' }">
                               {{ selectedHost.host_info.cpu_usage }}%
                             </div>
                           </div>
-                        </td>
-                      </tr>
-                      <tr v-if="selectedHost.host_info.memory_usage !== undefined">
-                        <td><strong>内存使用率:</strong></td>
-                        <td>
+                        </UiTableCell>
+                      </UiTableRow>
+                      <UiTableRow v-if="selectedHost.host_info.memory_usage !== undefined">
+                        <UiTableCell><strong>内存使用率:</strong></UiTableCell>
+                        <UiTableCell>
                           <div class="progress" style="height: 20px;">
-                            <div class="progress-bar bg-amber-400 text-slate-900" :style="{ width: selectedHost.host_info.memory_usage + '%' }">
+                            <div class="progress-bar bg-amber-400 text-foreground" :style="{ width: selectedHost.host_info.memory_usage + '%' }">
                               {{ selectedHost.host_info.memory_usage }}%
                             </div>
                           </div>
-                        </td>
-                      </tr>
-                      <tr v-if="selectedHost.host_info.disk_usage !== undefined">
-                        <td><strong>磁盘使用率:</strong></td>
-                        <td>
+                        </UiTableCell>
+                      </UiTableRow>
+                      <UiTableRow v-if="selectedHost.host_info.disk_usage !== undefined">
+                        <UiTableCell><strong>磁盘使用率:</strong></UiTableCell>
+                        <UiTableCell>
                           <div class="progress" style="height: 20px;">
                             <div class="progress-bar bg-red-600 text-white" :style="{ width: selectedHost.host_info.disk_usage + '%' }">
                               {{ selectedHost.host_info.disk_usage }}%
                             </div>
                           </div>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
+                        </UiTableCell>
+                      </UiTableRow>
+                    </UiTableBody>
+                  </UiTable>
                 </div>
-                <div v-else class="text-slate-500">
+                <div v-else class="text-muted-foreground">
                   <AppIcon  name="info-circle" /> 主机未连接，暂无信息
                 </div>
               </div>
             </div>
             <div class="grid grid-cols-1 gap-3 md:grid-cols-12 mt-3">
               <div class="col-span-full">
-                <h6 class="border-b border-slate-200 pb-2">Docker信息</h6>
+                <h6 class="border-b border-border pb-2">Docker信息</h6>
                 <div v-if="selectedHost.docker_info && Object.keys(selectedHost.docker_info).length > 0">
-                  <table class="w-full border-collapse text-sm">
-                    <tbody>
-                      <tr v-if="selectedHost.docker_info.version">
-                        <td width="40%"><strong>Docker版本:</strong></td>
-                        <td>{{ selectedHost.docker_info.version }}</td>
-                      </tr>
-                      <tr v-if="selectedHost.docker_info.containers !== undefined">
-                        <td><strong>容器数量:</strong></td>
-                        <td>{{ selectedHost.docker_info.containers }}</td>
-                      </tr>
-                      <tr v-if="selectedHost.docker_info.images !== undefined">
-                        <td><strong>镜像数量:</strong></td>
-                        <td>{{ selectedHost.docker_info.images }}</td>
-                      </tr>
-                      <tr v-if="selectedHost.docker_info.networks !== undefined">
-                        <td><strong>网络数量:</strong></td>
-                        <td>{{ selectedHost.docker_info.networks }}</td>
-                      </tr>
-                    </tbody>
-                  </table>
+                  <UiTable class="w-full border-collapse text-sm">
+                    <UiTableBody>
+                      <UiTableRow v-if="selectedHost.docker_info.version">
+                        <UiTableCell width="40%"><strong>Docker版本:</strong></UiTableCell>
+                        <UiTableCell>{{ selectedHost.docker_info.version }}</UiTableCell>
+                      </UiTableRow>
+                      <UiTableRow v-if="selectedHost.docker_info.containers !== undefined">
+                        <UiTableCell><strong>容器数量:</strong></UiTableCell>
+                        <UiTableCell>{{ selectedHost.docker_info.containers }}</UiTableCell>
+                      </UiTableRow>
+                      <UiTableRow v-if="selectedHost.docker_info.images !== undefined">
+                        <UiTableCell><strong>镜像数量:</strong></UiTableCell>
+                        <UiTableCell>{{ selectedHost.docker_info.images }}</UiTableCell>
+                      </UiTableRow>
+                      <UiTableRow v-if="selectedHost.docker_info.networks !== undefined">
+                        <UiTableCell><strong>网络数量:</strong></UiTableCell>
+                        <UiTableCell>{{ selectedHost.docker_info.networks }}</UiTableCell>
+                      </UiTableRow>
+                    </UiTableBody>
+                  </UiTable>
                 </div>
-                <div v-else class="text-slate-500">
+                <div v-else class="text-muted-foreground">
                   <AppIcon  name="info-circle" /> Docker信息未检测
                 </div>
               </div>
             </div>
           </div>
-          <div class="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+          <div class="flex shrink-0 justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
             <Button type="button" variant="outline" size="sm" @click="showDetailModal = false">
               关闭
             </Button>
           </div>
         </div>
       </div>
-    </div>
+    </UiDialog>
 
     <!-- 部署命令模态框 -->
-    <div v-if="showDeployModal && selectedHost" class="fixed inset-0 z-[2000] flex items-center justify-center overflow-y-auto bg-black/50 p-4" @click.self="showDeployModal = false">
+    <UiDialog v-if="selectedHost" v-model="showDeployModal" title="部署命令">
       <div class="relative z-10 w-full max-w-5xl">
-        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl" @click.stop>
-          <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h5 class="flex items-center gap-2 text-lg font-semibold text-slate-900 mb-0">
+        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
+          <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+            <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground mb-0">
               <AppIcon  name="code" class="mr-2" /> {{ selectedHost.name }}
             </h5>
-            <button type="button" class="rounded-md p-2 text-slate-500 hover:bg-slate-100" @click="showDeployModal = false"><AppIcon  name="times" /></button>
+            <UiButton variant="ghost" size="icon" aria-label="关闭" @click="showDeployModal = false"><AppIcon  name="times" /></UiButton>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4" style="max-height: 70vh; overflow-y: auto;">
             <div class="mb-3">
               <div class="inline-flex items-stretch w-full" role="group">
-                <input 
-                  type="radio" 
-                  class="choice-input" 
-                  name="deployType" 
+                <UiCheckbox
+                  type="radio"
+                  class="choice-input"
+                  name="deployType"
                   id="deployCompose"
                   value="compose"
                   v-model="deployType"
                   @change="loadDeployCommand"
                 />
-                <label class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700" for="deployCompose">
+                <UiLabel class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:text-primary" for="deployCompose">
                   <AppIcon  name="docker" class="mr-1" /> docker-compose
-                </label>
-                
-                <input 
-                  type="radio" 
-                  class="choice-input" 
-                  name="deployType" 
+                </UiLabel>
+
+                <UiCheckbox
+                  type="radio"
+                  class="choice-input"
+                  name="deployType"
                   id="deploySingle"
                   value="single"
                   v-model="deployType"
                   @change="loadDeployCommand"
                 />
-                <label class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700" for="deploySingle">
+                <UiLabel class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:text-primary" for="deploySingle">
                   <AppIcon  name="server" class="mr-1" /> 单机
-                </label>
-                
-                <input 
-                  type="radio" 
-                  class="choice-input" 
-                  name="deployType" 
+                </UiLabel>
+
+                <UiCheckbox
+                  type="radio"
+                  class="choice-input"
+                  name="deployType"
                   id="deploySwarm"
                   value="swarm"
                   v-model="deployType"
                   @change="loadDeployCommand"
                 />
-                <label class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700" for="deploySwarm">
+                <UiLabel class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:text-primary" for="deploySwarm">
                   <AppIcon  name="layer-group" class="mr-1" /> Swarm
-                </label>
+                </UiLabel>
               </div>
             </div>
             <div class="mb-3">
-              <label class="block text-sm font-medium text-slate-700">Agent镜像</label>
-              <input 
-                type="text" 
-                class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm" 
+              <UiLabel class="block text-sm font-medium text-foreground">Agent镜像</UiLabel>
+              <UiInput
+                type="text"
+
                 v-model="agentImage"
                 @change="loadDeployCommand"
                 placeholder="registry.cn-shanghai.aliyuncs.com/51jbm/app2docker-agent:latest"
@@ -972,11 +923,11 @@
             </div>
             <div v-if="deployCommand" class="mb-3">
               <div class="flex justify-between items-center mb-2">
-                <label class="block text-sm font-medium text-slate-700 mb-0">
+                <UiLabel class="block text-sm font-medium text-foreground mb-0">
                   <span v-if="deployType === 'single'">Docker Run 命令</span>
                   <span v-else-if="deployType === 'compose'">Docker Compose 命令</span>
                   <span v-else-if="deployType === 'swarm'">Docker Stack 部署命令</span>
-                </label>
+                </UiLabel>
                 <Button variant="outline" size="sm" @click="copyDeployCommand">
                   <AppIcon  name="copy" class="mr-1" /> 复制
                 </Button>
@@ -988,31 +939,31 @@
               加载中...
             </div>
           </div>
-          <div class="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+          <div class="flex shrink-0 justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
             <Button type="button" variant="outline" size="sm" @click="showDeployModal = false">
               关闭
             </Button>
           </div>
         </div>
       </div>
-    </div>
+    </UiDialog>
 
     <!-- 生成密钥模态框 -->
-    <div v-if="showAddSecretModal" class="fixed inset-0 z-[2000] flex items-center justify-center overflow-y-auto bg-black/50 p-4" @click.self="showAddSecretModal = false">
+    <UiDialog v-model="showAddSecretModal" title="生成密钥">
       <div class="relative z-10 w-full max-w-lg">
-        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl" @click.stop>
-          <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h5 class="flex items-center gap-2 text-lg font-semibold text-slate-900 mb-0">
+        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
+          <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+            <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground mb-0">
               <AppIcon  name="key" class="mr-2" /> 生成新密钥
             </h5>
-            <button type="button" class="rounded-md p-2 text-slate-500 hover:bg-slate-100" @click="showAddSecretModal = false"><AppIcon  name="times" /></button>
+            <UiButton variant="ghost" size="icon" aria-label="关闭" @click="showAddSecretModal = false"><AppIcon  name="times" /></UiButton>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4" style="max-height: 70vh; overflow-y: auto;">
             <div class="mb-3">
-              <label class="block text-sm font-medium text-slate-700">密钥名称（可选）</label>
-              <input 
-                type="text" 
-                class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm" 
+              <UiLabel class="block text-sm font-medium text-foreground">密钥名称（可选）</UiLabel>
+              <UiInput
+                type="text"
+
                 v-model="secretForm.name"
                 placeholder="例如：生产环境密钥"
               />
@@ -1022,13 +973,13 @@
               密钥用于Agent连接认证，生成后请妥善保管。
             </div>
           </div>
-          <div class="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+          <div class="flex shrink-0 justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
             <Button type="button" variant="outline" size="sm" @click="showAddSecretModal = false">
               取消
             </Button>
-            <Button 
-              type="button" 
-              size="sm" 
+            <Button
+              type="button"
+              size="sm"
               @click="createSecret"
               :disabled="creatingSecret"
             >
@@ -1039,36 +990,36 @@
           </div>
         </div>
       </div>
-    </div>
+    </UiDialog>
 
     <!-- 批准待加入主机模态框 -->
-    <div v-if="showApproveModal && selectedPendingHost" class="fixed inset-0 z-[2000] flex items-center justify-center overflow-y-auto bg-black/50 p-4" @click.self="showApproveModal = false">
+    <UiDialog v-if="selectedPendingHost" v-model="showApproveModal" title="批准主机">
       <div class="relative z-10 w-full max-w-lg">
-        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl" @click.stop>
-          <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h5 class="flex items-center gap-2 text-lg font-semibold text-slate-900 mb-0">
+        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
+          <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+            <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground mb-0">
               <AppIcon  name="check-circle" class="mr-2" /> 批准待加入主机
             </h5>
-            <button type="button" class="rounded-md p-2 text-slate-500 hover:bg-slate-100" @click="showApproveModal = false"><AppIcon  name="times" /></button>
+            <UiButton variant="ghost" size="icon" aria-label="关闭" @click="showApproveModal = false"><AppIcon  name="times" /></UiButton>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4" style="max-height: 70vh; overflow-y: auto;">
             <div class="mb-3">
-              <label class="block text-sm font-medium text-slate-700">
+              <UiLabel class="block text-sm font-medium text-foreground">
                 主机名称 <span class="text-red-500">*</span>
-              </label>
-              <input 
-                type="text" 
-                class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm" 
+              </UiLabel>
+              <UiInput
+                type="text"
+
                 v-model="approveForm.name"
                 placeholder="例如：生产服务器-Agent"
                 required
               />
             </div>
             <div class="mb-3">
-              <label class="block text-sm font-medium text-slate-700">描述（可选）</label>
-              <input 
-                type="text" 
-                class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm" 
+              <UiLabel class="block text-sm font-medium text-foreground">描述（可选）</UiLabel>
+              <UiInput
+                type="text"
+
                 v-model="approveForm.description"
                 placeholder="请输入主机描述信息..."
               />
@@ -1078,13 +1029,13 @@
               唯一标识: <code>{{ selectedPendingHost.agent_token }}</code>
             </div>
           </div>
-          <div class="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+          <div class="flex shrink-0 justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
             <Button type="button" variant="outline" size="sm" @click="showApproveModal = false">
               取消
             </Button>
-            <Button 
-              type="button" 
-              size="sm" 
+            <Button
+              type="button"
+              size="sm"
               @click="confirmApprovePendingHost"
               :disabled="approving"
             >
@@ -1095,17 +1046,17 @@
           </div>
         </div>
       </div>
-    </div>
+    </UiDialog>
 
     <!-- 密钥部署命令模态框 -->
-    <div v-if="showSecretDeployModal && selectedSecret" class="fixed inset-0 z-[2000] flex items-center justify-center overflow-y-auto bg-black/50 p-4" @click.self="showSecretDeployModal = false">
+    <UiDialog v-if="selectedSecret" v-model="showSecretDeployModal" title="密钥部署">
       <div class="relative z-10 w-full max-w-5xl">
-        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl" @click.stop>
-          <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h5 class="flex items-center gap-2 text-lg font-semibold text-slate-900 mb-0">
+        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
+          <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+            <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground mb-0">
               <AppIcon  name="code" class="mr-2" /> {{ selectedSecret.name || '未命名密钥' }}
             </h5>
-            <button type="button" class="rounded-md p-2 text-slate-500 hover:bg-slate-100" @click="showSecretDeployModal = false"><AppIcon  name="times" /></button>
+            <UiButton variant="ghost" size="icon" aria-label="关闭" @click="showSecretDeployModal = false"><AppIcon  name="times" /></UiButton>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4" style="max-height: 70vh; overflow-y: auto;">
             <div class="rounded-md border px-3 py-2 text-sm border-sky-200 bg-sky-50 text-sky-900 mb-3">
@@ -1114,74 +1065,74 @@
             </div>
             <div class="mb-3">
               <div class="inline-flex items-stretch w-full" role="group">
-                <input 
-                  type="radio" 
-                  class="choice-input" 
-                  name="secretDeployType" 
+                <UiCheckbox
+                  type="radio"
+                  class="choice-input"
+                  name="secretDeployType"
                   id="secretDeployCompose"
                   value="compose"
                   v-model="secretDeployType"
                   @change="loadSecretDeployCommand"
                 />
-                <label class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700" for="secretDeployCompose">
+                <UiLabel class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:text-primary" for="secretDeployCompose">
                   <AppIcon  name="docker" class="mr-1" /> docker-compose
-                </label>
-                
-                <input 
-                  type="radio" 
-                  class="choice-input" 
-                  name="secretDeployType" 
+                </UiLabel>
+
+                <UiCheckbox
+                  type="radio"
+                  class="choice-input"
+                  name="secretDeployType"
                   id="secretDeploySingle"
                   value="single"
                   v-model="secretDeployType"
                   @change="loadSecretDeployCommand"
                 />
-                <label class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700" for="secretDeploySingle">
+                <UiLabel class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:text-primary" for="secretDeploySingle">
                   <AppIcon  name="server" class="mr-1" /> 单机
-                </label>
-                
-                <input 
-                  type="radio" 
-                  class="choice-input" 
-                  name="secretDeployType" 
+                </UiLabel>
+
+                <UiCheckbox
+                  type="radio"
+                  class="choice-input"
+                  name="secretDeployType"
                   id="secretDeploySwarm"
                   value="swarm"
                   v-model="secretDeployType"
                   @change="loadSecretDeployCommand"
                 />
-                <label class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700" for="secretDeploySwarm">
+                <UiLabel class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:text-primary" for="secretDeploySwarm">
                   <AppIcon  name="layer-group" class="mr-1" /> Swarm
-                </label>
+                </UiLabel>
               </div>
             </div>
             <div class="mb-3">
-              <label class="block text-sm font-medium text-slate-700">Agent镜像</label>
-              <input 
-                type="text" 
-                class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm" 
+              <UiLabel class="block text-sm font-medium text-foreground">Agent镜像</UiLabel>
+              <UiInput
+                type="text"
+
                 v-model="agentImage"
                 @change="loadSecretDeployCommand"
                 placeholder="registry.cn-shanghai.aliyuncs.com/51jbm/app2docker-agent:latest"
               />
             </div>
             <div class="mb-3">
-              <label class="block text-sm font-medium text-slate-700">服务器地址（可选，留空自动检测）</label>
-              <input 
-                type="text" 
-                class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm" 
+              <UiLabel class="block text-sm font-medium text-foreground">服务器地址（可选，留空自动检测）</UiLabel>
+              <UiInput
+                type="text"
+
                 v-model="serverUrl"
                 @change="loadSecretDeployCommand"
                 placeholder="ws://192.168.1.100:8000"
               />
-              <small class="text-slate-500">WebSocket地址，格式：ws://IP:端口 或 wss://域名:端口</small>
+              <small class="text-muted-foreground">WebSocket地址，格式：ws://IP:端口 或 wss://域名:端口</small>
             </div>
             <div v-if="secretDeployCommand" class="mb-3">
               <div class="flex justify-between items-center mb-2">
-                <label class="block text-sm font-medium text-slate-700 mb-0">
+                <UiLabel class="block text-sm font-medium text-foreground mb-0">
                   <span v-if="secretDeployType === 'single'">Docker Run 命令</span>
                   <span v-else-if="secretDeployType === 'compose'">Docker Compose 命令</span>
                   <span v-else-if="secretDeployType === 'swarm'">Docker Stack 部署命令</span>
-                </label>
+                </UiLabel>
                 <Button variant="outline" size="sm" @click="copySecretDeployCommand">
                   <AppIcon  name="copy" class="mr-1" /> 复制
                 </Button>
@@ -1193,14 +1144,14 @@
               加载中...
             </div>
           </div>
-          <div class="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+          <div class="flex shrink-0 justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
             <Button type="button" variant="outline" size="sm" @click="showSecretDeployModal = false">
               关闭
             </Button>
           </div>
         </div>
       </div>
-    </div>
+    </UiDialog>
   </div>
 </template>
 
@@ -1229,7 +1180,6 @@ export default {
       sshHosts: [], // SSH主机列表
       allHostsLoading: false, // 加载所有主机时的loading状态
       loading: false,
-      showDropdown: false,
       showAddModal: false,
       showEditModal: false,
       showDetailModal: false,
@@ -1357,13 +1307,6 @@ export default {
         this.loadPendingHosts()
       }
     }, 30000)
-    // 点击外部关闭下拉菜单
-    this._closeDropdownHandler = (e) => {
-      if (!this.$el.contains(e.target)) {
-        this.showDropdown = false
-      }
-    }
-    document.addEventListener('click', this._closeDropdownHandler)
   },
   watch: {
     filterType(newVal) {
@@ -1390,17 +1333,9 @@ export default {
         ws.close()
       }
     })
-    // 清理下拉菜单事件监听
-    if (this._closeDropdownHandler) {
-      document.removeEventListener('click', this._closeDropdownHandler)
-    }
   },
   methods: {
-    toggleDropdown() {
-      this.showDropdown = !this.showDropdown
-    },
     handleAddHost(type) {
-      this.showDropdown = false
       if (type === 'ssh') {
         this.showSshAddModal()
       } else {
@@ -1512,7 +1447,6 @@ export default {
     },
     editHost(host) {
       this.editingHost = host
-      this.showDropdown = false
       const isPortainerHost =
         host.host_type === 'portainer' ||
         !!host.portainer_url ||
@@ -1553,7 +1487,7 @@ export default {
         toastError('请先填写 Portainer URL')
         return
       }
-      
+
       this.loadingEndpoints = true
       try {
         let res
@@ -1576,7 +1510,7 @@ export default {
             { timeout: 10000 }
           )
         }
-        
+
         if (res.data.success) {
           this.availableEndpoints = res.data.endpoints || []
           if (this.availableEndpoints.length === 0) {
@@ -1614,7 +1548,7 @@ export default {
         toastError('请填写完整的 Portainer 配置信息')
         return
       }
-      
+
       this.testingConnection = true
       try {
         // 设置15秒超时
@@ -1643,7 +1577,7 @@ export default {
             { timeout: 15000 }
           )
         }
-        
+
         if (res.data.success) {
           toastSuccess('连接测试成功！')
         } else {
@@ -1692,7 +1626,7 @@ export default {
         toastError('请填写主机名称')
         return
       }
-      
+
       if (this.hostForm.host_type === 'portainer') {
         const missingEndpoint =
           this.hostForm.portainer_endpoint_id === null ||
@@ -1735,14 +1669,14 @@ export default {
           toastSuccess(this.editingHost ? '主机更新成功' : '主机创建成功')
           this.closeModal()
           this.loadHosts()
-          
+
           // 如果是新建 Agent 类型主机，显示部署命令
           if (!this.editingHost && res.data.host && res.data.host.host_type === 'agent') {
             this.selectedHost = res.data.host
             this.showDeployModal = true
             this.loadDeployCommand()
           }
-          
+
           // 如果是新建 Portainer 类型主机，更新状态
           if (!this.editingHost && res.data.host && res.data.host.host_type === 'portainer') {
             // Portainer 主机创建后，可以尝试更新状态
@@ -1785,11 +1719,11 @@ export default {
     },
     async loadDeployCommand() {
       if (!this.selectedHost) return
-      
+
       this.loadingDeployCommand = true
       this.deployCommand = null
       this.deployComposeContent = null
-      
+
       try {
         // 映射前端类型到后端类型
         let backendType = 'run'
@@ -1798,14 +1732,14 @@ export default {
         } else if (this.deployType === 'single') {
           backendType = 'run'
         }
-        
+
         const res = await axios.get(`/api/agent-hosts/${this.selectedHost.host_id}/deploy-command`, {
           params: {
             type: backendType,
             agent_image: this.agentImage
           }
         })
-        
+
         // 根据部署类型生成主要命令
         if (this.deployType === 'compose') {
           // Compose模式：生成 docker-compose up -d 命令
@@ -1882,7 +1816,7 @@ docker stack deploy -c docker-compose.yml app2docker-agent`
       const statusMap = {
         'online': 'bg-green-600 text-white',
         'offline': 'bg-slate-500 text-white',
-        'connecting': 'bg-amber-400 text-slate-900'
+        'connecting': 'bg-amber-400 text-foreground'
       }
       return statusMap[status] || 'bg-slate-500 text-white'
     },
@@ -2096,11 +2030,11 @@ docker stack deploy -c docker-compose.yml app2docker-agent`
     },
     async loadSecretDeployCommand() {
       if (!this.selectedSecret) return
-      
+
       this.loadingSecretDeployCommand = true
       this.secretDeployCommand = null
       this.secretDeployComposeContent = null
-      
+
       try {
         // 获取服务器URL
         let serverUrl = this.serverUrl
@@ -2118,7 +2052,7 @@ docker stack deploy -c docker-compose.yml app2docker-agent`
         }
 
         const secretKey = this.selectedSecret.secret_key
-        
+
         // 根据类型生成不同的命令
         if (this.secretDeployType === 'single') {
           // 单机模式：docker run
@@ -2238,7 +2172,7 @@ docker stack deploy -c docker-compose.yml app2docker-agent`
 code {
   font-family: var(--font-mono);
   font-size: 0.85em;
-  background-color: rgb(248 250 252);
+  background-color: hsl(var(--muted));
   padding: 0.2rem 0.4rem;
   border-radius: 0.25rem;
   word-break: break-all;

@@ -576,7 +576,7 @@ def cmd_task(args: argparse.Namespace, client: APIClient, config: Dict[str, str]
 
 def cmd_pipeline(args: argparse.Namespace, client: APIClient, config: Dict[str, str]) -> int:
     team_id = select_team(client, config.get("team_id"))
-    if args.pipeline_command in ("artifacts", "download", "preview"):
+    if args.pipeline_command in ("artifacts", "download", "preview", "verify"):
         prefix = "/api/pipelines/" + urllib.parse.quote(args.pipeline_id, safe="")
         if args.pipeline_command == "preview":
             print(json.dumps(client.request("GET", prefix + "/ci-preview"), ensure_ascii=False))
@@ -586,6 +586,12 @@ def cmd_pipeline(args: argparse.Namespace, client: APIClient, config: Dict[str, 
             print(json.dumps(records, ensure_ascii=False, indent=2))
             return 0
         record = next((r for r in records if r["id"] == args.artifact_id), None)
+        if args.pipeline_command == "verify":
+            if not record:
+                raise CLIError("未找到制品")
+            result = client.request("GET", prefix + "/artifacts/" + record["id"] + "/verify")
+            print(json.dumps(result, ensure_ascii=False))
+            return 0
         if not record or args.file not in record["files"]:
             raise CLIError("未找到制品或文件")
         path = prefix + "/artifacts/" + record["id"] + "/download?" + urllib.parse.urlencode({"file": args.file})
@@ -759,11 +765,12 @@ def parser() -> argparse.ArgumentParser:
 
     pipeline = commands.add_parser("pipeline", help="查看或运行流水线")
     pipeline_commands = pipeline.add_subparsers(dest="pipeline_command", required=True)
-    for name in ("artifacts", "download", "preview"):
+    for name in ("artifacts", "download", "preview", "verify"):
         command = pipeline_commands.add_parser(name)
         command.add_argument("pipeline_id")
-        if name == "download":
+        if name in ("download", "verify"):
             command.add_argument("artifact_id")
+        if name == "download":
             command.add_argument("file")
             command.add_argument("output")
     pipeline_list = pipeline_commands.add_parser("list")

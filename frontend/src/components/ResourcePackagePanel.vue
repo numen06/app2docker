@@ -9,7 +9,7 @@
       </template>
     </PageToolbar>
 
-    <div v-if="loading" class="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
+    <div v-if="loading" class="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
       <AppIcon  name="spinner" spin />
       加载中…
     </div>
@@ -25,26 +25,26 @@
         <div
           v-for="pkg in packages"
           :key="`mobile-${pkg.package_id}`"
-          class="rounded-lg border border-slate-200 bg-slate-50/50 p-3"
+          class="rounded-lg border border-border bg-slate-50/50 p-3"
         >
           <div class="min-w-0">
-            <div class="font-medium text-slate-900">
+            <div class="font-medium text-foreground">
               {{ pkg.name }}
               <AppIcon
                 v-if="pkg.extracted"
-                
+
                 title="已解压"
                name="folder-open" class="ml-1 text-sky-600" />
             </div>
-            <p class="mt-1 text-xs text-slate-600">{{ pkg.description ||"无描述" }}</p>
-            <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-slate-600">
+            <p class="mt-1 text-xs text-muted-foreground">{{ pkg.description ||"无描述" }}</p>
+            <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <dt>大小</dt>
               <dd>{{ formatBytes(pkg.size) }}</dd>
               <dt>上传</dt>
               <dd>{{ formatTime(pkg.created_at) }}</dd>
             </dl>
           </div>
-          <div class="mt-3 flex flex-wrap gap-2 border-t border-slate-200 pt-3">
+          <div class="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
             <Button
               v-if="isTextFile(pkg.name)"
               variant="outline"
@@ -82,17 +82,17 @@
           </TableHeader>
           <TableBody>
             <TableRow v-for="pkg in packages" :key="pkg.package_id">
-              <TableCell class="font-medium text-slate-900">
+              <TableCell class="font-medium text-foreground">
                 {{ pkg.name }}
                 <AppIcon
                   v-if="pkg.extracted"
-                  
+
                   title="已解压"
                  name="folder-open" class="ml-1 text-sky-600" />
               </TableCell>
-              <TableCell class="text-slate-600">{{ pkg.description ||"无描述" }}</TableCell>
+              <TableCell class="text-muted-foreground">{{ pkg.description ||"无描述" }}</TableCell>
               <TableCell>{{ formatBytes(pkg.size) }}</TableCell>
-              <TableCell class="text-slate-600">{{ formatTime(pkg.created_at) }}</TableCell>
+              <TableCell class="text-muted-foreground">{{ formatTime(pkg.created_at) }}</TableCell>
               <TableCell class="text-end">
                 <div class="flex justify-end gap-1">
                   <Button
@@ -135,28 +135,28 @@
       <form class="space-y-4" @submit.prevent="uploadPackage">
         <div class="space-y-2">
           <Label>选择文件</Label>
-          <input
+          <UiInput
             ref="fileInput"
             type="file"
-            class="block w-full text-sm text-slate-600 file:mr-4 file:rounded-md file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-blue-700 hover:file:bg-blue-100"
+            class="block w-full text-sm text-muted-foreground file:mr-4 file:rounded-md file:border-0 file:bg-primary/5 file:px-4 file:py-2 file:text-sm file:font-medium file:text-primary hover:file:bg-blue-100"
             required
             @change="handleFileSelect"
           />
-          <p class="text-xs text-slate-500">支持任意类型的文件（配置文件、密钥、证书等）</p>
+          <p class="text-xs text-muted-foreground">支持任意类型的文件（配置文件、密钥、证书等）</p>
         </div>
         <div class="space-y-2">
           <Label>描述（可选）</Label>
-          <textarea
+          <UiTextarea
             v-model="uploadForm.description"
             rows="3"
-            class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            class="w-full rounded-md border border-input px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-ring"
             placeholder="请输入资源包的描述信息…"
-          ></textarea>
+          ></UiTextarea>
         </div>
-        <label v-if="isArchiveFile" class="flex cursor-pointer items-center gap-2 text-sm">
-          <input v-model="uploadForm.extract" type="checkbox" class="h-4 w-4 rounded border-slate-300" />
+        <UiLabel v-if="isArchiveFile" class="flex cursor-pointer items-center gap-2 text-sm">
+          <UiCheckbox v-model="uploadForm.extract" type="checkbox" class="h-4 w-4 rounded border-input" />
           自动解压（检测到压缩包格式）
-        </label>
+        </UiLabel>
       </form>
       <template #footer>
         <Button variant="outline" type="button" @click="showUploadModal = false">取消</Button>
@@ -174,7 +174,7 @@
       icon="edit"
       size="xl"
     >
-      <div v-if="loadingContent" class="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
+      <div v-if="loadingContent" class="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
         <AppIcon  name="spinner" spin />
         加载文件内容…
       </div>
@@ -188,7 +188,7 @@
           :tab-size="2"
           :extensions="editorExtensions"
         />
-        <p class="text-xs text-slate-500">支持编辑文本文件，文件大小限制为 1MB</p>
+        <p class="text-xs text-muted-foreground">支持编辑文本文件，文件大小限制为 1MB</p>
       </div>
       <template #footer>
         <Button variant="outline" type="button" @click="showEditModal = false">取消</Button>

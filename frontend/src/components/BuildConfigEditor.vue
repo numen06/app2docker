@@ -5,22 +5,22 @@
         <AppIcon  name="edit" /> 编辑构建配置
       </h5>
       <div class="inline-flex items-stretch text-sm">
-        <Button 
+        <Button
           type="button"
           variant="outline" size="sm"
           @click="showJsonModal = true"
         >
           <AppIcon  name="code" /> 查看JSON
         </Button>
-        <Button 
+        <Button
           type="button"
-          
+
           @click="saveConfig"
           :disabled="saving"
         >
           <AppIcon  name="save" /> {{ saving ? '保存中...' : '保存配置' }}
         </Button>
-        <Button 
+        <Button
           type="button"
           variant="outline"
           @click="cancel"
@@ -30,39 +30,39 @@
       </div>
     </div>
 
-    <div class="rounded-lg border border-slate-200 bg-white shadow-sm">
+    <div class="rounded-lg border border-border bg-background shadow-sm">
       <div class="p-4">
         <!-- Git配置 -->
         <div class="mb-4">
-          <h6 class="border-b border-slate-200 pb-2 mb-3">
-            <AppIcon  name="code-branch" class="text-blue-600" /> Git 配置
+          <h6 class="border-b border-border pb-2 mb-3">
+            <AppIcon  name="code-branch" class="text-primary" /> Git 配置
           </h6>
           <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             <div class="md:col-span-6">
-              <label class="block text-sm font-medium text-slate-700">Git 仓库地址 <span class="text-red-500">*</span></label>
-              <input 
-                v-model="formData.git_url" 
-                type="text" 
-                class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400" 
+              <UiLabel class="block text-sm font-medium text-foreground">Git 仓库地址 <span class="text-red-500">*</span></UiLabel>
+              <UiInput
+                v-model="formData.git_url"
+                type="text"
+
                 required
                 placeholder="https://github.com/user/repo.git"
-              >
+               />
             </div>
             <div class="md:col-span-6">
-              <label class="block text-sm font-medium text-slate-700">分支名称</label>
+              <UiLabel class="block text-sm font-medium text-foreground">分支名称</UiLabel>
               <div class="flex w-full">
-                <select 
-                  v-model="formData.branch" 
-                  class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                <UiNativeSelect
+                  v-model="formData.branch"
+
                   :disabled="loadingBranches"
                 >
                   <option value="">-- 选择分支（留空使用默认分支） --</option>
                   <option v-for="branch in branches" :key="branch" :value="branch">
                     {{ branch }}
                   </option>
-                </select>
-                <Button 
-                  variant="outline" size="sm" 
+                </UiNativeSelect>
+                <Button
+                  variant="outline" size="sm"
                   type="button"
                   @click="loadBranches"
                   :disabled="loadingBranches || !formData.git_url"
@@ -72,122 +72,122 @@
                   <AppIcon v-else  name="sync-alt" />
                 </Button>
               </div>
-              <small class="text-slate-500">
+              <small class="text-muted-foreground">
                 <span v-if="loadingBranches">正在加载分支列表...</span>
                 <span v-else-if="branches.length > 0">已加载 {{ branches.length }} 个分支</span>
                 <span v-else>留空则使用默认分支，点击刷新按钮加载分支列表</span>
               </small>
             </div>
             <div class="md:col-span-6">
-              <label class="block text-sm font-medium text-slate-700">Git 数据源</label>
-              <select 
-                v-model="formData.source_id" 
-                class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+              <UiLabel class="block text-sm font-medium text-foreground">Git 数据源</UiLabel>
+              <UiNativeSelect
+                v-model="formData.source_id"
+
                 @change="onSourceSelected"
               >
                 <option value="">-- 选择数据源或手动输入 --</option>
                 <option v-for="source in gitSources" :key="source.source_id" :value="source.source_id">
                   {{ source.name }} ({{ formatGitUrl(source.git_url) }})
                 </option>
-              </select>
+              </UiNativeSelect>
             </div>
             <div class="md:col-span-6">
-              <label class="block text-sm font-medium text-slate-700">项目类型 <span class="text-red-500">*</span></label>
-              <select v-model="formData.project_type" class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400">
+              <UiLabel class="block text-sm font-medium text-foreground">项目类型 <span class="text-red-500">*</span></UiLabel>
+              <UiNativeSelect v-model="formData.project_type">
                 <option value="">-- 请选择项目类型 --</option>
                 <option v-for="pt in projectTypesList" :key="pt.value" :value="pt.value">
                   {{ pt.label }}
                 </option>
-              </select>
+              </UiNativeSelect>
             </div>
           </div>
         </div>
 
         <!-- Dockerfile配置 -->
         <div class="mb-4">
-          <h6 class="border-b border-slate-200 pb-2 mb-3">
-            <AppIcon  name="file-code" class="text-blue-600" /> Dockerfile 配置
+          <h6 class="border-b border-border pb-2 mb-3">
+            <AppIcon  name="file-code" class="text-primary" /> Dockerfile 配置
           </h6>
           <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             <div class="col-span-full">
-              <label class="block text-sm font-medium text-slate-700">Dockerfile 来源</label>
+              <UiLabel class="block text-sm font-medium text-foreground">Dockerfile 来源</UiLabel>
               <div class="inline-flex items-stretch w-full mb-2" role="group">
-                <input 
-                  type="radio" 
-                  class="choice-input" 
-                  id="use-project-dockerfile" 
+                <UiCheckbox
+                  type="radio"
+                  class="choice-input"
+                  id="use-project-dockerfile"
                   :value="true"
                   v-model="formData.use_project_dockerfile"
                   @change="onDockerfileSourceChange"
-                >
-                <label class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700" for="use-project-dockerfile">
+                />
+                <UiLabel class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted/50 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:text-primary" for="use-project-dockerfile">
                   <AppIcon  name="file-code" /> 项目Dockerfile
-                </label>
-                
-                <input 
-                  type="radio" 
-                  class="choice-input" 
-                  id="use-template" 
+                </UiLabel>
+
+                <UiCheckbox
+                  type="radio"
+                  class="choice-input"
+                  id="use-template"
                   :value="false"
                   v-model="formData.use_project_dockerfile"
                   @change="onDockerfileSourceChange"
-                >
-                <label class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700" for="use-template">
+                 />
+                <UiLabel class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted/50 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:text-primary" for="use-template">
                   <AppIcon  name="layer-group" /> 使用模板
-                </label>
+                </UiLabel>
               </div>
             </div>
             <div v-if="formData.use_project_dockerfile" class="md:col-span-6">
-              <label class="block text-sm font-medium text-slate-700">Dockerfile 文件名</label>
-              <input 
-                v-model="formData.dockerfile_name" 
-                type="text" 
-                class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+              <UiLabel class="block text-sm font-medium text-foreground">Dockerfile 文件名</UiLabel>
+              <UiInput
+                v-model="formData.dockerfile_name"
+                type="text"
+
                 placeholder="Dockerfile"
-              >
+               />
             </div>
             <div v-else class="md:col-span-6">
-              <label class="block text-sm font-medium text-slate-700">模板名称</label>
-              <select v-model="formData.template" class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400" @change="onTemplateChange">
+              <UiLabel class="block text-sm font-medium text-foreground">模板名称</UiLabel>
+              <UiNativeSelect v-model="formData.template" @change="onTemplateChange">
                 <option value="">-- 请选择模板 --</option>
                 <option v-for="t in filteredTemplates" :key="t.name" :value="t.name">
                   {{ t.name }}
                 </option>
-              </select>
+              </UiNativeSelect>
             </div>
             <div v-if="!formData.use_project_dockerfile && templateParams.length > 0" class="col-span-full">
-              <label class="block text-sm font-medium text-slate-700">模板参数</label>
+              <UiLabel class="block text-sm font-medium text-foreground">模板参数</UiLabel>
               <div class="table-scroll overflow-x-auto">
-                <table class="w-full border-collapse text-sm border border-slate-200">
-                  <thead>
-                    <tr>
-                      <th>参数名</th>
-                      <th>值</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="param in templateParams" :key="param.name">
-                      <td>{{ param.name }} <span v-if="param.required" class="text-red-500">*</span></td>
-                      <td>
-                        <input 
+                <UiTable class="w-full border-collapse text-sm border border-border">
+                  <UiTableHeader>
+                    <UiTableRow>
+                      <UiTableHead>参数名</UiTableHead>
+                      <UiTableHead>值</UiTableHead>
+                    </UiTableRow>
+                  </UiTableHeader>
+                  <UiTableBody>
+                    <UiTableRow v-for="param in templateParams" :key="param.name">
+                      <UiTableCell>{{ param.name }} <span v-if="param.required" class="text-red-500">*</span></UiTableCell>
+                      <UiTableCell>
+                        <UiInput
                           v-if="param.type === 'string'"
                           v-model="formData.template_params[param.name]"
                           type="text"
-                          class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+
                           :placeholder="param.default || ''"
-                        >
-                        <select 
+                         />
+                        <UiNativeSelect
                           v-else-if="param.type === 'select'"
                           v-model="formData.template_params[param.name]"
-                          class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+
                         >
                           <option value="">-- 请选择 --</option>
                           <option v-for="opt in param.options" :key="opt" :value="opt">{{ opt }}</option>
-                        </select>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                        </UiNativeSelect>
+                      </UiTableCell>
+                    </UiTableRow>
+                  </UiTableBody>
+                </UiTable>
               </div>
             </div>
           </div>
@@ -195,47 +195,47 @@
 
         <!-- 镜像配置 -->
         <div class="mb-4">
-          <h6 class="border-b border-slate-200 pb-2 mb-3">
-            <AppIcon  name="docker" class="text-blue-600" /> 镜像配置
+          <h6 class="border-b border-border pb-2 mb-3">
+            <AppIcon  name="docker" class="text-primary" /> 镜像配置
           </h6>
           <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             <div class="md:col-span-6">
-              <label class="block text-sm font-medium text-slate-700">镜像名称 <span class="text-red-500">*</span></label>
-              <input 
-                v-model="formData.image_name" 
-                type="text" 
-                class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400" 
+              <UiLabel class="block text-sm font-medium text-foreground">镜像名称 <span class="text-red-500">*</span></UiLabel>
+              <UiInput
+                v-model="formData.image_name"
+                type="text"
+
                 required
                 placeholder="myapp/demo"
-              >
+               />
             </div>
             <div class="md:col-span-6">
-              <label class="block text-sm font-medium text-slate-700">镜像标签</label>
-              <input 
-                v-model="formData.tag" 
-                type="text" 
-                class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+              <UiLabel class="block text-sm font-medium text-foreground">镜像标签</UiLabel>
+              <UiInput
+                v-model="formData.tag"
+                type="text"
+
                 placeholder="latest"
-              >
+               />
             </div>
             <div class="md:col-span-6">
-              <label class="block text-sm font-medium text-slate-700">推送模式</label>
-              <select v-model="formData.push_mode" class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400" @change="onPushModeChange">
+              <UiLabel class="block text-sm font-medium text-foreground">推送模式</UiLabel>
+              <UiNativeSelect v-model="formData.push_mode" @change="onPushModeChange">
                 <option value="single">单服务推送</option>
                 <option value="multi">多服务推送</option>
-              </select>
+              </UiNativeSelect>
             </div>
             <div class="md:col-span-6">
               <div class="mt-4 flex items-center gap-2">
-                <input 
-                  class="h-4 w-4 rounded border-slate-300" 
-                  type="checkbox" 
+                <UiCheckbox
+                  class="h-4 w-4 rounded border-input"
+                  type="checkbox"
                   id="should_push"
                   v-model="formData.should_push"
-                >
-                <label class="text-sm text-slate-700" for="should_push">
+                 />
+                <UiLabel class="text-sm text-foreground" for="should_push">
                   构建完成后推送到仓库
-                </label>
+                </UiLabel>
               </div>
             </div>
           </div>
@@ -243,154 +243,154 @@
 
         <!-- 服务配置（多服务模式） -->
         <div v-if="formData.push_mode === 'multi' && services.length > 0" class="mb-4">
-          <h6 class="border-b border-slate-200 pb-2 mb-3">
-            <AppIcon  name="layer-group" class="text-blue-600" /> 服务配置
+          <h6 class="border-b border-border pb-2 mb-3">
+            <AppIcon  name="layer-group" class="text-primary" /> 服务配置
           </h6>
           <div class="mb-3">
-            <label class="block text-sm font-medium text-slate-700">选择服务</label>
+            <UiLabel class="block text-sm font-medium text-foreground">选择服务</UiLabel>
             <div class="flex items-center gap-2" v-for="service in services" :key="service.name">
-              <input 
-                class="h-4 w-4 rounded border-slate-300" 
-                type="checkbox" 
+              <UiCheckbox
+                class="h-4 w-4 rounded border-input"
+                type="checkbox"
                 :id="`service-${service.name}`"
                 :value="service.name"
                 v-model="formData.selected_services"
-              >
-              <label class="text-sm text-slate-700" :for="`service-${service.name}`">
+               />
+              <UiLabel class="text-sm text-foreground" :for="`service-${service.name}`">
                 {{ service.name }}
-              </label>
+              </UiLabel>
             </div>
           </div>
           <div v-if="formData.selected_services.length > 0" class="table-scroll overflow-x-auto">
-            <table class="w-full border-collapse text-sm border border-slate-200">
-              <thead>
-                <tr>
-                  <th>服务名</th>
-                  <th>推送</th>
-                  <th>镜像名</th>
-                  <th>标签</th>
-                  <th>仓库</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="serviceName in formData.selected_services" :key="serviceName">
-                  <td>{{ serviceName }}</td>
-                  <td>
-                    <input 
-                      type="checkbox" 
+            <UiTable class="w-full border-collapse text-sm border border-border">
+              <UiTableHeader>
+                <UiTableRow>
+                  <UiTableHead>服务名</UiTableHead>
+                  <UiTableHead>推送</UiTableHead>
+                  <UiTableHead>镜像名</UiTableHead>
+                  <UiTableHead>标签</UiTableHead>
+                  <UiTableHead>仓库</UiTableHead>
+                </UiTableRow>
+              </UiTableHeader>
+              <UiTableBody>
+                <UiTableRow v-for="serviceName in formData.selected_services" :key="serviceName">
+                  <UiTableCell>{{ serviceName }}</UiTableCell>
+                  <UiTableCell>
+                    <UiCheckbox
+                      type="checkbox"
                       v-model="formData.service_push_config[serviceName].push"
-                      class="h-4 w-4 rounded border-slate-300"
-                    >
-                  </td>
-                  <td>
-                    <input 
-                      type="text" 
+                      class="h-4 w-4 rounded border-input"
+                     />
+                  </UiTableCell>
+                  <UiTableCell>
+                    <UiInput
+                      type="text"
                       v-model="formData.service_push_config[serviceName].imageName"
-                      class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+
                       :placeholder="getServiceDefaultImageName(serviceName)"
-                    >
-                  </td>
-                  <td>
-                    <input 
-                      type="text" 
+                     />
+                  </UiTableCell>
+                  <UiTableCell>
+                    <UiInput
+                      type="text"
                       v-model="formData.service_push_config[serviceName].tag"
-                      class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+
                       :placeholder="formData.tag || 'latest'"
-                    >
-                  </td>
-                  <td>
-                    <input 
-                      type="text" 
+                     />
+                  </UiTableCell>
+                  <UiTableCell>
+                    <UiInput
+                      type="text"
                       v-model="formData.service_push_config[serviceName].registry"
-                      class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+
                       placeholder="可选"
-                    >
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                     />
+                  </UiTableCell>
+                </UiTableRow>
+              </UiTableBody>
+            </UiTable>
           </div>
         </div>
 
         <!-- 单服务推送模式 -->
         <div v-if="formData.push_mode === 'single'" class="mb-4">
-          <h6 class="border-b border-slate-200 pb-2 mb-3">
-            <AppIcon  name="cube" class="text-blue-600" /> 单服务配置
+          <h6 class="border-b border-border pb-2 mb-3">
+            <AppIcon  name="cube" class="text-primary" /> 单服务配置
           </h6>
           <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             <div class="md:col-span-6">
-              <label class="block text-sm font-medium text-slate-700">选择服务</label>
-              <select v-model="formData.selected_service" class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400">
+              <UiLabel class="block text-sm font-medium text-foreground">选择服务</UiLabel>
+              <UiNativeSelect v-model="formData.selected_service">
                 <option value="">-- 请选择服务 --</option>
                 <option v-for="service in services" :key="service.name" :value="service.name">
                   {{ service.name }}
                 </option>
-              </select>
+              </UiNativeSelect>
             </div>
             <div class="md:col-span-6">
-              <label class="block text-sm font-medium text-slate-700">完整镜像名</label>
-              <input 
-                v-model="formData.custom_image_name" 
-                type="text" 
-                class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+              <UiLabel class="block text-sm font-medium text-foreground">完整镜像名</UiLabel>
+              <UiInput
+                v-model="formData.custom_image_name"
+                type="text"
+
                 :placeholder="formData.selected_service ? `${formData.image_name}/${formData.selected_service}` : ''"
-              >
+               />
             </div>
           </div>
         </div>
 
         <!-- 资源包配置 -->
         <div class="mb-4">
-          <h6 class="border-b border-slate-200 pb-2 mb-3">
-            <AppIcon  name="archive" class="text-blue-600" /> 资源包配置
+          <h6 class="border-b border-border pb-2 mb-3">
+            <AppIcon  name="archive" class="text-primary" /> 资源包配置
           </h6>
-          <div v-if="packages.length === 0" class="text-slate-500">
+          <div v-if="packages.length === 0" class="text-muted-foreground">
             暂无资源包，请先创建资源包
           </div>
           <div v-else>
             <div class="mb-2 flex items-center gap-2">
-              <input 
-                class="h-4 w-4 rounded border-slate-300" 
-                type="checkbox" 
+              <UiCheckbox
+                class="h-4 w-4 rounded border-input"
+                type="checkbox"
                 id="select-all-packages"
                 :checked="formData.resource_package_ids.length === packages.length"
                 @change="toggleAllPackages"
-              >
-              <label class="text-sm text-slate-700" for="select-all-packages">
+               />
+              <UiLabel class="text-sm text-foreground" for="select-all-packages">
                 全选
-              </label>
+              </UiLabel>
             </div>
             <div class="table-scroll overflow-x-auto">
-              <table class="w-full border-collapse text-sm border border-slate-200">
-                <thead>
-                  <tr>
-                    <th width="50">选择</th>
-                    <th>资源包名称</th>
-                    <th>目标路径</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="pkg in packages" :key="pkg.package_id">
-                    <td>
-                      <input 
-                        type="checkbox" 
+              <UiTable class="w-full border-collapse text-sm border border-border">
+                <UiTableHeader>
+                  <UiTableRow>
+                    <UiTableHead width="50">选择</UiTableHead>
+                    <UiTableHead>资源包名称</UiTableHead>
+                    <UiTableHead>目标路径</UiTableHead>
+                  </UiTableRow>
+                </UiTableHeader>
+                <UiTableBody>
+                  <UiTableRow v-for="pkg in packages" :key="pkg.package_id">
+                    <UiTableCell>
+                      <UiCheckbox
+                        type="checkbox"
                         :value="pkg.package_id"
                         v-model="formData.resource_package_ids"
-                        class="h-4 w-4 rounded border-slate-300"
-                      >
-                    </td>
-                    <td>{{ pkg.name }}</td>
-                    <td>
-                      <input 
-                        type="text" 
+                        class="h-4 w-4 rounded border-input"
+                       />
+                    </UiTableCell>
+                    <UiTableCell>{{ pkg.name }}</UiTableCell>
+                    <UiTableCell>
+                      <UiInput
+                        type="text"
                         v-model="formData.resource_package_paths[pkg.package_id]"
-                        class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+
                         :placeholder="pkg.name"
-                      >
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+                       />
+                    </UiTableCell>
+                  </UiTableRow>
+                </UiTableBody>
+              </UiTable>
             </div>
           </div>
         </div>
@@ -398,18 +398,18 @@
     </div>
 
     <!-- JSON模态框 -->
-    <div v-if="showJsonModal" class="fixed inset-0 z-[2000] flex items-center justify-center overflow-y-auto bg-black/50 p-4" @click.self="showJsonModal = false">
+    <UiDialog v-model="showJsonModal" title="JSON 配置">
       <div class="relative z-10 mx-auto w-full max-w-3xl">
-        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl" @click.stop>
-          <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h5 class="flex items-center gap-2 text-lg font-semibold text-slate-900">
+        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
+          <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+            <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground">
               <AppIcon  name="code" /> 构建配置JSON
             </h5>
-            <button type="button" class="rounded-md p-2 text-slate-500 hover:bg-slate-100" @click="showJsonModal = false"><AppIcon  name="times" /></button>
+            <UiButton variant="ghost" size="icon" aria-label="关闭" @click="showJsonModal = false"><AppIcon  name="times" /></UiButton>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4">
             <div class="flex justify-end mb-2">
-              <Button 
+              <Button
                 type="button"
                 variant="outline" size="sm"
                 @click="copyJson"
@@ -424,12 +424,12 @@
               :extensions="jsonEditorExtensions"
             />
           </div>
-          <div class="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+          <div class="flex shrink-0 justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
             <Button type="button" variant="outline" size="sm" @click="showJsonModal = false">关闭</Button>
           </div>
         </div>
       </div>
-    </div>
+    </UiDialog>
 </div>
 </template>
 
@@ -461,9 +461,9 @@ import { oneDark } from '@codemirror/theme-one-dark'
 import { StreamLanguage } from '@codemirror/language'
 import { javascript } from '@codemirror/legacy-modes/mode/javascript'
 import { getServiceAnalysisWithCache } from '../utils/serviceAnalysisCache.js'
-import { 
-  getProjectTypes, 
-  getProjectTypesSync 
+import {
+  getProjectTypes,
+  getProjectTypesSync
 } from '../utils/projectTypes.js'
 
 const props = defineProps({
@@ -541,7 +541,7 @@ function initFormData() {
       resource_package_ids: config.resource_package_ids || [],
       resource_package_paths: {}
     }
-    
+
     // 如果有资源包配置，填充路径
     if (config.resource_package_configs && Array.isArray(config.resource_package_configs)) {
       config.resource_package_configs.forEach(pkgConfig => {
@@ -574,18 +574,18 @@ const configJson = computed(() => {
     branch: formData.value.branch || undefined,
     project_type: formData.value.project_type || 'jar',
     template: formData.value.use_project_dockerfile ? undefined : (formData.value.template || undefined),
-    template_params: Object.keys(formData.value.template_params || {}).length > 0 
-      ? formData.value.template_params 
+    template_params: Object.keys(formData.value.template_params || {}).length > 0
+      ? formData.value.template_params
       : undefined,
     should_push: formData.value.should_push || false,
     use_project_dockerfile: formData.value.use_project_dockerfile !== false,
     dockerfile_name: formData.value.dockerfile_name || 'Dockerfile',
     source_id: formData.value.source_id || undefined,
-    selected_services: formData.value.push_mode === 'single' 
+    selected_services: formData.value.push_mode === 'single'
       ? (formData.value.selected_service ? [formData.value.selected_service] : undefined)
       : (formData.value.selected_services.length > 0 ? formData.value.selected_services : undefined),
-    service_push_config: Object.keys(formData.value.service_push_config || {}).length > 0 
-      ? formData.value.service_push_config 
+    service_push_config: Object.keys(formData.value.service_push_config || {}).length > 0
+      ? formData.value.service_push_config
       : undefined,
     service_template_params: Object.keys(formData.value.service_template_params || {}).length > 0
       ? formData.value.service_template_params
@@ -596,14 +596,14 @@ const configJson = computed(() => {
       : undefined,
     trigger_source: 'manual'
   }
-  
+
   // 移除undefined值
   Object.keys(config).forEach(key => {
     if (config[key] === undefined) {
       delete config[key]
     }
   })
-  
+
   return JSON.stringify(config, null, 2)
 })
 
@@ -644,7 +644,7 @@ async function loadTemplateParams() {
     templateParams.value = []
     return
   }
-  
+
   try {
     const res = await axios.get('/api/template-params', {
       params: {
@@ -653,7 +653,7 @@ async function loadTemplateParams() {
       }
     })
     templateParams.value = res.data.params || []
-    
+
     // 初始化模板参数默认值
     templateParams.value.forEach(param => {
       if (param.default && !formData.value.template_params[param.name]) {
@@ -670,7 +670,7 @@ async function analyzeServices() {
     services.value = []
     return
   }
-  
+
   loadingServices.value = true
   try {
     if (formData.value.use_project_dockerfile) {
@@ -681,7 +681,7 @@ async function analyzeServices() {
         const branch = formData.value.branch || undefined
         const dockerfileName = formData.value.dockerfile_name || 'Dockerfile'
         const sourceId = formData.value.source_id
-        
+
         // 使用缓存机制获取服务分析结果
         const servicesList = await getServiceAnalysisWithCache(
           async () => {
@@ -712,7 +712,7 @@ async function analyzeServices() {
         services.value = res.data.services || []
       }
     }
-    
+
     // 初始化服务推送配置
     if (services.value.length > 0) {
       services.value.forEach(service => {
@@ -887,7 +887,7 @@ onMounted(() => {
   loadGitSources()
   loadTemplates()
   loadResourcePackages()
-  
+
   // 如果有初始配置，加载相关数据
   if (props.initialConfig && Object.keys(props.initialConfig).length > 0) {
     if (formData.value.source_id) {

@@ -1,14 +1,14 @@
 <template>
   <div
     :class="[
-      'overflow-hidden rounded-lg border border-slate-200 bg-white shadow-md shadow-slate-200/50',
+      'overflow-hidden rounded-lg border border-border bg-background shadow-md shadow-slate-200/50',
       compact ? 'text-[10px]' : 'text-xs',
     ]"
     role="img"
     :aria-label="label || '产品界面预览'"
   >
     <div
-      class="flex items-center gap-2 border-b border-slate-200 bg-slate-100 px-2 py-1.5 sm:px-3 sm:py-2"
+      class="flex items-center gap-2 border-b border-border bg-muted px-2 py-1.5 sm:px-3 sm:py-2"
     >
       <div class="flex gap-1">
         <span class="h-2 w-2 rounded-full bg-red-400/90 sm:h-2.5 sm:w-2.5"></span>
@@ -16,7 +16,7 @@
         <span class="h-2 w-2 rounded-full bg-emerald-400/90 sm:h-2.5 sm:w-2.5"></span>
       </div>
       <div
-        class="min-w-0 flex-1 truncate rounded-md bg-white px-2 py-0.5 text-[9px] text-slate-500 sm:text-[10px]"
+        class="min-w-0 flex-1 truncate rounded-md bg-background px-2 py-0.5 text-[9px] text-muted-foreground sm:text-[10px]"
       >
         app2docker.local{{ urlPath }}
       </div>
@@ -27,7 +27,7 @@
       :alt="label || 'App2Docker 界面截图'"
       :width="imageWidth"
       :height="imageHeight"
-      class="block w-full bg-slate-50 object-cover object-top-left"
+      class="block w-full bg-muted/50 object-cover object-top-left"
       :class="compact ? 'aspect-video max-h-[140px]' : 'aspect-video'"
       loading="lazy"
       decoding="async"
@@ -35,7 +35,7 @@
 
     <p
       v-if="label && !compact"
-      class="border-t border-slate-100 bg-slate-50 px-2 py-1 text-center text-[10px] text-slate-500 sm:px-3"
+      class="border-t border-border bg-muted/50 px-2 py-1 text-center text-[10px] text-muted-foreground sm:px-3"
     >
       {{ label }}
     </p>

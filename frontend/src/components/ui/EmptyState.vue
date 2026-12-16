@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col items-center justify-center py-12 text-center text-slate-500">
+  <div class="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
     <AppIcon v-if="icon" :name="icon" class="mb-3 h-8 w-8 text-slate-300" />
     <p class="text-sm">{{ message }}</p>
     <slot />

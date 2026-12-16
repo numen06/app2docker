@@ -1,6 +1,6 @@
 <template>
   <div
-    class="w-full max-w-full overflow-x-auto rounded-lg border border-slate-200 [-webkit-overflow-scrolling:touch]"
+    class="w-full max-w-full overflow-x-auto rounded-lg border border-border [-webkit-overflow-scrolling:touch]"
   >
     <table :class="['w-full caption-bottom text-sm', minWidthClass]">
       <slot />

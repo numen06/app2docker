@@ -28,11 +28,11 @@
       </template>
     </PageToolbar>
 
-    <p class="mb-4 text-sm text-slate-600">
+    <p class="mb-4 text-sm text-muted-foreground">
       选择源/目标仓库；镜像前缀默认取自仓库配置，可在任务中修改。填写路径与标签，支持常用定时或自定义 Cron。
     </p>
 
-    <div v-if="loading && !tasks.length" class="flex justify-center py-12 text-slate-500">
+    <div v-if="loading && !tasks.length" class="flex justify-center py-12 text-muted-foreground">
       <AppIcon  name="spinner" class="mr-2" spin /> 加载中…
     </div>
 
@@ -47,10 +47,10 @@
         <div
           v-for="task in tasks"
           :key="`mobile-${task.task_id}`"
-          class="rounded-lg border border-slate-200 bg-slate-50/50 p-3"
+          class="rounded-lg border border-border bg-slate-50/50 p-3"
         >
           <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0 flex-1 font-medium text-slate-900">
+            <div class="min-w-0 flex-1 font-medium text-foreground">
               {{ task.task_name ||"未命名任务" }}
             </div>
             <Badge v-if="task.status === 'idle'" variant="default" class="shrink-0">空闲</Badge>
@@ -65,33 +65,33 @@
             <Badge v-else-if="task.status === 'stopped'" variant="warning" class="shrink-0">已停止</Badge>
             <Badge v-else class="shrink-0">{{ task.status }}</Badge>
           </div>
-          <dl class="mt-2 grid grid-cols-[4.5rem_1fr] gap-x-2 gap-y-1.5 text-xs text-slate-600">
-            <dt class="text-slate-500">源镜像</dt>
-            <dd><code class="break-all text-slate-800">{{ task.source_image }}</code></dd>
-            <dt class="text-slate-500">目标</dt>
-            <dd><code class="break-all text-slate-800">{{ task.target_image }}</code></dd>
+          <dl class="mt-2 grid grid-cols-[4.5rem_1fr] gap-x-2 gap-y-1.5 text-xs text-muted-foreground">
+            <dt class="text-muted-foreground">源镜像</dt>
+            <dd><code class="break-all text-foreground">{{ task.source_image }}</code></dd>
+            <dt class="text-muted-foreground">目标</dt>
+            <dd><code class="break-all text-foreground">{{ task.target_image }}</code></dd>
             <template v-if="task.approval_request_id">
-              <dt class="text-slate-500">审核</dt>
+              <dt class="text-muted-foreground">审核</dt>
               <dd>
                 <Badge :variant="approvalStatusVariant(task.approval_status)">
                   {{ approvalStatusLabel(task.approval_status) }}
                 </Badge>
-                <span v-if="task.approval_review_note" class="ml-1 text-slate-500">
+                <span v-if="task.approval_review_note" class="ml-1 text-muted-foreground">
                   {{ task.approval_review_note }}
                 </span>
               </dd>
             </template>
-            <dt class="text-slate-500">创建人</dt>
+            <dt class="text-muted-foreground">创建人</dt>
             <dd>{{ taskCreatorLabel(task) }}</dd>
-            <dt class="text-slate-500">定时</dt>
+            <dt class="text-muted-foreground">定时</dt>
             <dd>
               <span v-if="task.schedule_enabled && task.schedule_cron">
                 {{ cronPresetLabel(task.schedule_cron) }}
-                <code class="mt-0.5 block break-all text-slate-500">{{ task.schedule_cron }}</code>
+                <code class="mt-0.5 block break-all text-muted-foreground">{{ task.schedule_cron }}</code>
               </span>
               <span v-else>仅手动</span>
             </dd>
-            <dt class="text-slate-500">执行</dt>
+            <dt class="text-muted-foreground">执行</dt>
             <dd>{{ task.run_count || 0 }} 次 · {{ formatTime(task.last_run_at) }}</dd>
           </dl>
           <p
@@ -100,7 +100,7 @@
           >
             {{ task.error }}
           </p>
-          <div class="mt-3 flex flex-wrap gap-2 border-t border-slate-200 pt-3">
+          <div class="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
             <Button
               size="sm"
               variant="outline"
@@ -162,7 +162,7 @@
         </div>
       </div>
 
-      <div class="hidden overflow-x-auto rounded-lg border border-slate-200 md:block">
+      <div class="hidden overflow-x-auto rounded-lg border border-border md:block">
       <Table>
         <TableHeader>
           <TableRow>
@@ -191,21 +191,21 @@
                 </Badge>
                 <span
                   v-if="task.approval_review_note"
-                  class="max-w-[12rem] truncate text-slate-500"
+                  class="max-w-[12rem] truncate text-muted-foreground"
                   :title="task.approval_review_note"
                 >
                   {{ task.approval_review_note }}
                 </span>
               </div>
             </TableCell>
-            <TableCell class="text-sm text-slate-600">
+            <TableCell class="text-sm text-muted-foreground">
               <span
                 class="inline-flex max-w-[6.5rem] items-center gap-1 truncate"
                 :title="taskCreatorLabel(task)"
               >
                 <AppIcon
                   :name="task.created_by ? 'user' : 'users'"
-                  class="shrink-0 text-slate-400"
+                  class="shrink-0 text-muted-foreground"
                 />
                 <span class="truncate">{{ taskCreatorLabel(task) }}</span>
               </span>
@@ -227,12 +227,12 @@
               <span v-if="task.schedule_enabled && task.schedule_cron">
                 <AppIcon  name="clock" class="text-blue-500 mr-1" />
                 <span>{{ cronPresetLabel(task.schedule_cron) }}</span>
-                <code class="ml-1 text-xs text-slate-500">{{ task.schedule_cron }}</code>
+                <code class="ml-1 text-xs text-muted-foreground">{{ task.schedule_cron }}</code>
               </span>
-              <span v-else class="text-slate-400">仅手动</span>
+              <span v-else class="text-muted-foreground">仅手动</span>
             </TableCell>
             <TableCell>{{ task.run_count || 0 }}</TableCell>
-            <TableCell class="text-sm text-slate-500">
+            <TableCell class="text-sm text-muted-foreground">
               <div v-if="task.last_run_at">{{ formatTime(task.last_run_at) }}</div>
               <div v-if="task.last_run_status" class="text-xs">
                 {{ task.last_run_status ==="completed" ?"成功" : task.last_run_status ==="failed" ?"失败" :"" }}
@@ -329,9 +329,9 @@
         </div>
 
         <!-- 源仓库 -->
-        <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-3">
-          <h4 class="text-sm font-semibold text-slate-800">
-            <AppIcon  name="download" class="mr-1 text-blue-600" /> 源仓库
+        <div class="rounded-lg border border-border bg-muted/50 p-3 space-y-3">
+          <h4 class="text-sm font-semibold text-foreground">
+            <AppIcon  name="download" class="mr-1 text-primary" /> 源仓库
           </h4>
           <div class="space-y-2">
             <Label>镜像仓库 <span class="text-red-600">*</span></Label>
@@ -342,9 +342,9 @@
               </option>
             </NativeSelect>
           </div>
-          <div v-if="sourceReg" class="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm">
-            <span class="text-xs text-slate-500">仓库地址</span>
-            <div class="font-mono text-slate-800">{{ sourceReg.registry ||"docker.io" }}</div>
+          <div v-if="sourceReg" class="rounded-md border border-border bg-background px-3 py-2 text-sm">
+            <span class="text-xs text-muted-foreground">仓库地址</span>
+            <div class="font-mono text-foreground">{{ sourceReg.registry ||"docker.io" }}</div>
           </div>
           <div class="space-y-2">
             <Label>镜像前缀</Label>
@@ -353,7 +353,7 @@
               class="font-mono text-sm"
               :placeholder="sourcePrefixPlaceholder"
             />
-            <p class="text-xs text-slate-500">
+            <p class="text-xs text-muted-foreground">
               默认取自仓库配置，可按本任务修改；留空则使用仓库默认前缀或地址拼接
             </p>
           </div>
@@ -367,7 +367,7 @@
                 @input="onSourceImagePathInput"
                 @paste="onSourceImagePaste"
               />
-              <p class="text-xs text-slate-500">仅填路径部分，不含前缀；粘贴完整镜像名会自动拆分</p>
+              <p class="text-xs text-muted-foreground">仅填路径部分，不含前缀；粘贴完整镜像名会自动拆分</p>
             </div>
             <div class="space-y-2 sm:col-span-4">
               <Label>标签</Label>
@@ -375,8 +375,8 @@
             </div>
           </div>
           <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <p v-if="sourcePreview" class="min-w-0 text-xs text-slate-600 sm:flex-1">
-              完整源镜像：<code class="mt-0.5 block break-all rounded bg-slate-100 px-1 py-0.5">{{ sourcePreview }}</code>
+            <p v-if="sourcePreview" class="min-w-0 text-xs text-muted-foreground sm:flex-1">
+              完整源镜像：<code class="mt-0.5 block break-all rounded bg-muted px-1 py-0.5">{{ sourcePreview }}</code>
             </p>
             <Button
               type="button"
@@ -398,15 +398,15 @@
           />
           <ul
             v-if="sourceTestResult?.suggestions?.length"
-            class="list-inside list-disc text-xs text-slate-600"
+            class="list-inside list-disc text-xs text-muted-foreground"
           >
             <li v-for="(s, idx) in sourceTestResult.suggestions" :key="idx">{{ s }}</li>
           </ul>
         </div>
 
         <!-- 目标仓库 -->
-        <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-3">
-          <h4 class="text-sm font-semibold text-slate-800">
+        <div class="rounded-lg border border-border bg-muted/50 p-3 space-y-3">
+          <h4 class="text-sm font-semibold text-foreground">
             <AppIcon  name="upload" class="mr-1 text-green-600" /> 目标仓库
           </h4>
           <div class="space-y-2">
@@ -418,9 +418,9 @@
               </option>
             </NativeSelect>
           </div>
-          <div v-if="targetReg" class="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm">
-            <span class="text-xs text-slate-500">仓库地址</span>
-            <div class="font-mono text-slate-800">{{ targetReg.registry ||"docker.io" }}</div>
+          <div v-if="targetReg" class="rounded-md border border-border bg-background px-3 py-2 text-sm">
+            <span class="text-xs text-muted-foreground">仓库地址</span>
+            <div class="font-mono text-foreground">{{ targetReg.registry ||"docker.io" }}</div>
           </div>
           <div class="space-y-2">
             <Label>镜像前缀</Label>
@@ -429,7 +429,7 @@
               class="font-mono text-sm"
               :placeholder="targetPrefixPlaceholder"
             />
-            <p class="text-xs text-slate-500">
+            <p class="text-xs text-muted-foreground">
               默认取自仓库配置，可按本任务修改；留空则使用仓库默认前缀或地址拼接
             </p>
           </div>
@@ -447,22 +447,22 @@
               <Input v-model="form.target_tag" type="text" />
             </div>
           </div>
-          <p v-if="targetPreview" class="text-xs text-slate-600">
-            完整目标镜像：<code class="mt-0.5 block break-all rounded bg-slate-100 px-1 py-0.5">{{ targetPreview }}</code>
+          <p v-if="targetPreview" class="text-xs text-muted-foreground">
+            完整目标镜像：<code class="mt-0.5 block break-all rounded bg-muted px-1 py-0.5">{{ targetPreview }}</code>
           </p>
         </div>
 
         <!-- 定时 -->
         <div
           v-if="canSetMigrationSchedule"
-          class="rounded-lg border border-slate-200 p-3 space-y-3"
+          class="rounded-lg border border-border p-3 space-y-3"
         >
           <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <Label class="mb-0!">定时执行</Label>
-            <label class="flex min-h-11 items-center gap-2 text-sm">
-              <input v-model="form.schedule_enabled" type="checkbox" class="h-5 w-5 rounded" />
+            <UiLabel class="flex min-h-11 items-center gap-2 text-sm">
+              <UiCheckbox v-model="form.schedule_enabled" type="checkbox" class="h-5 w-5 rounded" />
               启用定时
-            </label>
+            </UiLabel>
           </div>
           <template v-if="form.schedule_enabled">
             <div class="space-y-2">
@@ -481,20 +481,20 @@
                 placeholder="0 2 * * *"
                 @input="onCronManualInput"
               />
-              <p class="text-xs text-slate-500">
+              <p class="text-xs text-muted-foreground">
                 分 时 日 月 周；也可从上方选择常用周期后微调。示例：
                 <code>*/30 * * * *</code> 每30分钟，
                 <code>0 2 * * *</code> 每天2点
               </p>
             </div>
           </template>
-          <p v-else class="text-xs text-slate-500">未启用时仅支持手动「立即执行」。</p>
+          <p v-else class="text-xs text-muted-foreground">未启用时仅支持手动「立即执行」。</p>
         </div>
 
-        <label v-if="!editingTaskId" class="flex min-h-11 items-center gap-2 text-sm text-slate-700">
-          <input v-model="form.execute_now" type="checkbox" class="h-5 w-5 rounded" />
+        <UiLabel v-if="!editingTaskId" class="flex min-h-11 items-center gap-2 text-sm text-foreground">
+          <UiCheckbox v-model="form.execute_now" type="checkbox" class="h-5 w-5 rounded" />
           保存后立即执行一次
-        </label>
+        </UiLabel>
       </form>
       <template #footer>
         <Button variant="outline" type="button" class="w-full sm:w-auto" @click="showDialog = false">
@@ -552,19 +552,19 @@
         </div>
         <div
           v-if="tagSourcePreview || tagTargetPreview"
-          class="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600"
+          class="rounded-md border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground"
         >
           <div v-if="tagSourcePreview">
-            源镜像地址：<code class="break-all text-slate-800">{{ tagSourcePreview }}</code>
+            源镜像地址：<code class="break-all text-foreground">{{ tagSourcePreview }}</code>
           </div>
           <div v-if="tagTargetPreview" class="mt-1">
-            目标镜像地址：<code class="break-all text-slate-800">{{ tagTargetPreview }}</code>
+            目标镜像地址：<code class="break-all text-foreground">{{ tagTargetPreview }}</code>
           </div>
         </div>
-        <label class="flex min-h-11 items-center gap-2 text-sm text-slate-700">
-          <input v-model="tagRequestForm.allow_overwrite" type="checkbox" class="h-5 w-5 rounded" />
+        <UiLabel class="flex min-h-11 items-center gap-2 text-sm text-foreground">
+          <UiCheckbox v-model="tagRequestForm.allow_overwrite" type="checkbox" class="h-5 w-5 rounded" />
           允许覆盖已存在的目标标签
-        </label>
+        </UiLabel>
         <AlertBanner
           v-if="tagRequestForm.allow_overwrite"
           message="覆盖标签会影响使用该标签拉取镜像的环境，请确认目标标签可以被替换。"

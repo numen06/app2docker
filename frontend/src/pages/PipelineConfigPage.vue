@@ -21,7 +21,7 @@
           size="sm"
           @click="goToHistory"
         >
-          <AppIcon  name="history" class="mr-1" /> 历史构建
+          <AppIcon  name="history" class="mr-1" /> {{ isFileCI(editor.formData.value) ? "构建与制品" : "历史构建" }}
         </Button>
         <Button type="button" variant="outline" size="sm" :disabled="saving" @click="goBack">
           取消
@@ -40,16 +40,16 @@
     >
       <span>
         <AppIcon  name="check-circle" class="mr-1" />
-        流水线已创建，请继续完善 Dockerfile、多服务与 Webhook 等配置。
+        {{ isFileCI(editor.formData.value) ? '流水线已创建。可在构建与制品页预检，业务发布关闭。' : '流水线已创建，可继续配置 Dockerfile、多服务与 Webhook。' }}
       </span>
-      <button
+      <UiButton variant="ghost" size="compact"
         type="button"
         class="shrink-0 rounded p-1 text-green-700 hover:bg-green-100"
         aria-label="关闭提示"
         @click="dismissCreatedBanner"
       >
         <AppIcon  name="times" />
-      </button>
+      </UiButton>
     </div>
 
     <p v-if="pageState === 'error'" class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -60,31 +60,15 @@
       v-else-if="pageState === 'loading'"
       class="pipeline-config-body pipeline-config-body--loading"
     >
-      <p class="text-slate-500">
+      <p class="text-muted-foreground">
         <AppIcon  name="spinner" class="mr-1" spin /> 加载配置…
       </p>
     </div>
 
     <div v-else class="pipeline-config-body">
-      <ul class="pipeline-config-tabs" role="tablist">
-        <li
-          v-for="t in visibleTabs"
-          :key="t.key"
-          class="pipeline-config-tabs__item"
-          role="presentation"
-        >
-          <button
-            type="button"
-            class="pipeline-config-tab"
-            :class="{ 'is-active': activeSection === t.key }"
-            @click="setSection(t.key)"
-          >
-            <AppIcon v-if="t.icon" :name="t.icon" class="mr-1" />{{ t.label }}
-          </button>
-        </li>
-      </ul>
-
-      <PipelineFormEditor :section="activeSection" />
+      <Tabs v-model="activeSection" :items="visibleTabs.map(t => ({ ...t, value: t.key }))">
+        <PipelineFormEditor :section="activeSection" />
+      </Tabs>
 
       <div class="pipeline-config-footer">
         <Button type="button" variant="outline" size="sm" :disabled="saving" @click="goBack">
@@ -101,6 +85,7 @@
 </template>
 
 <script setup>
+import Tabs from "@/components/ui/tabs/Tabs.vue";
 import { isFileCI } from "@/utils/fileCI";
 import { computed, onMounted, provide, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";

@@ -8678,6 +8678,11 @@ def list_ci_artifacts(pipeline_id: str, http_request: Request):
     return ci_routes.artifacts(http_request, pipeline_id)
 
 
+@router.get("/pipelines/{pipeline_id}/artifacts/{artifact_id}/verify")
+def verify_ci_artifact(pipeline_id: str, artifact_id: str, http_request: Request):
+    return ci_routes.verify(http_request, pipeline_id, artifact_id)
+
+
 @router.get("/pipelines/{pipeline_id}/artifacts/{artifact_id}/download")
 def download_ci_artifact(pipeline_id: str, artifact_id: str, http_request: Request,
                          file: Optional[str] = None):
@@ -8783,6 +8788,7 @@ async def get_pipeline_tasks(
                     continue
 
                 task_info = {
+                    **ci_routes.history_fields(task),
                     "task_id": task_id,
                     "status": task.get("status"),
                     "created_at": task.get("created_at"),
@@ -8821,6 +8827,7 @@ async def get_pipeline_tasks(
                         continue
 
                     task_info = {
+                        **ci_routes.history_fields(task),
                         "task_id": task_id,
                         "status": task.get("status"),
                         "created_at": task.get("created_at"),

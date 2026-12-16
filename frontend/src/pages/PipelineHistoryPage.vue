@@ -32,14 +32,14 @@
       v-else-if="pageState === 'loading'"
       class="pipeline-config-body pipeline-config-body--loading"
     >
-      <p class="text-slate-500">
+      <p class="text-muted-foreground">
         <AppIcon  name="spinner" class="mr-1" spin /> 加载中…
       </p>
     </div>
 
     <div v-else class="pipeline-config-body">
-      <FileArtifacts v-if="isFileCI(pipeline)" :pipeline="pipeline" />
-      <PipelineHistoryTab />
+      <FileArtifacts v-if="isFileCI(pipeline)" ref="artifacts" :pipeline="pipeline" @submitted="history?.submitted()" />
+      <PipelineHistoryTab ref="history" :items="artifacts?.items" @trace="artifacts?.trace($event)" @finished="artifacts?.refresh()" />
     </div>
 
     <BuildTaskLogModal :controller="buildTaskLogs" />
@@ -63,6 +63,8 @@ const router = useRouter();
 
 const pipelineId = computed(() => String(route.params.pipelineId ||""));
 const pipeline = ref(null);
+const artifacts = ref(null);
+const history = ref(null);
 const pageState = ref("loading");
 const errorMessage = ref("");
 

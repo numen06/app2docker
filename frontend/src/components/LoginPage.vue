@@ -1,9 +1,9 @@
 <template>
-  <div class="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
+  <div class="flex min-h-screen items-center justify-center bg-muted/50 px-4 py-12">
     <Card class="w-full max-w-md shadow-lg shadow-slate-200/70">
       <CardHeader class="pb-4 text-center">
         <div class="mb-2 flex justify-center">
-          <AppIcon  name="box-open" class="text-4xl text-blue-600" />
+          <AppIcon  name="box-open" class="text-4xl text-primary" />
         </div>
         <CardTitle class="text-center">App2Docker</CardTitle>
         <CardDescription>Docker 镜像构建平台 · 安全登录</CardDescription>
@@ -11,7 +11,7 @@
       <CardContent>
         <form class="space-y-4" @submit.prevent="handleLogin">
           <div class="space-y-2">
-            <Label for="login-user"><AppIcon  name="user" class="mr-1 text-slate-400" />用户名</Label>
+            <Label for="login-user"><AppIcon  name="user" class="mr-1 text-muted-foreground" />用户名</Label>
             <Input
               id="login-user"
               v-model="username"
@@ -22,7 +22,7 @@
             />
           </div>
           <div class="space-y-2">
-            <Label for="login-pass"><AppIcon  name="lock" class="mr-1 text-slate-400" />密码</Label>
+            <Label for="login-pass"><AppIcon  name="lock" class="mr-1 text-muted-foreground" />密码</Label>
             <Input
               id="login-pass"
               v-model="password"
@@ -32,10 +32,10 @@
               required
             />
           </div>
-          <label class="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
-            <input v-model="rememberMe" type="checkbox" class="h-4 w-4 rounded border-slate-300" />
+          <UiLabel class="flex cursor-pointer items-center gap-2 text-sm text-foreground">
+            <UiCheckbox v-model="rememberMe" type="checkbox" class="h-4 w-4 rounded border-input" />
             记住我
-          </label>
+          </UiLabel>
           <Button type="submit" class="w-full" :disabled="loading">
             <span v-if="loading">登录中…</span>
             <span v-else>登录</span>
@@ -45,24 +45,24 @@
           </div>
         </form>
       </CardContent>
-      <CardFooter class="flex-col gap-3 text-center text-sm text-slate-600">
+      <CardFooter class="flex-col gap-3 text-center text-sm text-muted-foreground">
         <div>
           还没有账号？
-          <RouterLink :to="registerLink" class="font-medium text-blue-600 hover:text-blue-700">立即注册</RouterLink>
+          <RouterLink :to="registerLink" class="font-medium text-primary hover:text-primary">立即注册</RouterLink>
         </div>
         <div>
-          <RouterLink to="/" class="text-slate-500 hover:text-slate-700">← 返回首页</RouterLink>
+          <RouterLink to="/" class="text-muted-foreground hover:text-foreground">← 返回首页</RouterLink>
         </div>
-        <div v-if="appVersion" class="border-t border-slate-100 pt-3 text-xs text-slate-500">
+        <div v-if="appVersion" class="border-t border-border pt-3 text-xs text-muted-foreground">
           <AppIcon  name="code-branch" class="mr-1" />
-          当前版本 <strong class="text-slate-700">v{{ appVersion }}</strong>
+          当前版本 <strong class="text-foreground">v{{ appVersion }}</strong>
         </div>
         <div class="text-xs">
           <a
             :href="GITEE_REPO_URL"
             target="_blank"
             rel="noopener noreferrer"
-            class="break-all text-slate-500 hover:text-blue-600"
+            class="break-all text-muted-foreground hover:text-primary"
           >
             {{ GITEE_REPO_URL }}
           </a>

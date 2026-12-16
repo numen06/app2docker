@@ -1,7 +1,32 @@
-/**
- * shadcn-vue baseline theme tokens (light / dark).
- * Tailwind theme extensions can reference hsl(var(--primary)) etc.
- */
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-sidebar: hsl(var(--muted) / .6);
+  --color-sidebar-foreground: hsl(var(--foreground));
+  --color-sidebar-accent: hsl(var(--primary) / .10);
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+}
+
 :root {
   --background: 0 0% 100%;
   --foreground: 222.2 84% 4.9%;
@@ -45,4 +70,23 @@
   --border: 217.2 32.6% 17.5%;
   --input: 217.2 32.6% 17.5%;
   --ring: 212.7 26.8% 83.9%;
+}
+
+@layer base {
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground antialiased; min-width: 320px; }
+  #app { @apply min-h-dvh; }
+  button:not(:disabled), [role=button]:not([aria-disabled=true]) { cursor: pointer; }
+  a { @apply text-primary hover:underline; }
+}
+@layer components {
+  .shadcn-field {
+    @apply w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-xs outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  input.shadcn-field, select.shadcn-field { @apply h-9; }
+  .choice-input { @apply sr-only; }
+  .choice-input:checked + label { @apply border-primary bg-primary/5 text-primary; }
+  .choice-input:focus-visible + label { @apply ring-2 ring-ring; }
+  .scrollbar-hide { scrollbar-width: none; }
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
 }

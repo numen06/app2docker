@@ -1,6 +1,6 @@
 <template>
   <div class="pipeline-create-step-push-mode pipeline-config-pane">
-    <div v-if="analyzing" class="py-6 text-center text-slate-500">
+    <div v-if="analyzing" class="py-6 text-center text-muted-foreground">
       <AppIcon  name="spinner" class="mr-1" spin />
       正在根据 Dockerfile 分析服务结构…
     </div>
@@ -21,17 +21,17 @@
       </div>
 
       <div class="mb-3">
-        <label class="block text-sm font-medium text-slate-700 mb-2">
+        <UiLabel class="block text-sm font-medium text-foreground mb-2">
           <strong>推送模式</strong>
           <span class="text-red-500">*</span>
-          <span class="ml-1 font-normal text-slate-500">（可修改自动识别结果）</span>
-        </label>
+          <span class="ml-1 font-normal text-muted-foreground">（可修改自动识别结果）</span>
+        </UiLabel>
         <div
           class="pipeline-webhook-strategy pipeline-push-mode-strategy"
           role="group"
           aria-label="推送模式"
         >
-          <input
+          <UiCheckbox
             type="radio"
             class="choice-input"
             id="create-mode-single"
@@ -39,13 +39,13 @@
             v-model="formData.push_mode"
             @change="onPushModePick"
           />
-          <label class="pipeline-webhook-strategy__option" for="create-mode-single">
+          <UiLabel class="pipeline-webhook-strategy__option" for="create-mode-single">
             <AppIcon  name="cube" />
             单服务模式
             <small>一个镜像对应整仓构建</small>
-          </label>
+          </UiLabel>
 
-          <input
+          <UiCheckbox
             type="radio"
             class="choice-input"
             id="create-mode-multi"
@@ -53,30 +53,30 @@
             v-model="formData.push_mode"
             @change="onPushModePick"
           />
-          <label class="pipeline-webhook-strategy__option" for="create-mode-multi">
+          <UiLabel class="pipeline-webhook-strategy__option" for="create-mode-multi">
             <AppIcon  name="sitemap" />
             多服务模式
             <small>按 Dockerfile 阶段拆分镜像</small>
-          </label>
+          </UiLabel>
         </div>
       </div>
 
       <div
         v-if="formData.push_mode === 'multi' && services.length > 0"
-        class="rounded-md border border-slate-200 bg-slate-50 px-3 py-2"
+        class="rounded-md border border-border bg-muted/50 px-3 py-2"
       >
-        <p class="mb-2 text-sm font-medium text-slate-700">将包含的服务（创建后可在配置页调整）</p>
-        <ul class="mb-0 list-inside list-disc text-sm text-slate-600">
+        <p class="mb-2 text-sm font-medium text-foreground">将包含的服务（创建后可在配置页调整）</p>
+        <ul class="mb-0 list-inside list-disc text-sm text-muted-foreground">
           <li v-for="svc in services" :key="svc.name">{{ svc.name }}</li>
         </ul>
       </div>
       <p
         v-else-if="formData.push_mode === 'multi' && services.length === 0"
-        class="mb-0 text-sm text-slate-500"
+        class="mb-0 text-sm text-muted-foreground"
       >
         多服务模式下未识别到具体服务，创建后可在配置页加载或手动添加。
       </p>
-      <p v-else class="mb-0 text-sm text-slate-500">
+      <p v-else class="mb-0 text-sm text-muted-foreground">
         单服务模式下将忽略 Dockerfile 中的多阶段定义（若存在）。
       </p>
     </template>

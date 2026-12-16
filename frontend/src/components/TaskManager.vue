@@ -29,16 +29,16 @@
 
       <StatCard title="目录统计" value="—" icon="folder" accent="slate">
         <template #footer>
-          <div class="min-w-0 space-y-1 text-sm text-slate-600">
+          <div class="min-w-0 space-y-1 text-sm text-muted-foreground">
             <div class="flex items-center gap-1.5">
               <AppIcon  name="download" class="shrink-0 text-green-600" />
               <span>{{ exportDirSize }}</span>
             </div>
             <div class="flex items-center gap-1.5">
-              <AppIcon  name="folder-open" class="shrink-0 text-slate-500" />
+              <AppIcon  name="folder-open" class="shrink-0 text-muted-foreground" />
               <span>{{ buildDirSize }}</span>
             </div>
-            <div class="break-words text-xs leading-relaxed text-slate-500">
+            <div class="break-words text-xs leading-relaxed text-muted-foreground">
               <template v-if="cacheCleanupStatus?.last_cleanup">
                 上次自动清理 ·
                 {{ formatCleanupTime(cacheCleanupStatus.last_cleanup.at) }}
@@ -65,7 +65,7 @@
         accent="green"
       >
         <template #footer>
-          <p class="text-xs text-slate-500">
+          <p class="text-xs text-muted-foreground">
             {{ taskStats.completed }}/{{ taskStats.total || 1 }} 完成
           </p>
         </template>
@@ -78,14 +78,14 @@
         accent="amber"
       >
         <template #footer>
-          <p class="text-xs text-slate-500">排队中 {{ queuePendingCount }} 个任务</p>
+          <p class="text-xs text-muted-foreground">排队中 {{ queuePendingCount }} 个任务</p>
         </template>
       </StatCard>
     </div>
 
     <PageToolbar title="任务管理" icon="tasks">
       <template #actions>
-        <div class="flex flex-wrap gap-1 rounded-md border border-slate-200 p-0.5">
+        <div class="flex flex-wrap gap-1 rounded-md border border-border p-0.5">
           <Button
             size="sm"
             :variant="statusFilter === '' ? 'default' : 'ghost'"
@@ -128,7 +128,7 @@
           </Button>
         </div>
 
-        <div class="flex flex-wrap gap-1 rounded-md border border-slate-200 p-0.5">
+        <div class="flex flex-wrap gap-1 rounded-md border border-border p-0.5">
           <Button
             size="sm"
             :variant="categoryFilter === '' ? 'default' : 'ghost'"
@@ -167,143 +167,67 @@
           <AppIcon  name="sync-alt" />
           刷新
         </Button>
-        <div v-if="teamStore.canManageTeam" class="relative" ref="cleanupDropdownWrap">
-          <Button
-            variant="outline"
-            size="sm"
-            class="text-red-600 hover:text-red-700"
-            :disabled="cleaning"
-            :aria-expanded="cleanupMenuOpen ? 'true' : 'false'"
-            @click.stop="toggleCleanupMenu"
-          >
-            <AppIcon  name="broom" />
-            清理任务
-            <AppIcon v-if="cleaning"  name="spinner" spin />
-            <AppIcon v-else  name="chevron-down" class="text-xs opacity-70" />
-          </Button>
-          <ul
-            ref="cleanupDropdownMenu"
-            v-show="cleanupMenuOpen"
-            class="absolute right-0 z-50 mt-1 min-w-[15rem] overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-lg"
-            :style="cleanupMenuStyle"
-            @click.stop
-          >
-            <li>
-              <button
-                type="button"
-                class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-600 hover:bg-slate-50"
-                @click="cleanupAll"
-              >
-                <AppIcon  name="trash-alt" class="w-4" />
-                清理全部（非运行中）
-              </button>
-            </li>
-            <li class="my-1 border-t border-slate-100"></li>
-            <li>
-              <button
-                type="button"
-                class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50"
-                @click="cleanupByStatus('completed')"
-              >
-                <AppIcon  name="check-circle" class="w-4" />
-                清理已完成的任务
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50"
-                @click="cleanupByStatus('failed')"
-              >
-                <AppIcon  name="times-circle" class="w-4" />
-                清理失败的任务
-              </button>
-            </li>
-            <li class="my-1 border-t border-slate-100"></li>
-            <li>
-              <button
-                type="button"
-                class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50"
-                @click="cleanupByDays(7)"
-              >
-                <AppIcon  name="calendar-alt" class="w-4" />
-                清理7天前的任务（默认）
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50"
-                @click="cleanupByDaysPrompt"
-              >
-                <AppIcon  name="calendar-alt" class="w-4" />
-                清理N天前的任务…
-              </button>
-            </li>
-            <li class="my-1 border-t border-slate-100"></li>
-            <li>
-              <button
-                type="button"
-                class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50"
-                @click="cleanupOrphanDirs"
-              >
-                <AppIcon  name="exclamation-triangle" class="w-4" />
-                清理异常目录
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50"
-                :class="{ 'text-slate-400': buildDirCount === 0 }"
-                @click="cleanupBuildDir"
-              >
-                <AppIcon  name="folder-open" class="w-4" />
-                清理编译目录（全部）
-                <span v-if="buildDirCount > 0" class="ml-auto text-xs text-slate-400"
-                  >({{ buildDirSize }})</span
-                >
-              </button>
-            </li>
-            <li class="my-1 border-t border-slate-100"></li>
-            <li>
-              <button
-                type="button"
-                class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50"
-                :class="{ 'text-slate-400': exportDirCount === 0 }"
-                @click="cleanupExportDir"
-              >
-                <AppIcon  name="download" class="w-4" />
-                清理下载目录（全部）
-                <span v-if="exportDirCount > 0" class="ml-auto text-xs text-slate-400"
-                  >({{ exportDirSize }})</span
-                >
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50"
-                :class="{ 'text-slate-400': exportDirCount === 0 }"
-                @click="cleanupExportDirDays"
-              >
-                <AppIcon  name="calendar-times" class="w-4" />
-                清理N天前的下载文件
-              </button>
-            </li>
-          </ul>
-        </div>
+        <UiDropdown v-if="teamStore.canManageTeam">
+          <template #trigger>
+            <Button variant="outline" size="sm" class="text-destructive" :disabled="cleaning">
+              <AppIcon name="broom" />清理任务<AppIcon v-if="cleaning" name="spinner" spin />
+              <AppIcon v-else name="chevron-down" />
+            </Button>
+          </template>
+          <UiMenuItem class="text-destructive" @select="cleanupAll">
+            <AppIcon  name="trash-alt" class="w-4" />
+            清理全部（非运行中）
+          </UiMenuItem>
+          <UiMenuItem @select="cleanupByStatus('completed')">
+            <AppIcon  name="check-circle" class="w-4" />
+            清理已完成的任务
+          </UiMenuItem>
+          <UiMenuItem @select="cleanupByStatus('failed')">
+            <AppIcon  name="times-circle" class="w-4" />
+            清理失败的任务
+          </UiMenuItem>
+          <UiMenuItem @select="cleanupByDays(7)">
+            <AppIcon  name="calendar-alt" class="w-4" />
+            清理7天前的任务（默认）
+          </UiMenuItem>
+          <UiMenuItem @select="cleanupByDaysPrompt">
+            <AppIcon  name="calendar-alt" class="w-4" />
+            清理N天前的任务…
+          </UiMenuItem>
+          <UiMenuItem @select="cleanupOrphanDirs">
+            <AppIcon  name="exclamation-triangle" class="w-4" />
+            清理异常目录
+          </UiMenuItem>
+          <UiMenuItem @select="cleanupBuildDir">
+            <AppIcon  name="folder-open" class="w-4" />
+            清理编译目录（全部）
+            <span v-if="buildDirCount > 0" class="ml-auto text-xs text-muted-foreground"
+              >({{ buildDirSize }})</span
+            >
+          </UiMenuItem>
+          <UiMenuItem @select="cleanupExportDir">
+            <AppIcon  name="download" class="w-4" />
+            清理下载目录（全部）
+            <span v-if="exportDirCount > 0" class="ml-auto text-xs text-muted-foreground"
+              >({{ exportDirSize }})</span
+            >
+          </UiMenuItem>
+          <UiMenuItem @select="cleanupExportDirDays">
+            <AppIcon  name="calendar-times" class="w-4" />
+            清理N天前的下载文件
+          </UiMenuItem>
+        </UiDropdown>
       </template>
     </PageToolbar>
 
-    <div v-if="loading" class="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
+    <div v-if="loading" class="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
       <AppIcon  name="spinner" spin />
       加载中…
     </div>
 
     <div
       v-else-if="filtering"
-      class="flex items-center justify-center gap-2 py-6 text-sm text-slate-500"
+      class="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground"
     >
       <AppIcon  name="spinner" spin />
       筛选中…
@@ -316,7 +240,7 @@
       <div
         v-for="task in paginatedTasks"
         :key="task.task_id"
-        class="rounded-lg border border-slate-200 bg-slate-50/50 p-3"
+        class="rounded-lg border border-border bg-slate-50/50 p-3"
       >
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div class="flex flex-wrap gap-1">
@@ -335,24 +259,24 @@
             <Badge v-else-if="task.status === 'completed'" variant="success">已完成</Badge>
             <Badge v-else-if="task.status === 'failed'" variant="danger">失败</Badge>
           </div>
-          <span class="text-xs text-slate-500">{{ formatTime(task.created_at) }}</span>
+          <span class="text-xs text-muted-foreground">{{ formatTime(task.created_at) }}</span>
         </div>
-        <p class="mt-2 truncate text-sm font-medium text-slate-900">
+        <p class="mt-2 truncate text-sm font-medium text-foreground">
           <template v-if="task.source === '流水线' && task.pipeline_name">
             {{ task.pipeline_name }}
           </template>
           <template v-else>
-            {{ task.image || task.task_type ||"未知" }}
-            <span v-if="task.tag" class="text-slate-500">:{{ task.tag }}</span>
+            {{ (fileBuild(task) && fileModes[fileProject(task)]) || task.image || task.task_type ||"未知" }}
+            <span v-if="task.tag && !fileBuild(task)" class="text-muted-foreground">:{{ task.tag }}</span>
           </template>
         </p>
-        <p v-if="task.branch" class="mt-1 text-xs text-slate-500">
+        <p v-if="task.branch" class="mt-1 text-xs text-muted-foreground">
           <AppIcon  name="code-branch" class="mr-1" />{{ task.branch }}
         </p>
-        <p class="mt-1 text-xs text-slate-500">
+        <p class="mt-1 text-xs text-muted-foreground">
           <AppIcon  name="user" class="mr-1" />负责人：{{ taskCreatorLabel(task) }}
         </p>
-        <div class="mt-3 flex flex-wrap gap-1 border-t border-slate-200 pt-3">
+        <div class="mt-3 flex flex-wrap gap-1 border-t border-border pt-3">
           <Button
             v-if="task.task_category === 'build' || task.task_category === 'deploy'"
             variant="outline"
@@ -420,11 +344,11 @@
                     v-if="task.source === '流水线' && task.pipeline_name"
                     class="truncate"
                   >
-                    <AppIcon  name="project-diagram" class="mr-1 text-blue-600" />
+                    <AppIcon  name="project-diagram" class="mr-1 text-primary" />
                     <strong>{{ task.pipeline_name }}</strong>
                   </span>
-                  <code v-else class="mb-0 rounded bg-slate-100 px-1.5 py-0.5 text-xs">
-                    {{ task.image || (task.task_type ? task.task_type :"未知") }}
+                  <code v-else class="mb-0 rounded bg-muted px-1.5 py-0.5 text-xs">
+                    {{ (fileBuild(task) && fileModes[fileProject(task)]) || task.image || (task.task_type ? task.task_type :"未知") }}
                   </code>
                 </div>
                 <Badge
@@ -485,12 +409,12 @@
                   <AppIcon  name="code-branch" class="mr-1" /> {{ task.branch }}
                 </Badge>
               </div>
-              <div v-if="task.tag">
+              <div v-if="task.tag && !fileBuild(task)">
                 <Badge variant="info" class="text-[0.75rem]">
                   <AppIcon  name="tag" class="mr-1" /> {{ task.tag }}
                 </Badge>
               </div>
-              <span v-if="!task.branch && !task.tag" class="text-sm text-slate-400">-</span>
+              <span v-if="!task.branch && !task.tag" class="text-sm text-muted-foreground">-</span>
             </div>
           </TableCell>
           <TableCell class="hidden xl:table-cell">
@@ -531,9 +455,9 @@
               <AppIcon  name="hammer" class="mr-1" /> {{ task.source ||"手动构建" }}
             </Badge>
           </TableCell>
-          <TableCell class="hidden text-sm text-slate-600 xl:table-cell">
+          <TableCell class="hidden text-sm text-muted-foreground xl:table-cell">
             <span class="inline-flex max-w-[6.5rem] items-center gap-1 truncate" :title="taskCreatorLabel(task)">
-              <AppIcon :name="task.created_by ? 'user' : 'users'" class="shrink-0 text-slate-400" />
+              <AppIcon :name="task.created_by ? 'user' : 'users'" class="shrink-0 text-muted-foreground" />
               <span class="truncate">{{ taskCreatorLabel(task) }}</span>
             </span>
           </TableCell>
@@ -557,7 +481,7 @@
               </Badge>
               <small
                 v-if="task.selected_services && task.selected_services.length > 0 && task.status === 'running'"
-                class="text-[0.7rem] text-slate-500"
+                class="text-[0.7rem] text-muted-foreground"
               >
                 <AppIcon  name="cog" class="mr-1" spin /> 构建中...
               </small>
@@ -570,9 +494,9 @@
               </small>
             </div>
           </TableCell>
-          <TableCell class="text-sm text-slate-500">{{ formatTime(task.created_at) }}</TableCell>
+          <TableCell class="text-sm text-muted-foreground">{{ formatTime(task.created_at) }}</TableCell>
           <TableCell class="hidden text-sm lg:table-cell">
-            <span v-if="task.status === 'running'" class="text-blue-600">
+            <span v-if="task.status === 'running'" class="text-primary">
               <AppIcon  name="spinner" class="mr-1 text-xs" spin />
               {{ calculateDuration(task.started_at || task.created_at, null) }}
             </span>
@@ -585,7 +509,7 @@
             >
               {{ calculateDuration(task.started_at || task.created_at, task.completed_at) }}
             </span>
-            <span v-else class="text-slate-400">-</span>
+            <span v-else class="text-muted-foreground">-</span>
           </TableCell>
           <TableCell class="text-sm">
             <span v-if="task.file_size">{{ formatFileSize(task.file_size) }}</span>
@@ -613,7 +537,11 @@
                   <AppIcon  name="save" />
                 </Button>
                 <Button
-                  v-if="task.status === 'completed' || task.status === 'failed' || task.status === 'stopped'"
+                  v-if="fileBuild(task)" variant="outline" size="sm"
+                  @click="router.push({name: 'pipeline-history', params: {pipelineId: task.pipeline_id}})"
+                >构建与制品</Button>
+                <Button
+                  v-else-if="task.status === 'completed' || task.status === 'failed' || task.status === 'stopped'"
                   variant="outline"
                   size="sm"
                   title="重新构建"
@@ -698,11 +626,11 @@
                 <AppIcon :name="task.status === 'running' || task.status === 'pending' ? 'stop' : 'trash'" />
                 <AppIcon
                   v-if="(task.status === 'running' || task.status === 'pending') && stopping === task.task_id"
-                  
+
                  name="spinner" spin />
                 <AppIcon
                   v-if="task.status !== 'running' && task.status !== 'pending' && deleting === task.task_id"
-                  
+
                  name="spinner" spin />
               </Button>
             </div>
@@ -765,12 +693,12 @@
         </div>
         <div class="space-y-2">
           <Label>描述</Label>
-          <textarea
+          <UiTextarea
             v-model="pipelineForm.description"
             rows="2"
-            class="flex min-h-[80px] w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+            class="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             placeholder="请输入描述（可选）"
-          ></textarea>
+          ></UiTextarea>
         </div>
         <AlertBanner
           variant="info"
@@ -793,6 +721,11 @@
 </template>
 
 <script setup>
+import { useRouter } from "vue-router";
+import { isFileCI, fileModes } from "@/utils/fileCI";
+const router = useRouter();
+const fileProject = task => task.task_config?.ci?.project || task.project_type || (task.tag === "ci" ? task.image : "");
+const fileBuild = task => task.pipeline_id && isFileCI({ project_type: fileProject(task) });
 import { toastSuccess, toastError, toastInfo, toastApiError } from "@/utils/notify";
 import { showConfirm } from "@/composables/useConfirm";
 
@@ -881,10 +814,6 @@ const queuePendingCount = ref(0);
 const jsonEditorExtensions = [StreamLanguage.define(javascript), oneDark];
 
 const showSaveAsPipelineModal = ref(false); // 另存为流水线模态框
-const cleanupDropdownWrap = ref(null);
-const cleanupDropdownMenu = ref(null);
-const cleanupMenuOpen = ref(false);
-const cleanupMenuStyle = ref({});
 const pipelineForm = ref({
   name:"",
   description:"",
@@ -914,64 +843,6 @@ const pipelineForm = ref({
   enabled: true,
 });
 let refreshInterval = null;
-
-function toggleCleanupMenu() {
-  if (cleaning.value) return;
-  cleanupMenuOpen.value = !cleanupMenuOpen.value;
-  if (cleanupMenuOpen.value) {
-    nextTick(() => {
-      adjustCleanupMenuPosition();
-    });
-  }
-}
-
-function closeCleanupMenu() {
-  cleanupMenuOpen.value = false;
-}
-
-function handleCleanupOutsideClick(event) {
-  const wrap = cleanupDropdownWrap.value;
-  if (!wrap) return;
-  if (!wrap.contains(event.target)) {
-    closeCleanupMenu();
-  }
-}
-
-function adjustCleanupMenuPosition() {
-  const menu = cleanupDropdownMenu.value;
-  if (!menu) return;
-
-  const gap = 8;
-  const rect = menu.getBoundingClientRect();
-  const style = {
-    maxHeight:"60vh",
-    overflowY:"auto",
-  };
-
-  // 默认右对齐向下展开，超边界时自动纠正
-  if (rect.right > window.innerWidth - gap) {
-    style.right ="0";
-    style.left ="auto";
-  }
-  if (rect.left < gap) {
-    style.left ="0";
-    style.right ="auto";
-  }
-
-  if (rect.bottom > window.innerHeight - gap) {
-    style.top ="auto";
-    style.bottom ="100%";
-    style.marginBottom ="0.25rem";
-    style.marginTop ="0";
-  } else {
-    style.top ="100%";
-    style.bottom ="auto";
-    style.marginTop ="0.25rem";
-    style.marginBottom ="0";
-  }
-
-  cleanupMenuStyle.value = style;
-}
 
 // 启动定时刷新（只在有运行中任务时启动）
 function startRefreshInterval() {
@@ -1601,7 +1472,6 @@ async function deleteTask(task) {
 }
 
 async function cleanupAll() {
-  closeCleanupMenu();
   if (cleaning.value) return;
 
   if (!(await showConfirm({ message: `确定要清理所有非运行中的任务吗？\n\n这将清理所有已完成、失败、已停止的任务，清理后的任务无法恢复，请谨慎操作！`, danger: true }))) {
@@ -1625,7 +1495,6 @@ async function cleanupAll() {
 }
 
 async function cleanupByStatus(status) {
-  closeCleanupMenu();
   if (cleaning.value) return;
 
   const statusText = status ==="completed" ?"已完成" :"失败";
@@ -1660,7 +1529,6 @@ function cleanupPayload(extra = {}) {
 }
 
 async function cleanupByDays(days) {
-  closeCleanupMenu();
   if (cleaning.value) return;
 
   if (!(await showConfirm({ message: `确定要清理 ${days} 天前的所有任务吗？\n\n清理后的任务无法恢复，请谨慎操作！`, danger: true }))) {
@@ -1684,7 +1552,6 @@ async function cleanupByDays(days) {
 }
 
 async function cleanupByDaysPrompt() {
-  closeCleanupMenu();
   if (cleaning.value) return;
 
   const daysInput = prompt(
@@ -1705,7 +1572,6 @@ async function cleanupByDaysPrompt() {
 }
 
 async function cleanupOrphanDirs() {
-  closeCleanupMenu();
   if (cleaning.value) return;
 
   if (!(await showConfirm({ message:"确定要清理所有异常目录吗？\n\n此操作将删除所有没有对应任务的构建上下文目录，无法恢复，请谨慎操作！", danger: true }))) {
@@ -1782,7 +1648,6 @@ async function cleanupOrphanDirs() {
 }
 
 async function cleanupBuildDir() {
-  closeCleanupMenu();
   if (cleaning.value) return;
 
   if (!(await showConfirm({ message:"确定要清空所有编译目录吗？\n\n此操作将删除所有构建上下文目录，无法恢复，请谨慎操作！", danger: true }))) {
@@ -1868,7 +1733,6 @@ async function cleanupBuildDir() {
 
 // 清理下载目录
 async function cleanupExportDir() {
-  closeCleanupMenu();
   if (cleaning.value) return;
 
   if (!(await showConfirm({ message:"确定要清空所有下载文件吗？\n\n此操作将删除所有导出文件，无法恢复，请谨慎操作！", danger: true }))) {
@@ -1907,7 +1771,6 @@ async function cleanupExportDir() {
 
 // 清理N天前的下载文件
 async function cleanupExportDirDays() {
-  closeCleanupMenu();
   if (cleaning.value) return;
 
   const days = prompt("请输入要清理多少天前的文件（例如：7 表示清理7天前的文件）："
@@ -2252,8 +2115,6 @@ function handleTaskFinished(event) {
 }
 
 onMounted(async () => {
-  document.addEventListener("click", handleCleanupOutsideClick);
-  window.addEventListener("resize", adjustCleanupMenuPosition);
 
   // 监听任务创建事件
   window.addEventListener("taskCreated", handleTaskCreated);
@@ -2309,8 +2170,6 @@ function onTeamContextChanged() {
 
 onUnmounted(() => {
   window.removeEventListener("team-context-changed", onTeamContextChanged);
-  document.removeEventListener("click", handleCleanupOutsideClick);
-  window.removeEventListener("resize", adjustCleanupMenuPosition);
 
   // 移除任务创建事件监听器
   window.removeEventListener("taskCreated", handleTaskCreated);

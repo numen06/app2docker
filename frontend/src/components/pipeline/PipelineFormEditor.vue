@@ -8,42 +8,25 @@
                   id="basic-pane"
                 >
                   <div class="pipeline-field-grid pipeline-field-grid--2">
-                    <label class="pipeline-field">
-                      构建方式
-                      <select class="h-9 rounded-md border bg-white px-3 text-sm"
-                        :value="isFileCI(formData) ? formData.project_type : 'docker'"
-                        @change="selectMode($event.target.value)">
-                        <option value="docker">Docker 镜像</option>
-                        <option v-for="(name, value) in fileModes" :key="value" :value="value">{{ name }}</option>
-                      </select>
-                    </label>
-                    <label v-if="formData.project_type === 'github_actions'" class="pipeline-field">
-                      工作流路径
-                      <input v-model.trim="formData.workflow_path" class="h-9 rounded-md border px-3 text-sm"
-                        placeholder=".github/workflows/build.yml" />
-                    </label>
-                    <p v-if="isFileCI(formData)" class="pipeline-field--full text-sm text-slate-500">
-                      仅限 NUC 授权仓库，构建后归档文件，不推送或部署。{{ formData.project_type === 'github_actions'
-                        ? '工作流在断网容器中执行。' : '固定使用 dev 分支。' }}
-                    </p>
+                    <PipelineBuildMode v-if="!creating" :form-data="formData" />
                     <div class="pipeline-field">
-                      <label class="block text-sm font-medium text-slate-700"
-                        >流水线名称 <span class="text-red-500">*</span></label
+                      <UiLabel class="block text-sm font-medium text-foreground"
+                        >流水线名称 <span class="text-red-500">*</span></UiLabel
                       >
-                      <input
+                      <UiInput
                         v-model="formData.name"
                         type="text"
-                        class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                         required
                         placeholder="例如：主分支自动构建"
                       />
                     </div>
                     <div class="pipeline-field pipeline-field--full">
-                      <label class="block text-sm font-medium text-slate-700">描述</label>
-                      <input
+                      <UiLabel class="block text-sm font-medium text-foreground">描述</UiLabel>
+                      <UiInput
                         v-model="formData.description"
                         type="text"
-                        class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                         placeholder="流水线描述（可选）"
                       />
                     </div>
@@ -57,19 +40,19 @@
                   role="tabpanel"
                   id="git-pane"
                 >
-                  <div class="rounded-lg border border-slate-200 bg-white shadow-sm">
-                    <div class="border-b border-slate-200 bg-slate-50 px-4 py-3">
+                  <div class="rounded-lg border border-border bg-background shadow-sm">
+                    <div class="border-b border-border bg-muted/50 px-4 py-3">
                       <h6 class="mb-0">
-                        <AppIcon  name="code-branch" class="text-blue-600" /> Git 配置
+                        <AppIcon  name="code-branch" class="text-primary" /> Git 配置
                       </h6>
                     </div>
                     <div class="p-4">
                       <div class="pipeline-field-grid pipeline-field-grid--3">
                         <div class="pipeline-field">
-                          <label class="block text-sm font-medium text-slate-700">Git 数据源</label>
-                          <select
+                          <UiLabel class="block text-sm font-medium text-foreground">Git 数据源</UiLabel>
+                          <UiNativeSelect
                             v-model="formData.source_id"
-                            class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                             @change="onSourceSelected"
                           >
                             <option value="">-- 选择数据源或手动输入 --</option>
@@ -82,35 +65,41 @@
                                 formatGitUrl(source.git_url)
                               }})
                             </option>
-                          </select>
-                          <div class="text-xs text-slate-500 text-sm mt-1">
+                          </UiNativeSelect>
+                          <div class="text-xs text-muted-foreground text-sm mt-1">
                             <AppIcon  name="info-circle" />
                             可以从已保存的数据源中选择，或手动输入 Git 仓库地址
                           </div>
                         </div>
                         <div class="pipeline-field">
-                          <label class="block text-sm font-medium text-slate-700"
+                          <UiLabel class="block text-sm font-medium text-foreground"
                             >Git 仓库地址
-                            <span class="text-red-500">*</span></label
+                            <span class="text-red-500">*</span></UiLabel
                           >
-                          <input
+                          <UiInput
                             v-model="formData.git_url"
                             type="text"
-                            class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                             required
                             placeholder="https://github.com/user/repo.git"
                           />
                         </div>
-                        <div class="pipeline-field">
-                          <label class="block text-sm font-medium text-slate-700">分支名称</label>
+                        <div v-if="isFileCI(formData)" class="pipeline-field">
+                          <UiLabel>构建分支
+                            <UiInput v-if="formData.project_type==='github_actions'" v-model.trim="formData.branch" required placeholder="例如 main"/>
+                            <UiInput v-else readonly value="dev" />
+                          </UiLabel>
+                        </div>
+                        <div v-else class="pipeline-field">
+                          <UiLabel class="block text-sm font-medium text-foreground">分支名称</UiLabel>
                           <div class="flex w-full">
-                            <select
+                            <UiNativeSelect
                               v-if="
                                 repoVerified ||
                                 formData.source_id ||
                                 formData.git_url"
                               v-model="formData.branch"
-                              class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                               :disabled="
                                 refreshingBranches ||
                                 (!repoVerified &&
@@ -147,11 +136,11 @@
                                   {{ tag }}
                                 </option>
                               </optgroup>
-                            </select>
-                            <input
+                            </UiNativeSelect>
+                            <UiInput
                               v-else
                               type="text"
-                              class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                               placeholder="请先选择数据源"
                               disabled
                             />
@@ -165,12 +154,12 @@
                             >
                               <AppIcon
                                 v-if="refreshingBranches"
-                                
+
                                name="spinner" spin />
                               <AppIcon v-else  name="sync-alt" />
                             </Button>
                           </div>
-                          <small class="text-slate-500">
+                          <small class="text-muted-foreground">
                             <span v-if="refreshingBranches"
                               >正在刷新分支列表...</span
                             >
@@ -193,57 +182,57 @@
                             <span v-else>请先选择数据源</span>
                           </small>
                         </div>
-                        <div class="pipeline-field">
-                          <label class="block text-sm font-medium text-slate-700"
-                            >app2docker 配置环境</label
+                        <div v-if="!isFileCI(formData)" class="pipeline-field">
+                          <UiLabel class="block text-sm font-medium text-foreground"
+                            >app2docker 配置环境</UiLabel
                           >
-                          <input
+                          <UiInput
                             v-model="formData.profile"
                             type="text"
-                            class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                             placeholder="例如 prod；留空按分支或 Tag 自动选择"
                           />
-                          <small class="text-slate-500">
+                          <small class="text-muted-foreground">
                             对应仓库中的 .app2docker.&lt;profile&gt;.yaml。
                           </small>
                         </div>
                         <div v-if="!isFileCI(formData)" class="pipeline-field">
-                          <label class="block text-sm font-medium text-slate-700"
-                            >项目类型 <span class="text-red-500">*</span></label
+                          <UiLabel class="block text-sm font-medium text-foreground"
+                            >项目类型 <span class="text-red-500">*</span></UiLabel
                           >
-                          <select
+                          <UiNativeSelect
                             v-model="formData.project_type"
-                            class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                           >
                             <option value="jar">Java 应用（JAR）</option>
                             <option value="nodejs">Node.js 应用</option>
                             <option value="python">Python 应用</option>
                             <option value="go">Go 应用</option>
                             <option value="web">静态网站</option>
-                          </select>
+                          </UiNativeSelect>
                         </div>
-                        <div class="pipeline-field">
-                          <label class="block text-sm font-medium text-slate-700">子路径</label>
-                          <input
+                        <div v-if="!isFileCI(formData)" class="pipeline-field">
+                          <UiLabel class="block text-sm font-medium text-foreground">子路径</UiLabel>
+                          <UiInput
                             v-model="formData.sub_path"
                             type="text"
-                            class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                             placeholder="留空表示根目录"
                           />
                         </div>
-                        <div class="pipeline-field pipeline-field--full">
-                          <div class="flex items-start gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
-                            <input
+                        <div v-if="!isFileCI(formData) || formData.project_type==='github_actions'" class="pipeline-field pipeline-field--full">
+                          <div class="flex items-start gap-2 rounded-md border border-border bg-muted/50 px-3 py-2">
+                            <UiCheckbox
                               v-model="formData.tag_build_enabled"
-                              class="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                              class="mt-1 h-4 w-4 rounded border-input text-primary focus:ring-ring"
                               type="checkbox"
                               id="gitTagBuildEnabled"
                             />
                             <div>
-                              <label class="text-sm font-medium text-slate-700" for="gitTagBuildEnabled">
+                              <UiLabel class="text-sm font-medium text-foreground" for="gitTagBuildEnabled">
                                 启用 Tag 构建
-                              </label>
-                              <p class="mb-0 text-xs leading-5 text-slate-500">
+                              </UiLabel>
+                              <p class="mb-0 text-xs leading-5 text-muted-foreground">
                                 开启后，手动触发可选择 Git tag，Webhook 收到 refs/tags/* 时按 tag 名称构建镜像标签。
                               </p>
                             </div>
@@ -344,22 +333,22 @@
                     </div>
 
                     <!-- Dockerfile 配置模块 -->
-                    <div class="rounded-lg border border-slate-200 bg-white shadow-sm mb-4">
-                      <div class="border-b border-slate-200 bg-slate-50 px-4 py-3">
+                    <div class="rounded-lg border border-border bg-background shadow-sm mb-4">
+                      <div class="border-b border-border bg-muted/50 px-4 py-3">
                         <h6 class="mb-0">
-                          <AppIcon  name="file-code" class="text-blue-600" />
+                          <AppIcon  name="file-code" class="text-primary" />
                           Dockerfile 配置
                         </h6>
                       </div>
                       <div class="p-4">
                         <div class="pipeline-field-grid pipeline-field-grid--3">
                           <div class="pipeline-field pipeline-field--full">
-                            <label class="block text-sm font-medium text-slate-700">Dockerfile 来源</label>
+                            <UiLabel class="block text-sm font-medium text-foreground">Dockerfile 来源</UiLabel>
                             <div
                               class="pipeline-option-group pipeline-option-group--2"
                               role="group"
                             >
-                              <input
+                              <UiCheckbox
                                 type="radio"
                                 class="choice-input"
                                 id="use-project-dockerfile"
@@ -367,14 +356,14 @@
                                 v-model="formData.use_project_dockerfile"
                                 @change="onDockerfileSourceChange"
                               />
-                              <label
-                                class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700"
+                              <UiLabel
+                                class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:text-primary"
                                 for="use-project-dockerfile"
                               >
                                 <AppIcon  name="file-code" /> 项目Dockerfile
-                              </label>
+                              </UiLabel>
 
-                              <input
+                              <UiCheckbox
                                 type="radio"
                                 class="choice-input"
                                 id="use-template"
@@ -382,29 +371,29 @@
                                 v-model="formData.use_project_dockerfile"
                                 @change="onDockerfileSourceChange"
                               />
-                              <label
-                                class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700"
+                              <UiLabel
+                                class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:text-primary"
                                 for="use-template"
                               >
                                 <AppIcon  name="layer-group" /> 使用模板
-                              </label>
+                              </UiLabel>
                             </div>
                           </div>
                           <div
                             v-if="formData.use_project_dockerfile"
                             class="pipeline-field"
                           >
-                            <label class="block text-sm font-medium text-slate-700">Dockerfile 文件名</label>
+                            <UiLabel class="block text-sm font-medium text-foreground">Dockerfile 文件名</UiLabel>
                             <div v-if="scanningDockerfiles" class="mb-2">
                               <AppIcon  name="spinner" spin />
-                              <small class="text-slate-500"
+                              <small class="text-muted-foreground"
                                 >正在扫描项目中的 Dockerfile...</small
                               >
                             </div>
                             <div class="flex w-full">
-                              <select
+                              <UiNativeSelect
                                 v-model="formData.dockerfile_name"
-                                class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                                 :disabled="
                                   scanningDockerfiles || !formData.branch"
                                 required
@@ -439,7 +428,7 @@
                                       :""
                                   }}
                                 </option>
-                              </select>
+                              </UiNativeSelect>
                               <Button
                                 variant="outline" size="sm"
                                 type="button"
@@ -452,7 +441,7 @@
                               >
                                 <AppIcon
                                   v-if="scanningDockerfiles"
-                                  
+
                                  name="spinner" spin />
                                 <AppIcon v-else  name="sync-alt" />
                               </Button>
@@ -466,25 +455,25 @@
                             </small>
                             <small
                               v-else-if="availableDockerfiles.length > 0"
-                              class="text-slate-500 block mt-1"
+                              class="text-muted-foreground block mt-1"
                             >
                               <AppIcon  name="check-circle" /> 已扫描到
                               {{ availableDockerfiles.length }} 个 Dockerfile
                             </small>
                             <small
                               v-else-if="formData.branch"
-                              class="text-slate-500 block mt-1"
+                              class="text-muted-foreground block mt-1"
                             >
                               <AppIcon  name="info-circle" />
                               请先选择分支，然后点击刷新按钮扫描项目中的
                               Dockerfile
                             </small>
-                            <small v-else class="text-slate-500 block mt-1">
+                            <small v-else class="text-muted-foreground block mt-1">
                               <AppIcon  name="info-circle" /> 请先选择分支
                             </small>
                           </div>
                           <div v-else class="pipeline-field">
-                            <label class="block text-sm font-medium text-slate-700">模板名称</label>
+                            <UiLabel class="block text-sm font-medium text-foreground">模板名称</UiLabel>
 
                             <!-- 当前选择提示 -->
                             <div
@@ -508,9 +497,9 @@
                               </span>
                             </div>
 
-                            <select
+                            <UiNativeSelect
                               v-model="formData.template"
-                              class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                               @change="onTemplateChange"
                               :disabled="!formData.project_type"
                             >
@@ -522,12 +511,12 @@
                               >
                                 {{ tpl.name }} ({{ tpl.project_type }})
                               </option>
-                            </select>
+                            </UiNativeSelect>
                             <small
                               v-if="
                                 formData.project_type &&
                                 filteredTemplates.length === 0"
-                              class="text-slate-500 block mt-1"
+                              class="text-muted-foreground block mt-1"
                             >
                               <AppIcon  name="info-circle" />
                               当前项目类型没有可用的模板
@@ -536,13 +525,13 @@
                               v-else-if="
                                 formData.project_type &&
                                 filteredTemplates.length > 0"
-                              class="text-slate-500 block mt-1"
+                              class="text-muted-foreground block mt-1"
                             >
                               <AppIcon  name="check-circle" />
                               已按项目类型过滤，共
                               {{ filteredTemplates.length }} 个模板
                             </small>
-                            <small v-else class="text-slate-500 block mt-1">
+                            <small v-else class="text-muted-foreground block mt-1">
                               <AppIcon  name="info-circle" /> 请先在 Git
                               配置中选择项目类型
                             </small>
@@ -552,27 +541,27 @@
                     </div>
 
                     <!-- 镜像配置 -->
-                    <div class="rounded-lg border border-slate-200 bg-white shadow-sm mb-4">
-                      <div class="border-b border-slate-200 bg-slate-50 px-4 py-3">
+                    <div class="rounded-lg border border-border bg-background shadow-sm mb-4">
+                      <div class="border-b border-border bg-muted/50 px-4 py-3">
                         <h6 class="mb-0">
-                          <AppIcon  name="docker" class="text-blue-600" /> 镜像配置
+                          <AppIcon  name="docker" class="text-primary" /> 镜像配置
                         </h6>
                       </div>
                       <div class="p-4">
                         <div class="pipeline-field-grid pipeline-field-grid--3">
                           <div class="pipeline-field">
-                            <label class="block text-sm font-medium text-slate-700"
+                            <UiLabel class="block text-sm font-medium text-foreground"
                               >镜像名称
-                              <span class="text-red-500">*</span></label
+                              <span class="text-red-500">*</span></UiLabel
                             >
-                            <input
+                            <UiInput
                               v-model="formData.image_name"
                               type="text"
-                              class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                               required
                               placeholder="myapp/demo"
                             />
-                            <small class="text-slate-500 block mt-1">
+                            <small class="text-muted-foreground block mt-1">
                               <span v-if="formData.push_mode === 'single'">
                                 <AppIcon  name="info-circle" />
                                 单服务模式：直接使用此镜像名称
@@ -584,32 +573,32 @@
                             </small>
                           </div>
                           <div class="pipeline-field">
-                            <label class="block text-sm font-medium text-slate-700">镜像标签</label>
-                            <input
+                            <UiLabel class="block text-sm font-medium text-foreground">镜像标签</UiLabel>
+                            <UiInput
                               v-model="formData.tag"
                               type="text"
-                              class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                               placeholder="latest"
                             />
-                            <small class="text-slate-500 block mt-1">
+                            <small class="text-muted-foreground block mt-1">
                               <AppIcon  name="info-circle" />
                               所有服务使用此标签，支持动态日期占位符
                             </small>
                           </div>
                           <div class="pipeline-field">
                             <div class="flex items-center gap-2 mt-4">
-                              <input
+                              <UiCheckbox
                                 v-model="formData.push"
-                                class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+
                                 type="checkbox"
                                 id="pushCheckBuild"
                               />
-                              <label
-                                class="text-sm text-slate-700"
+                              <UiLabel
+                                class="text-sm text-foreground"
                                 for="pushCheckBuild"
                               >
                                 构建完成后推送到仓库
-                              </label>
+                              </UiLabel>
                             </div>
                           </div>
                         </div>
@@ -647,24 +636,24 @@
                   id="dockerfile-pane"
                 >
                   <!-- Dockerfile 来源选择 -->
-                  <div class="rounded-lg border border-slate-200 bg-white shadow-sm mb-3">
-                    <div class="border-b border-slate-200 bg-slate-50 px-4 py-3">
+                  <div class="rounded-lg border border-border bg-background shadow-sm mb-3">
+                    <div class="border-b border-border bg-muted/50 px-4 py-3">
                       <h6 class="mb-0">
-                        <AppIcon  name="layer-group" class="text-blue-600" />
+                        <AppIcon  name="layer-group" class="text-primary" />
                         Dockerfile 来源
                       </h6>
                     </div>
                     <div class="p-4">
                       <div class="mb-2">
-                        <label class="block text-sm font-medium text-slate-700"
+                        <UiLabel class="block text-sm font-medium text-foreground"
                           >Dockerfile 来源
-                          <span class="text-red-500">*</span></label
+                          <span class="text-red-500">*</span></UiLabel
                         >
                         <div
                           class="pipeline-option-group pipeline-option-group--2"
                           role="group"
                         >
-                          <input
+                          <UiCheckbox
                             type="radio"
                             class="choice-input"
                             id="dockerfile-from-project"
@@ -672,14 +661,14 @@
                             v-model="formData.use_project_dockerfile"
                             @change="onDockerfileSourceChange"
                           />
-                          <label
-                            class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700"
+                          <UiLabel
+                            class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:text-primary"
                             for="dockerfile-from-project"
                           >
                             <AppIcon  name="file-code" /> 从项目中选择
-                          </label>
+                          </UiLabel>
 
-                          <input
+                          <UiCheckbox
                             type="radio"
                             class="choice-input"
                             id="dockerfile-from-template"
@@ -687,14 +676,14 @@
                             v-model="formData.use_project_dockerfile"
                             @change="onDockerfileSourceChange"
                           />
-                          <label
-                            class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700"
+                          <UiLabel
+                            class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:text-primary"
                             for="dockerfile-from-template"
                           >
                             <AppIcon  name="layer-group" /> 从模板库中选择
-                          </label>
+                          </UiLabel>
                         </div>
-                        <div class="text-xs text-slate-500 text-sm mt-1">
+                        <div class="text-xs text-muted-foreground text-sm mt-1">
                           <AppIcon  name="info-circle" /> 选择 Dockerfile
                           的来源方式
                         </div>
@@ -703,18 +692,18 @@
                   </div>
 
                   <!-- 模式1: 从项目中选择 Dockerfile -->
-                  <div v-if="formData.use_project_dockerfile" class="rounded-lg border border-slate-200 bg-white shadow-sm mb-3">
-                    <div class="border-b border-slate-200 bg-slate-50 px-4 py-3">
+                  <div v-if="formData.use_project_dockerfile" class="rounded-lg border border-border bg-background shadow-sm mb-3">
+                    <div class="border-b border-border bg-muted/50 px-4 py-3">
                       <h6 class="mb-0">
-                        <AppIcon  name="file-code" class="text-blue-600" />
+                        <AppIcon  name="file-code" class="text-primary" />
                         从项目中选择 Dockerfile
                       </h6>
                     </div>
                     <div class="p-4">
                       <div class="mb-2">
-                        <label class="block text-sm font-medium text-slate-700"
+                        <UiLabel class="block text-sm font-medium text-foreground"
                           >Dockerfile 文件
-                          <span class="text-red-500">*</span></label
+                          <span class="text-red-500">*</span></UiLabel
                         >
 
                         <!-- 当前选择提示 -->
@@ -731,14 +720,14 @@
 
                         <div v-if="scanningDockerfiles" class="mb-2">
                           <AppIcon  name="spinner" spin />
-                          <small class="text-slate-500"
+                          <small class="text-muted-foreground"
                             >正在扫描项目中的 Dockerfile...</small
                           >
                         </div>
                         <div class="flex w-full text-sm">
-                          <select
+                          <UiNativeSelect
                             v-model="formData.dockerfile_name"
-                            class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                             :disabled="scanningDockerfiles || !formData.branch"
                             required
                           >
@@ -771,7 +760,7 @@
                                   :""
                               }}
                             </option>
-                          </select>
+                          </UiNativeSelect>
                           <Button
                             variant="outline" size="sm"
                             type="button"
@@ -784,7 +773,7 @@
                           >
                             <AppIcon
                               v-if="scanningDockerfiles"
-                              
+
                              name="spinner" spin />
                             <AppIcon v-else  name="sync-alt" />
                           </Button>
@@ -798,19 +787,19 @@
                         </small>
                         <small
                           v-else-if="availableDockerfiles.length > 0"
-                          class="text-slate-500 block mt-1"
+                          class="text-muted-foreground block mt-1"
                         >
                           <AppIcon  name="check-circle" /> 已扫描到
                           {{ availableDockerfiles.length }} 个 Dockerfile
                         </small>
                         <small
                           v-else-if="formData.branch"
-                          class="text-slate-500 block mt-1"
+                          class="text-muted-foreground block mt-1"
                         >
                           <AppIcon  name="info-circle" />
                           请先选择分支，然后点击刷新按钮扫描项目中的 Dockerfile
                         </small>
-                        <small v-else class="text-slate-500 block mt-1">
+                        <small v-else class="text-muted-foreground block mt-1">
                           <AppIcon  name="info-circle" /> 请先在 Git
                           配置中选择分支
                         </small>
@@ -821,18 +810,18 @@
                   <!-- 模式2: 从模板库中选择 -->
                   <div
                     v-if="!formData.use_project_dockerfile"
-                    class="rounded-lg border border-slate-200 bg-white shadow-sm mb-3"
+                    class="rounded-lg border border-border bg-background shadow-sm mb-3"
                   >
-                    <div class="border-b border-slate-200 bg-slate-50 px-4 py-3">
+                    <div class="border-b border-border bg-muted/50 px-4 py-3">
                       <h6 class="mb-0">
-                        <AppIcon  name="layer-group" class="text-blue-600" />
+                        <AppIcon  name="layer-group" class="text-primary" />
                         从模板库中选择
                       </h6>
                     </div>
                     <div class="p-4">
                       <div class="mb-2">
-                        <label class="block text-sm font-medium text-slate-700"
-                          >模板 <span class="text-red-500">*</span></label
+                        <UiLabel class="block text-sm font-medium text-foreground"
+                          >模板 <span class="text-red-500">*</span></UiLabel
                         >
 
                         <!-- 当前选择提示 -->
@@ -856,9 +845,9 @@
                           </span>
                         </div>
 
-                        <select
+                        <UiNativeSelect
                           v-model="formData.template"
-                          class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                           @change="onTemplateChange"
                           :disabled="!formData.project_type"
                           required
@@ -871,12 +860,12 @@
                           >
                             {{ tpl.name }} ({{ tpl.project_type }})
                           </option>
-                        </select>
+                        </UiNativeSelect>
                         <small
                           v-if="
                             formData.project_type &&
                             filteredTemplates.length === 0"
-                          class="text-slate-500 block mt-1"
+                          class="text-muted-foreground block mt-1"
                         >
                           <AppIcon  name="info-circle" />
                           当前项目类型没有可用的模板
@@ -885,13 +874,13 @@
                           v-else-if="
                             formData.project_type &&
                             filteredTemplates.length > 0"
-                          class="text-slate-500 block mt-1"
+                          class="text-muted-foreground block mt-1"
                         >
                           <AppIcon  name="check-circle" />
                           已按项目类型过滤，共
                           {{ filteredTemplates.length }} 个模板
                         </small>
-                        <small v-else class="text-slate-500 block mt-1">
+                        <small v-else class="text-muted-foreground block mt-1">
                           <AppIcon  name="info-circle" /> 请先在 Git
                           配置中选择项目类型
                         </small>
@@ -907,12 +896,12 @@
                   role="tabpanel"
                   id="resource-pane"
                 >
-                  <div class="rounded-lg border border-slate-200 bg-white shadow-sm">
+                  <div class="rounded-lg border border-border bg-background shadow-sm">
                     <div
-                      class="border-b border-slate-200 bg-slate-50 px-4 py-3 flex justify-between items-center"
+                      class="border-b border-border bg-muted/50 px-4 py-3 flex justify-between items-center"
                     >
                       <h6 class="mb-0">
-                        <AppIcon  name="archive" class="text-blue-600" /> 资源包配置
+                        <AppIcon  name="archive" class="text-primary" /> 资源包配置
                       </h6>
                       <Button
                         type="button"
@@ -944,13 +933,13 @@
                             pkg, index
                           ) in formData.resource_package_configs"
                           :key="index"
-                          class="flex items-center justify-between mb-2 p-2 bg-slate-50 rounded"
+                          class="flex items-center justify-between mb-2 p-2 bg-muted/50 rounded"
                         >
                           <div class="flex-1">
                             <strong>{{
                               getResourcePackageName(pkg.package_id)
                             }}</strong>
-                            <small class="text-slate-500 ml-2"
+                            <small class="text-muted-foreground ml-2"
                               >→ {{ pkg.target_path ||"resources" }}</small
                             >
                           </div>
@@ -963,7 +952,7 @@
                           </Button>
                         </div>
                       </div>
-                      <div v-else class="text-slate-500 text-sm">
+                      <div v-else class="text-muted-foreground text-sm">
                         暂无资源包，点击"添加"按钮添加资源包
                       </div>
                     </div>
@@ -985,12 +974,12 @@
                     </h3>
                     <div class="pipeline-field-grid pipeline-field-grid--2">
                       <div class="pipeline-webhook-field">
-                        <label class="pipeline-webhook-field__label">Webhook Token（用于 URL）</label>
+                        <UiLabel class="pipeline-webhook-field__label">Webhook Token（用于 URL）</UiLabel>
                         <div class="flex w-full">
-                          <input
+                          <UiInput
                             v-model="formData.webhook_token"
                             type="text"
-                            class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 font-mono text-sm"
+                            class="flex h-9 w-full rounded-md border border-border px-3 py-1 font-mono text-sm"
                             placeholder="留空自动生成"
                           />
                           <Button
@@ -1006,12 +995,12 @@
                         <span class="pipeline-webhook-field__hint">留空将自动生成 UUID</span>
                       </div>
                       <div class="pipeline-webhook-field">
-                        <label class="pipeline-webhook-field__label">Webhook 密钥</label>
+                        <UiLabel class="pipeline-webhook-field__label">Webhook 密钥</UiLabel>
                         <div class="flex w-full">
-                          <input
+                          <UiInput
                             v-model="formData.webhook_secret"
                             type="text"
-                            class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 font-mono text-sm"
+                            class="flex h-9 w-full rounded-md border border-border px-3 py-1 font-mono text-sm"
                             placeholder="留空自动生成"
                           />
                           <Button
@@ -1024,67 +1013,70 @@
                             <AppIcon  name="sync-alt" /> 重新生成
                           </Button>
                         </div>
-                        <span class="pipeline-webhook-field__hint">用于验证 Webhook 签名（可选）</span>
+                        <span class="pipeline-webhook-field__hint">{{ isFileCI(formData) ? '启用推送触发前必须设置密钥。支持 GitHub、Codeup 和 GitLab。' : '用于验证 Webhook 签名（可选）' }}</span>
                       </div>
                     </div>
                   </section>
 
-                  <section class="pipeline-webhook-block">
+                  <p v-if="isFileCI(formData)" class="rounded-md bg-muted p-3 text-sm">
+                    {{formData.project_type === 'github_actions' ? '按所选工作流的 on.push 规则匹配。' : '仅接受 dev 分支推送。'}} 仅构建和归档，发布关闭。
+                  </p>
+                  <section v-if="!isFileCI(formData)" class="pipeline-webhook-block">
                     <h3 class="pipeline-webhook-block__title">
                       <AppIcon  name="filter" /> 触发条件
                     </h3>
                     <div class="pipeline-webhook-strategy" role="group">
-                      <input
+                      <UiCheckbox
                         type="radio"
                         class="choice-input"
                         id="strategy-use-push"
                         value="use_push"
                         v-model="formData.webhook_branch_strategy"
                       />
-                      <label class="pipeline-webhook-strategy__option" for="strategy-use-push">
+                      <UiLabel class="pipeline-webhook-strategy__option" for="strategy-use-push">
                         <AppIcon  name="code-branch" />
                         任意分支触发
                         <small>默认分支名作为 tag</small>
-                      </label>
+                      </UiLabel>
 
-                      <input
+                      <UiCheckbox
                         type="radio"
                         class="choice-input"
                         id="strategy-filter-match"
                         value="filter_match"
                         v-model="formData.webhook_branch_strategy"
                       />
-                      <label class="pipeline-webhook-strategy__option" for="strategy-filter-match">
+                      <UiLabel class="pipeline-webhook-strategy__option" for="strategy-filter-match">
                         <AppIcon  name="filter" />
                         仅配置分支触发
                         <small>默认分支名作为 tag</small>
-                      </label>
+                      </UiLabel>
 
-                      <input
+                      <UiCheckbox
                         type="radio"
                         class="choice-input"
                         id="strategy-select-branches"
                         value="select_branches"
                         v-model="formData.webhook_branch_strategy"
                       />
-                      <label class="pipeline-webhook-strategy__option" for="strategy-select-branches">
+                      <UiLabel class="pipeline-webhook-strategy__option" for="strategy-select-branches">
                         <AppIcon  name="check-square" />
                         白名单映射分支
                         <small>只按映射触发</small>
-                      </label>
+                      </UiLabel>
 
-                      <input
+                      <UiCheckbox
                         type="radio"
                         class="choice-input"
                         id="strategy-use-configured"
                         value="use_configured"
                         v-model="formData.webhook_branch_strategy"
                       />
-                      <label class="pipeline-webhook-strategy__option" for="strategy-use-configured">
+                      <UiLabel class="pipeline-webhook-strategy__option" for="strategy-use-configured">
                         <AppIcon  name="cog" />
                         指向编译配置分支
                         <small>编译配置分支</small>
-                      </label>
+                      </UiLabel>
                     </div>
                     <p class="pipeline-webhook-field__hint mt-2 mb-0">
                       <span
@@ -1114,11 +1106,11 @@
                     </p>
                   </section>
 
-                  <section class="pipeline-webhook-block">
+                  <section v-if="!isFileCI(formData)" class="pipeline-webhook-block">
                     <h3 class="pipeline-webhook-block__title">
                       <AppIcon  name="cog" /> 编译目标
                     </h3>
-                    <div class="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                    <div class="rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-foreground">
                       <span
                         v-if="
                           formData.webhook_branch_strategy === 'use_configured'"
@@ -1131,7 +1123,7 @@
                     </div>
                   </section>
 
-                  <section class="pipeline-webhook-block">
+                  <section v-if="!isFileCI(formData)" class="pipeline-webhook-block">
                     <div class="pipeline-webhook-block__head">
                       <div>
                         <h3 class="pipeline-webhook-block__title">
@@ -1158,19 +1150,19 @@
                         :key="mapping._rowId ?? index"
                         class="pipeline-branch-mapping-row rounded-md border border-transparent p-1"
                       >
-                        <input
+                        <UiInput
                           v-model="mapping.branch"
                           type="text"
-                          class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                           placeholder="分支名（如：main 或 feature/*）"
                         />
-                        <span class="pipeline-branch-mapping-row__arrow text-center text-slate-500">
+                        <span class="pipeline-branch-mapping-row__arrow text-center text-muted-foreground">
                           <AppIcon  name="arrow-right" />
                         </span>
-                        <input
+                        <UiInput
                           v-model="mapping.tag"
                           type="text"
-                          class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                           placeholder="镜像标签（如：dev 或 v1.0.0）"
                           title="多个标签用半角逗号（,）分隔"
                           @blur="
@@ -1242,16 +1234,16 @@
                         class="pipeline-webhook-item"
                       >
                         <div class="pipeline-webhook-item__head">
-                          <label class="pipeline-webhook-item__title mb-0">
-                            <input
-                              class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 mt-0"
+                          <UiLabel class="pipeline-webhook-item__title mb-0">
+                            <UiCheckbox
+                              class="h-4 w-4 rounded border-input text-primary focus:ring-ring mt-0"
                               type="checkbox"
                               :id="`post-webhook-enabled-${index}`"
                               v-model="webhook.enabled"
                             />
                             <AppIcon  name="bell" />
                             Webhook {{ index + 1 }}
-                          </label>
+                          </UiLabel>
                           <Button
                             type="button"
                             variant="destructive"
@@ -1268,51 +1260,51 @@
                               <AppIcon  name="code-branch" /> 分支触发策略
                             </h3>
                             <div class="pipeline-webhook-strategy" role="group">
-                              <input
+                              <UiCheckbox
                                 type="radio"
                                 class="choice-input"
                                 :id="`post-wh-branch-all-${index}`"
                                 value="all"
                                 v-model="webhook.branch_strategy"
                               />
-                              <label
+                              <UiLabel
                                 class="pipeline-webhook-strategy__option"
                                 :for="`post-wh-branch-all-${index}`"
                               >
                                 <AppIcon  name="code-branch" />
                                 所有分支触发
                                 <small>构建完成后均回调</small>
-                              </label>
-                              <input
+                              </UiLabel>
+                              <UiCheckbox
                                 type="radio"
                                 class="choice-input"
                                 :id="`post-wh-branch-match-${index}`"
                                 value="filter_match"
                                 v-model="webhook.branch_strategy"
                               />
-                              <label
+                              <UiLabel
                                 class="pipeline-webhook-strategy__option"
                                 :for="`post-wh-branch-match-${index}`"
                               >
                                 <AppIcon  name="filter" />
                                 只允许匹配分支
                                 <small>支持 feature/* 通配符</small>
-                              </label>
-                              <input
+                              </UiLabel>
+                              <UiCheckbox
                                 type="radio"
                                 class="choice-input"
                                 :id="`post-wh-branch-select-${index}`"
                                 value="select_branches"
                                 v-model="webhook.branch_strategy"
                               />
-                              <label
+                              <UiLabel
                                 class="pipeline-webhook-strategy__option"
                                 :for="`post-wh-branch-select-${index}`"
                               >
                                 <AppIcon  name="check-square" />
                                 选择分支触发
                                 <small>仅选中的分支触发</small>
-                              </label>
+                              </UiLabel>
                             </div>
                             <p class="pipeline-webhook-field__hint mt-2 mb-0">
                               <span v-if="webhook.branch_strategy === 'all'">
@@ -1338,9 +1330,9 @@
                               <AppIcon  name="filter" /> 匹配分支模式
                               <span class="text-red-500 text-sm font-normal">*</span>
                             </h3>
-                            <input
+                            <UiInput
                               type="text"
-                              class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                               inputmode="text"
                               autocomplete="off"
                               placeholder="main, feature/*, release/*"
@@ -1361,9 +1353,9 @@
                               <AppIcon  name="list-check" /> 允许触发的分支
                               <span class="text-red-500 text-sm font-normal">*</span>
                             </h3>
-                            <input
+                            <UiInput
                               type="text"
-                              class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                               inputmode="text"
                               autocomplete="off"
                               placeholder="main, develop, staging"
@@ -1392,14 +1384,14 @@
                               </Button>
                             </div>
                             <div class="pipeline-webhook-url-row">
-                              <input
+                              <UiInput
                                 v-model="webhook.url"
                                 type="text"
-                                class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                                 placeholder="https://example.com/webhook"
                               />
-                              <select
-                                class="flex h-9 shrink-0 rounded-md border border-slate-200 px-2 py-1 text-sm"
+                              <UiNativeSelect
+                                class="flex h-9 shrink-0 rounded-md border border-border px-2 py-1 text-sm"
                                 style="max-width: 11rem"
                                 @change="onDeployTaskSelected(webhook, $event.target.value); $event.target.value = ''"
                               >
@@ -1411,7 +1403,7 @@
                                 >
                                   {{ task.app_name || task.task_id.substring(0, 8) }}
                                 </option>
-                              </select>
+                              </UiNativeSelect>
                             </div>
                             <p
                               v-if="webhook.url && webhook.url.includes('/api/webhook/deploy/')"
@@ -1423,40 +1415,40 @@
                           </div>
                           <div class="pipeline-field-grid pipeline-field-grid--3">
                             <div class="pipeline-webhook-field">
-                              <label class="pipeline-webhook-field__label">
-                                <AppIcon  name="paper-plane" class="text-blue-600 mr-1" />请求方法
-                              </label>
-                              <select
+                              <UiLabel class="pipeline-webhook-field__label">
+                                <AppIcon  name="paper-plane" class="text-primary mr-1" />请求方法
+                              </UiLabel>
+                              <UiNativeSelect
                                 v-model="webhook.method"
-                                class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                               >
                                 <option value="POST">POST</option>
                                 <option value="PUT">PUT</option>
                                 <option value="PATCH">PATCH</option>
-                              </select>
+                              </UiNativeSelect>
                             </div>
                           </div>
                           <div class="pipeline-webhook-field">
-                            <label class="pipeline-webhook-field__label">
-                              <AppIcon  name="heading" class="text-blue-600 mr-1" />请求头（JSON，可选）
-                            </label>
-                            <textarea
+                            <UiLabel class="pipeline-webhook-field__label">
+                              <AppIcon  name="heading" class="text-primary mr-1" />请求头（JSON，可选）
+                            </UiLabel>
+                            <UiTextarea
                               v-model="webhook.headers_json"
-                              class="flex min-h-[4rem] w-full rounded-md border border-slate-200 px-3 py-2 font-mono text-sm"
+                              class="flex min-h-[4rem] w-full rounded-md border border-border px-3 py-2 font-mono text-sm"
                               rows="2"
                               placeholder='{"Content-Type":"application/json"}'
-                            ></textarea>
+                            ></UiTextarea>
                           </div>
                           <div class="pipeline-webhook-field">
-                            <label class="pipeline-webhook-field__label">
-                              <AppIcon  name="file-code" class="text-blue-600 mr-1" />请求体模板
-                            </label>
-                            <textarea
+                            <UiLabel class="pipeline-webhook-field__label">
+                              <AppIcon  name="file-code" class="text-primary mr-1" />请求体模板
+                            </UiLabel>
+                            <UiTextarea
                               v-model="webhook.body_template"
-                              class="flex min-h-[6rem] w-full rounded-md border border-slate-200 px-3 py-2 font-mono text-sm"
+                              class="flex min-h-[6rem] w-full rounded-md border border-border px-3 py-2 font-mono text-sm"
                               rows="4"
                               placeholder='{"task_id":"{task_id}","status":"{status}"}'
-                            ></textarea>
+                            ></UiTextarea>
                             <p class="pipeline-webhook-field__hint mb-0">
                               <AppIcon  name="info-circle" />
                               支持 {task_id}、{image}、{tag}、{status}、{branch}、{pipeline_id} 等变量
@@ -1479,44 +1471,44 @@
                   id="other-pane"
                 >
                   <div class="flex items-center gap-2 mb-3">
-                    <input
+                    <UiCheckbox
                       v-model="formData.enabled"
-                      class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+
                       type="checkbox"
                       id="enabledCheck"
                       checked
                     />
-                    <label class="text-sm text-slate-700" for="enabledCheck">
+                    <UiLabel class="text-sm text-foreground" for="enabledCheck">
                       启用流水线
-                    </label>
+                    </UiLabel>
                   </div>
-                  <div class="mb-3">
+                  <div v-if="!isFileCI(formData)" class="mb-3">
                     <div class="flex items-center gap-2 mb-2">
-                      <input
+                      <UiCheckbox
                         v-model="formData.trigger_schedule"
-                        class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+
                         type="checkbox"
                         id="triggerScheduleCheck"
                       />
-                      <label
-                        class="text-sm text-slate-700"
+                      <UiLabel
+                        class="text-sm text-foreground"
                         for="triggerScheduleCheck"
                       >
                         启用定时触发
-                      </label>
+                      </UiLabel>
                     </div>
-                    <div v-if="formData.trigger_schedule" class="ml-4">
-                      <label class="block text-sm font-medium text-slate-700"
-                        >Cron 表达式 <span class="text-red-500">*</span></label
+                    <div v-if="!isFileCI(formData) && formData.trigger_schedule" class="ml-4">
+                      <UiLabel class="block text-sm font-medium text-foreground"
+                        >Cron 表达式 <span class="text-red-500">*</span></UiLabel
                       >
-                      <input
+                      <UiInput
                         v-model="formData.cron_expression"
                         type="text"
-                        class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 font-mono text-sm"
+                        class="flex h-9 w-full rounded-md border border-border px-3 py-1 font-mono text-sm"
                         placeholder="0 0 * * *"
                         :required="formData.trigger_schedule"
                       />
-                      <small class="text-slate-500">
+                      <small class="text-muted-foreground">
                         <code>0 0 * * *</code> 每天零点 |
                         <code>0 */2 * * *</code> 每2小时 |
                         <code>*/30 * * * *</code> 每30分钟
@@ -1530,7 +1522,7 @@
                     <h6 class="mb-2 text-red-700">
                       <AppIcon  name="exclamation-triangle" class="mr-1" /> 危险操作
                     </h6>
-                    <p class="mb-3 text-sm text-slate-600">
+                    <p class="mb-3 text-sm text-muted-foreground">
                       删除后将无法恢复，相关构建历史可能一并清理。
                     </p>
                     <Button variant="destructive" size="sm" type="button" @click="deletePipeline">
@@ -1540,22 +1532,18 @@
                 </div>
 
 <!-- 资源包选择模态框 -->
-    <div
-      v-if="showResourcePackageModal"
-      class="fixed inset-0 z-[2000] flex items-center justify-center overflow-y-auto bg-black/50 p-4"
-      @click.self="showResourcePackageModal = false"
-      >
+    <UiDialog v-model="showResourcePackageModal" title="资源包配置">
       <div class="relative z-10 mx-auto w-full max-w-3xl">
-        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl" @click.stop>
-          <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h5 class="flex items-center gap-2 text-lg font-semibold text-slate-900">
+        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
+          <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+            <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground">
               <AppIcon  name="archive" /> 选择资源包
             </h5>
-            <button
+            <UiButton variant="ghost" size="compact"
               type="button"
-              class="rounded-md p-2 text-slate-500 hover:bg-slate-100"
+              class="rounded-md p-2 text-muted-foreground hover:bg-muted"
               @click="showResourcePackageModal = false"
-            ><AppIcon  name="times" /></button>
+            ><AppIcon  name="times" /></UiButton>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4" style="max-height: 60vh; overflow-y: auto">
             <p
@@ -1568,11 +1556,11 @@
             </p>
             <div
               v-if="resourcePackages.length === 0"
-              class="text-center py-4 text-slate-500"
+              class="text-center py-4 text-muted-foreground"
             >
               <AppIcon  name="inbox" class="mb-2" />
               <p class="mb-0">暂无资源包</p>
-              <small class="text-slate-500">请先在"资源包"标签页上传资源包</small>
+              <small class="text-muted-foreground">请先在"资源包"标签页上传资源包</small>
             </div>
             <div v-else class="pipeline-field-grid pipeline-field-grid--3">
               <div
@@ -1581,33 +1569,33 @@
                 class="pipeline-field"
               >
                 <div
-                  class="rounded-lg border border-slate-200 bg-white shadow-sm h-full"
+                  class="rounded-lg border border-border bg-background shadow-sm h-full"
                   :class="{
                     'border-blue-300': isResourcePackageSelected(pkg.package_id),
                   }"
                 >
                   <div class="p-4">
                     <div class="flex items-center gap-2">
-                      <input
+                      <UiCheckbox
                         type="checkbox"
                         :value="pkg.package_id"
                         :checked="isResourcePackageSelected(pkg.package_id)"
                         @change="toggleResourcePackage(pkg)"
-                        class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+
                       />
-                      <label class="text-sm text-slate-700 font-semibold">
+                      <UiLabel class="text-sm text-foreground font-semibold">
                         {{ pkg.name }}
-                      </label>
+                      </UiLabel>
                     </div>
-                    <small class="text-slate-500 block mt-1">{{
+                    <small class="text-muted-foreground block mt-1">{{
                       pkg.description ||"无描述"
                     }}</small>
                     <div
                       v-if="isResourcePackageSelected(pkg.package_id)"
                       class="mt-2"
                     >
-                      <label class="block text-sm font-medium text-slate-700">目标路径</label>
-                      <input
+                      <UiLabel class="block text-sm font-medium text-foreground">目标路径</UiLabel>
+                      <UiInput
                         type="text"
                         :value="
                           getResourcePackageConfig(pkg.package_id).target_path"
@@ -1616,10 +1604,10 @@
                             pkg.package_id,
                             $event.target.value
                           )"
-                        class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                         :placeholder="resourcePackagePathPlaceholder()"
                       />
-                      <small class="text-slate-500 block mt-1">
+                      <small class="text-muted-foreground block mt-1">
                         <AppIcon  name="info-circle" />
                         相对路径，如：<code>test/b.txt</code> 或
                         <code>config/app.conf</code>
@@ -1630,7 +1618,7 @@
               </div>
             </div>
           </div>
-          <div class="pipeline-dialog-footer flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+          <div class="pipeline-dialog-footer flex shrink-0 justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
             <Button
               type="button"
               variant="outline" size="sm"
@@ -1641,25 +1629,21 @@
           </div>
         </div>
       </div>
-    </div>
+    </UiDialog>
 <!-- 构建配置JSON模态框 -->
-    <div
-      v-if="showBuildConfigJsonModal"
-      class="fixed inset-0 z-[2000] flex items-center justify-center overflow-y-auto bg-black/50 p-4"
-      @click.self="showBuildConfigJsonModal = false"
-      >
+    <UiDialog v-model="showBuildConfigJsonModal" title="构建配置 JSON">
       <div class="relative z-10 mx-auto w-full max-w-3xl">
-        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl" @click.stop>
-          <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h5 class="flex items-center gap-2 text-lg font-semibold text-slate-900">
+        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
+          <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+            <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground">
               <AppIcon  name="code" />
               {{ editingPipeline ?"编辑" :"查看" }}构建配置JSON
             </h5>
-            <button
+            <UiButton variant="ghost" size="compact"
               type="button"
-              class="rounded-md p-2 text-slate-500 hover:bg-slate-100"
+              class="rounded-md p-2 text-muted-foreground hover:bg-muted"
               @click="closeBuildConfigJsonModal"
-            ><AppIcon  name="times" /></button>
+            ><AppIcon  name="times" /></UiButton>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4">
             <div v-if="editingPipeline" class="rounded-md border px-3 py-2 text-sm border-sky-200 bg-sky-50 text-sky-900 mb-3">
@@ -1688,7 +1672,7 @@
               {{ buildConfigJsonError }}
             </div>
           </div>
-          <div class="pipeline-dialog-footer flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+          <div class="pipeline-dialog-footer flex shrink-0 justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
             <Button
               type="button"
               variant="outline" size="sm"
@@ -1708,19 +1692,13 @@
           </div>
         </div>
       </div>
-    </div>
+    </UiDialog>
   </div>
 </template>
 
 <script setup>
-import { isFileCI, fileModes, filePayload } from "@/utils/fileCI";
-function selectMode(mode) {
-  const form = formData.value;
-  form.project_type = mode === "docker" ? "jar" : mode;
-  form.config_source = mode === "github_actions" ? mode : "native";
-  form.workflow_path = mode === "github_actions" ? ".github/workflows/build.yml" : null;
-  Object.assign(form, filePayload(form));
-}
+import PipelineBuildMode from "./PipelineBuildMode.vue";
+import { isFileCI } from "@/utils/fileCI";
 import { toastSuccess, toastError, toastInfo, toastApiError } from "@/utils/notify";
 import { showConfirm } from "@/composables/useConfirm";
 
@@ -1734,6 +1712,7 @@ import PipelineMultiServiceTab from "@/components/pipeline/detail/PipelineMultiS
 import PipelineWebhookUrlBlock from "@/components/pipeline/detail/PipelineWebhookUrlBlock.vue";
 
 const props = defineProps({
+  creating: Boolean,
   section: {
     type: String,
     required: true,

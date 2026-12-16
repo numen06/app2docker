@@ -1,5 +1,5 @@
 <template>
-  <div :class="cn('rounded-xl border border-slate-200 bg-white text-slate-950 shadow-sm', $attrs.class ?? '')">
+  <div :class="cn('rounded-xl border border-border bg-card text-card-foreground shadow-sm', $attrs.class ?? '')">
     <slot />
   </div>
 </template>

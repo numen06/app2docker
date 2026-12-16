@@ -1,13 +1,13 @@
 <template>
   <FormDialog v-model="openProxy" title="邀请成员" icon="link" size="md">
-    <div v-if="loading" class="py-6 text-center text-sm text-slate-500">
+    <div v-if="loading" class="py-6 text-center text-sm text-muted-foreground">
       <AppIcon  name="spinner" class="mr-2" spin />正在生成邀请链接…
     </div>
     <div v-else-if="error" class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
       {{ error }}
     </div>
     <div v-else class="space-y-4">
-      <p class="text-sm text-slate-600">
+      <p class="text-sm text-muted-foreground">
         将下方邀请链接发给对方，对方登录后打开链接即可加入团队（链接 7 天内有效，过期后将自动续期）。
       </p>
       <div class="space-y-2">
@@ -38,7 +38,7 @@
           </Button>
         </div>
       </div>
-      <p v-if="inviteExpiresAt" class="text-xs text-slate-500">
+      <p v-if="inviteExpiresAt" class="text-xs text-muted-foreground">
         有效期至 {{ inviteExpiresAt }}
       </p>
       <p v-if="copyHint" class="text-xs" :class="copyDone ? 'text-emerald-700' : 'text-amber-700'">

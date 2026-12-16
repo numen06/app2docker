@@ -1,11 +1,12 @@
 {
   "name": "frontend",
   "private": true,
-  "version": "3.0.0",
+  "version": "3.0.1",
   "type": "module",
   "scripts": {
     "dev": "node scripts/run-vite-dev.mjs",
     "build": "vite build",
+    "test": "node scripts/check-ui.mjs",
     "preview": "vite preview",
     "install-deps": "npm install",
     "setup:fonts": "node scripts/copy-misans-fonts.mjs",

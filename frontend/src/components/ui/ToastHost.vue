@@ -8,7 +8,7 @@
       <div
         v-for="toast in toasts"
         :key="toast.id"
-        class="pointer-events-auto w-full rounded-lg border bg-white p-3 shadow-xl"
+        class="pointer-events-auto w-full rounded-lg border bg-background p-3 shadow-xl"
         :class="variantBorder[toast.variant] || variantBorder.info"
         role="status"
       >
@@ -19,13 +19,13 @@
             :class="variantIconClass[toast.variant] || variantIconClass.info"
           />
           <div
-            class="min-w-0 flex-1 whitespace-pre-wrap text-sm text-slate-800"
+            class="min-w-0 flex-1 whitespace-pre-wrap text-sm text-foreground"
           >
             {{ toast.message }}
           </div>
           <button
             type="button"
-            class="shrink-0 rounded p-1 text-slate-500 hover:bg-slate-100"
+            class="shrink-0 rounded p-1 text-muted-foreground hover:bg-muted"
             aria-label="关闭"
             @click="dismissToast(toast.id)"
           >

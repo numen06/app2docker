@@ -1,40 +1,64 @@
 <template>
-  <section class="mb-4 rounded-lg border bg-white p-4 text-sm">
+  <Card class="mb-4 p-4 text-sm">
     <header class="flex flex-wrap items-center gap-2">
       <h3 class="mr-auto font-semibold">文件制品 · {{ fileModes[pipeline.project_type] }}</h3>
-      <Button size="sm" variant="outline" :disabled="busy" @click="refresh">刷新</Button>
+      <Badge variant="warning">业务发布关闭</Badge>
+      <Button size="sm" variant="outline" :disabled="busy" @click="refresh">刷新制品</Button>
       <Button size="sm" variant="outline" :disabled="busy" @click="preview">预检</Button>
       <Button size="sm" :disabled="busy || !pipeline.enabled" @click="run">构建 {{ pipeline.branch }}</Button>
     </header>
-    <p class="my-2 text-slate-500" role="status">{{ busy ? '处理中…' : message || '仅供验证 · 发布关闭' }}</p>
+    <p class="my-2 text-muted-foreground" role="status">{{ busy ? '处理中…' : message || '按提交、任务或文件名查找归档，下载前可校验全部文件。' }}</p>
     <p v-if="error" role="alert" class="text-red-700">{{ error }}</p>
-    <p v-else-if="!busy && !items.length" class="py-3 text-slate-500">暂无归档。构建完成后可在此下载。</p>
-    <div class="max-h-80 overflow-auto">
-      <details v-for="item in items" :key="item.id" class="border-t py-2">
-        <summary class="cursor-pointer">
+    <p v-else-if="!busy && !items.length" class="py-3 text-muted-foreground">暂无归档。构建完成后可在此下载。</p>
+    <UiInput ref="searchInput" v-if="items.length" v-model="query" type="search" class="mb-2" aria-label="搜索制品" placeholder="搜索制品、提交号或任务 ID" />
+    <p v-if="items.length && !filtered.length" class="py-3 text-muted-foreground">没有符合条件的制品</p>
+    <AccordionRoot v-model="expanded" type="single" collapsible class="max-h-[28rem] overflow-auto">
+      <AccordionItem v-for="item in filtered" :key="item.id" :value="item.id" class="border-t">
+        <AccordionHeader><AccordionTrigger class="flex w-full items-center justify-between gap-3 rounded-md px-1 py-3 text-left font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring [&[data-state=open]>svg]:rotate-180">
+          <span class="break-all">
           {{ item.artifact_name || item.version }} {{ item.version_code ? '· ' + item.version_code : '' }}
-          · {{ item.channel }} · {{ item.commit.slice(0, 10) }} · {{ new Date(item.created_at).toLocaleString() }}
-        </summary>
-        <div class="my-2 break-all text-xs text-slate-500">
-          {{ item.ref }} · {{ item.commit }}<br>任务 {{ item.task_id || '历史导入' }}
+          · {{ item.channel }} · {{ item.commit.slice(0, 10) }} · {{ new Date(item.origin_time || item.created_at).toLocaleString() }}</span>
+          <ChevronDown class="size-4 shrink-0" />
+        </AccordionTrigger></AccordionHeader>
+        <AccordionContent class="pb-3">
+        <div class="my-2 break-all text-xs text-muted-foreground">
+          {{ item.ref }} · {{ item.commit }}
+          <p>制品 ID {{ item.id }}</p>
+          <p v-if="item.task_id">构建任务 {{ item.task_id }}</p>
+          <p v-if="item.origin_id || item.origin_task_id">历史导入 {{ item.origin_id }} · 原任务 {{ item.origin_task_id || '未知' }}</p>
+          <p v-if="item.config_sha256">配置 SHA256 {{ item.config_sha256 }}</p>
+          <p v-if="item.certificate_sha256">签名证书 SHA256 {{ item.certificate_sha256 }}</p>
         </div>
+        <Button size="sm" variant="secondary" class="mr-2" :disabled="busy" @click="verify(item)">校验完整性</Button>
         <Button size="sm" variant="outline" :disabled="busy" @click="download(item)">下载全部 (.tar)</Button>
         <div v-for="(info, name) in item.files" :key="name" class="my-2 break-all">
-          <button type="button" class="text-blue-700 underline" :disabled="busy" @click="download(item,name)">{{ name }}</button>
+          <UiButton variant="link" size="compact" type="button" class="max-w-full whitespace-normal break-all text-left" :disabled="busy" @click="download(item,name)">{{ name }}</UiButton>
           · {{ info.size.toLocaleString() }} B
-          <div class="font-mono text-xs text-slate-500">SHA256 {{ info.sha256 }}</div>
+          <div class="font-mono text-xs text-muted-foreground">SHA256 {{ info.sha256 }}</div>
         </div>
-      </details>
-    </div>
-  </section>
+      </AccordionContent>
+      </AccordionItem>
+    </AccordionRoot>
+  </Card>
 </template>
 
 <script setup>
-import { ref, watch } from "vue";
+import { ChevronDown } from "lucide-vue-next";
+import { AccordionRoot, AccordionItem, AccordionHeader, AccordionTrigger, AccordionContent } from "radix-vue";
+import { Card } from "@/components/ui/card";
+import Badge from "@/components/ui/badge/Badge.vue";
+import { computed, ref, watch } from "vue";
 import axios from "axios";
 import Button from "@/components/ui/button/Button.vue";
 import { fileModes } from "@/utils/fileCI";
 const props = defineProps({ pipeline: { type: Object, required: true } });
+const emit = defineEmits(["submitted"]);
+const query = ref("");
+const filtered = computed(() => {
+  const search = query.value.trim().toLowerCase();
+  return items.value.filter(item => [item.id, item.artifact_name, item.version, item.commit,
+    item.task_id, item.origin_task_id, ...Object.keys(item.files)].join(" ").toLowerCase().includes(search));
+});
 const items = ref([]), busy = ref(false), error = ref(""), message = ref("");
 const base = () => "/api/pipelines/" + props.pipeline.pipeline_id;
 
@@ -69,9 +93,25 @@ function preview() {
 function run() {
   return request(async () => {
     const { data } = await axios.post(base() + "/run", {}, { timeout: 180000 });
-    message.value = "已提交 " + data.task_id + "，请刷新历史查看进度。";
+    message.value = "已提交 " + data.task_id + "，进度将自动刷新。";
+    emit("submitted");
   });
 }
+function verify(item) {
+  return request(async () => {
+    const { data } = await axios.get(base() + "/artifacts/" + item.id + "/verify", { timeout: 300000 });
+    if (!data.verified || data.id !== item.id) throw new Error("制品校验失败");
+    message.value = item.id.slice(0, 12) + " · SHA256 校验通过，共 " + data.files + " 个文件";
+  });
+}
+const expanded = ref("");
+function trace(id) {
+  query.value = id;
+  expanded.value = items.value.find(item => item.task_id === id)?.id || "";
+  searchInput.value?.focus();
+}
+const searchInput = ref(null);
+defineExpose({ refresh, items, trace });
 function download(item, file) {
   return request(async () => {
     const { data } = await axios.get(base() + "/artifacts/" + item.id + "/download",

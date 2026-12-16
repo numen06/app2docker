@@ -3,7 +3,7 @@
     <div
       class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
     >
-      <p class="shrink-0 text-xs text-slate-500 sm:max-w-md">
+      <p class="shrink-0 text-xs text-muted-foreground sm:max-w-md">
         系统自动保留最近 90 天，过期日志每小时自动清理
       </p>
       <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
@@ -57,7 +57,7 @@
 
     <div
       v-if="loading"
-      class="flex items-center justify-center gap-2 py-12 text-sm text-slate-500"
+      class="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground"
     >
       <AppIcon  name="spinner" spin />
       加载中…
@@ -73,18 +73,18 @@
         <div
           v-for="(log, index) in logs"
           :key="logKey(log, index)"
-          class="rounded-lg border border-slate-200 bg-slate-50/50 p-3"
+          class="rounded-lg border border-border bg-slate-50/50 p-3"
         >
           <div class="flex flex-wrap items-center gap-2">
             <Badge variant="info">{{ getOperationLogLabel(log.operation) }}</Badge>
-            <code class="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-800">{{
+            <code class="rounded bg-muted px-1.5 py-0.5 text-xs text-foreground">{{
               log.username
             }}</code>
           </div>
-          <p class="mt-1 text-xs text-slate-500">{{ formatTime(log.timestamp) }}</p>
+          <p class="mt-1 text-xs text-muted-foreground">{{ formatTime(log.timestamp) }}</p>
           <pre
             v-if="log.details && Object.keys(log.details).length > 0"
-            class="mt-2 max-h-32 overflow-auto break-all rounded bg-slate-100 px-2 py-1 font-mono text-xs text-slate-600 whitespace-pre-wrap"
+            class="mt-2 max-h-32 overflow-auto break-all rounded bg-muted px-2 py-1 font-mono text-xs text-muted-foreground whitespace-pre-wrap"
           >{{ formatDetails(log.details) }}</pre>
         </div>
       </div>
@@ -101,21 +101,21 @@
           </TableHeader>
           <TableBody>
             <TableRow v-for="(log, index) in logs" :key="logKey(log, index)">
-              <TableCell class="whitespace-nowrap text-sm text-slate-600">{{
+              <TableCell class="whitespace-nowrap text-sm text-muted-foreground">{{
                 formatTime(log.timestamp)
               }}</TableCell>
               <TableCell class="whitespace-nowrap">
-                <code class="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-800">{{
+                <code class="rounded bg-muted px-1.5 py-0.5 text-xs text-foreground">{{
                   log.username
                 }}</code>
               </TableCell>
               <TableCell class="whitespace-nowrap">
                 <Badge variant="info">{{ getOperationLogLabel(log.operation) }}</Badge>
               </TableCell>
-              <TableCell class="min-w-0 text-sm text-slate-500">
+              <TableCell class="min-w-0 text-sm text-muted-foreground">
                 <pre
                   v-if="log.details && Object.keys(log.details).length > 0"
-                  class="max-h-24 overflow-auto break-words rounded bg-slate-50 px-1.5 py-0.5 font-mono text-xs whitespace-pre-wrap"
+                  class="max-h-24 overflow-auto break-words rounded bg-muted/50 px-1.5 py-0.5 font-mono text-xs whitespace-pre-wrap"
                   :title="formatDetails(log.details)"
                 >{{ formatDetails(log.details) }}</pre>
                 <span v-else>—</span>

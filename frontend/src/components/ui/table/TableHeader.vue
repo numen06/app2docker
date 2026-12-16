@@ -1,5 +1,5 @@
 <template>
-  <thead class="border-b border-slate-200 bg-slate-50 [&_tr]:border-b">
+  <thead class="border-b border-border bg-muted/50 [&_tr]:border-b">
     <slot />
   </thead>
 </template>

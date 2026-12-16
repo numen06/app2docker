@@ -16,11 +16,11 @@
           <AppIcon :name="icon" class="text-lg" />
         </div>
         <div class="min-w-0 flex-1">
-          <p class="text-sm text-slate-500">{{ title }}</p>
-          <p class="text-2xl font-semibold tracking-tight text-slate-900">{{ displayValue }}</p>
+          <p class="text-sm text-muted-foreground">{{ title }}</p>
+          <p class="text-2xl font-semibold tracking-tight text-foreground">{{ displayValue }}</p>
         </div>
       </div>
-      <div v-if="$slots.footer" class="mt-3 border-t border-slate-100 pt-3">
+      <div v-if="$slots.footer" class="mt-3 border-t border-border pt-3">
         <slot name="footer" />
       </div>
     </CardContent>
@@ -60,7 +60,7 @@ const accentBorder = {
 };
 
 const accentBg = {
-  blue:"bg-blue-600",
+  blue:"bg-primary",
   sky:"bg-sky-500",
   green:"bg-green-600",
   amber:"bg-amber-500",

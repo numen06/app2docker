@@ -17,20 +17,20 @@
       <div
         v-for="user in users"
         :key="user.user_id"
-        class="rounded-lg border border-slate-200 bg-slate-50/50 p-3"
+        class="rounded-lg border border-border bg-slate-50/50 p-3"
       >
         <div class="min-w-0">
-          <div class="font-medium text-slate-900">{{ user.username }}</div>
-          <div class="mt-0.5 truncate text-xs text-slate-500">{{ user.email ||"—" }}</div>
+          <div class="font-medium text-foreground">{{ user.username }}</div>
+          <div class="mt-0.5 truncate text-xs text-muted-foreground">{{ user.email ||"—" }}</div>
           <div class="mt-2 flex flex-wrap gap-1">
             <Badge v-for="role in user.roles" :key="role" variant="default">{{ role }}</Badge>
             <Badge :variant="user.enabled ? 'success' : 'danger'">
               {{ user.enabled ?"启用" :"禁用" }}
             </Badge>
           </div>
-          <p class="mt-1 text-xs text-slate-500">{{ formatDate(user.created_at) }}</p>
+          <p class="mt-1 text-xs text-muted-foreground">{{ formatDate(user.created_at) }}</p>
         </div>
-        <div class="mt-3 flex flex-wrap gap-2 border-t border-slate-200 pt-3">
+        <div class="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
           <Button variant="outline" size="sm" title="编辑" @click="editUser(user)">
             <AppIcon  name="edit" />
           </Button>
@@ -82,8 +82,8 @@
         </TableHeader>
         <TableBody>
           <TableRow v-for="user in users" :key="user.user_id">
-            <TableCell class="font-medium text-slate-900">{{ user.username }}</TableCell>
-            <TableCell class="max-w-[12rem] truncate text-slate-600" :title="user.email || ''">
+            <TableCell class="font-medium text-foreground">{{ user.username }}</TableCell>
+            <TableCell class="max-w-[12rem] truncate text-muted-foreground" :title="user.email || ''">
               {{ user.email ||"—" }}
             </TableCell>
             <TableCell>
@@ -101,7 +101,7 @@
                 {{ user.enabled ?"启用" :"禁用" }}
               </Badge>
             </TableCell>
-            <TableCell class="whitespace-nowrap text-slate-600">{{ formatDate(user.created_at) }}</TableCell>
+            <TableCell class="whitespace-nowrap text-muted-foreground">{{ formatDate(user.created_at) }}</TableCell>
             <TableCell class="text-end">
               <div class="flex justify-end gap-1">
                 <Button variant="outline" size="sm" title="编辑" @click="editUser(user)">
@@ -173,7 +173,7 @@
         <div v-if="showCreateModal" class="space-y-2">
           <Label>密码 <span class="text-red-500">*</span></Label>
           <Input v-model="form.password" type="password" required minlength="6" />
-          <p class="text-xs text-slate-500">密码长度至少 6 位</p>
+          <p class="text-xs text-muted-foreground">密码长度至少 6 位</p>
         </div>
 
         <div class="space-y-2">
@@ -183,34 +183,34 @@
 
         <div class="space-y-2">
           <Label>角色 <span class="text-red-500">*</span></Label>
-          <div class="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/50 p-3">
-            <label
+          <div class="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-border bg-slate-50/50 p-3">
+            <UiLabel
               v-for="role in availableRoles"
               :key="role.role_id"
               class="flex cursor-pointer items-start gap-2 text-sm"
             >
-              <input
+              <UiCheckbox
                 v-model="form.roles"
                 type="checkbox"
-                class="mt-1 h-4 w-4 rounded border-slate-300"
+                class="mt-1 h-4 w-4 rounded border-input"
                 :value="role.name"
               />
               <span>
-                <span class="font-medium text-slate-900">{{ role.name }}</span>
-                <span class="text-slate-500">（{{ role.description }}）</span>
+                <span class="font-medium text-foreground">{{ role.name }}</span>
+                <span class="text-muted-foreground">（{{ role.description }}）</span>
               </span>
-            </label>
+            </UiLabel>
           </div>
         </div>
 
-        <label v-if="showEditModal" class="flex cursor-pointer items-center gap-2 text-sm">
-          <input
+        <UiLabel v-if="showEditModal" class="flex cursor-pointer items-center gap-2 text-sm">
+          <UiCheckbox
             v-model="form.enabled"
             type="checkbox"
-            class="h-4 w-4 rounded border-slate-300"
+            class="h-4 w-4 rounded border-input"
           />
-          <span class="font-medium text-slate-900">启用用户</span>
-        </label>
+          <span class="font-medium text-foreground">启用用户</span>
+        </UiLabel>
 
         <AlertBanner :message="error" />
       </form>
@@ -235,7 +235,7 @@
             required
             minlength="6"
           />
-          <p class="text-xs text-slate-500">密码长度至少 6 位</p>
+          <p class="text-xs text-muted-foreground">密码长度至少 6 位</p>
         </div>
         <AlertBanner :message="passwordError" />
       </form>
@@ -252,14 +252,14 @@
       size="xl"
       @update:model-value="(v) => !v && closeAppKeysModal()"
     >
-      <p class="mb-4 text-sm text-slate-600">
+      <p class="mb-4 text-sm text-muted-foreground">
         以下密钥归属该用户，请求头可使用
-        <code class="rounded bg-slate-100 px-1 text-xs">X-API-Key</code>
+        <code class="rounded bg-muted px-1 text-xs">X-API-Key</code>
         携带完整密钥。新建密钥仅显示一次明文，请通知用户妥善保存。
       </p>
 
       <div class="mb-3 flex items-center justify-between">
-        <span class="text-sm font-semibold text-slate-900">密钥列表</span>
+        <span class="text-sm font-semibold text-foreground">密钥列表</span>
         <Button
           size="sm"
           type="button"
@@ -306,7 +306,7 @@
 
       <div
         v-if="adminAppKeysLoading"
-        class="flex items-center gap-2 py-6 text-sm text-slate-500"
+        class="flex items-center gap-2 py-6 text-sm text-muted-foreground"
       >
         <AppIcon  name="spinner" spin />
         加载中…
@@ -331,15 +331,15 @@
             <TableRow v-for="item in adminAppKeys" :key="item.key_id">
               <TableCell>{{ item.name }}</TableCell>
               <TableCell>
-                <code class="rounded bg-slate-100 px-1 text-xs">{{ item.key_prefix }}</code>
+                <code class="rounded bg-muted px-1 text-xs">{{ item.key_prefix }}</code>
               </TableCell>
               <TableCell>
                 <Badge :variant="item.enabled ? 'success' : 'default'">
                   {{ item.enabled ?"启用" :"禁用" }}
                 </Badge>
               </TableCell>
-              <TableCell class="text-slate-600">{{ formatAppKeyTime(item.last_used_at) }}</TableCell>
-              <TableCell class="text-slate-600">{{ formatAppKeyTime(item.expires_at) }}</TableCell>
+              <TableCell class="text-muted-foreground">{{ formatAppKeyTime(item.last_used_at) }}</TableCell>
+              <TableCell class="text-muted-foreground">{{ formatAppKeyTime(item.expires_at) }}</TableCell>
               <TableCell class="text-end">
                 <div class="flex justify-end gap-1">
                   <Button

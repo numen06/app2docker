@@ -7,10 +7,10 @@
       将下方地址配置到 Git 仓库的 Webhook，推送代码时可触发本流水线构建。
     </p>
     <div class="pipeline-webhook-url-row">
-      <input
+      <UiInput
         :value="webhookUrl"
         type="text"
-        class="flex h-9 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-3 py-1 font-mono text-sm"
+        class="flex h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-3 py-1 font-mono text-sm"
         readonly
       />
       <Button variant="outline" size="sm" type="button" @click="copyWebhookUrl">

@@ -77,7 +77,7 @@ flowchart TB
 **注意：用户/角色管理**
 
 - `menu.users` 仅当系统角色已授予时出现；团队上下文不会单独为用户开通「用户/角色/团队管理」菜单。
-- 前端「系统与安全」分组还要求 **全局 `is_global_admin`**（`AdminLayout.vue`）。
+- 前端「系统与安全」分组还要求 **全局 `is_global_admin`**（`WorkspaceLayout.vue`）。
 - **团队管理员 ≠ 系统用户管理员**；团队 admin 的邀请/改角色能力与侧栏可见菜单是两套逻辑。
 
 ---

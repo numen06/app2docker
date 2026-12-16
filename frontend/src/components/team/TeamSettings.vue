@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-6">
-    <div v-if="teamStore.loading" class="text-sm text-slate-500">正在加载团队信息…</div>
+    <div v-if="teamStore.loading" class="text-sm text-muted-foreground">正在加载团队信息…</div>
     <div
       v-else-if="teamStore.error && !teamStore.memberships.length"
       class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
@@ -9,17 +9,17 @@
     </div>
     <div
       v-else-if="!teamStore.memberships.length"
-      class="rounded-lg border border-slate-200 bg-white p-6 text-center text-slate-600"
+      class="rounded-lg border border-border bg-background p-6 text-center text-muted-foreground"
     >
       您尚未加入任何团队，请前往
-      <RouterLink to="/onboarding" class="font-medium text-blue-600 hover:text-blue-700">
+      <RouterLink to="/onboarding" class="font-medium text-primary hover:text-primary">
         创建或加入团队
       </RouterLink>
       。
     </div>
     <template v-else>
-      <div class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-        <h3 class="mb-4 font-semibold text-slate-900">基本信息</h3>
+      <div class="rounded-lg border border-border bg-background p-6 shadow-sm">
+        <h3 class="mb-4 font-semibold text-foreground">基本信息</h3>
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div class="grow space-y-2">
             <Label for="team-name">名称</Label>
@@ -29,13 +29,13 @@
             {{ savingName ?"保存中…" :"保存" }}
           </Button>
         </div>
-        <p v-if="!teamStore.canManageTeam" class="mt-2 text-xs text-slate-500">
+        <p v-if="!teamStore.canManageTeam" class="mt-2 text-xs text-muted-foreground">
           仅团队所有者或管理员可修改团队名称。
         </p>
       </div>
 
-      <div class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-        <h3 class="mb-4 font-semibold text-slate-900">任务设置</h3>
+      <div class="rounded-lg border border-border bg-background p-6 shadow-sm">
+        <h3 class="mb-4 font-semibold text-foreground">任务设置</h3>
         <div class="grid gap-4 md:grid-cols-2">
           <div class="space-y-2">
             <Label for="task-cleanup-days">任务保留天数</Label>
@@ -47,7 +47,7 @@
               max="365"
               :disabled="!teamStore.canManageTeam"
             />
-            <p class="text-xs text-slate-500">
+            <p class="text-xs text-muted-foreground">
               超过该天数的已完成任务将被自动清理，默认 7 天。
             </p>
           </div>
@@ -61,7 +61,7 @@
               max="10"
               :disabled="!teamStore.canManageTeam"
             />
-            <p class="text-xs text-slate-500">
+            <p class="text-xs text-muted-foreground">
               当前团队同时运行的任务上限，默认 10，最高 10。
             </p>
           </div>
@@ -75,7 +75,7 @@
             {{ savingTaskSettings ?"保存中…" :"保存" }}
           </Button>
         </div>
-        <p v-if="!teamStore.canManageTeam" class="mt-2 text-xs text-slate-500">
+        <p v-if="!teamStore.canManageTeam" class="mt-2 text-xs text-muted-foreground">
           仅团队所有者或管理员可修改此设置。
         </p>
       </div>
@@ -84,13 +84,13 @@
         v-if="teamStore.isTeamOwner"
         class="rounded-lg border border-amber-200 bg-amber-50/40 p-6 shadow-sm"
       >
-        <h3 class="mb-2 font-semibold text-slate-900">转移所有权</h3>
-        <p class="mb-4 text-sm text-slate-600">
+        <h3 class="mb-2 font-semibold text-foreground">转移所有权</h3>
+        <p class="mb-4 text-sm text-muted-foreground">
           将团队所有权转移给其他成员后，对方将成为所有者，您将变为管理员。删除团队等仅所有者可执行的操作将不再对您开放。
         </p>
         <p
           v-if="!transferCandidates.length && !membersLoading"
-          class="text-sm text-slate-600"
+          class="text-sm text-muted-foreground"
         >
           请先邀请至少一名其他成员后再转移所有权。
         </p>
@@ -131,8 +131,8 @@
         v-if="teamStore.isTeamOwner"
         class="rounded-lg border border-red-200 bg-red-50/30 p-6 shadow-sm"
       >
-        <h3 class="mb-2 font-semibold text-slate-900">解散团队</h3>
-        <p class="mb-4 text-sm text-slate-600">
+        <h3 class="mb-2 font-semibold text-foreground">解散团队</h3>
+        <p class="mb-4 text-sm text-muted-foreground">
           解散后团队及其关联数据将被永久删除，且无法恢复。此操作仅所有者可执行。
         </p>
         <div v-if="dissolveError && !showDissolveModal" class="mb-4">
@@ -157,7 +157,7 @@
         @update:model-value="(v) => !v && closeDissolveModal()"
       >
         <div class="space-y-4">
-          <p class="text-sm text-slate-600">
+          <p class="text-sm text-muted-foreground">
             解散后该团队及其全部业务数据将被永久删除，且无法恢复。
           </p>
           <p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">

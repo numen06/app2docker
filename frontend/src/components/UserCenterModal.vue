@@ -13,17 +13,17 @@
     />
 
     <div v-if="!requirePasswordChange" class="mb-4">
-      <h4 class="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-900">
-        <AppIcon  name="user" class="text-blue-600" />
+      <h4 class="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
+        <AppIcon  name="user" class="text-primary" />
         用户信息
       </h4>
       <Card>
         <CardContent class="flex items-center gap-3 p-4">
-          <AppIcon  name="user-circle" class="text-3xl text-blue-600" />
+          <AppIcon  name="user-circle" class="text-3xl text-primary" />
           <div>
-            <div class="font-semibold text-slate-900">{{ username }}</div>
-            <p v-if="isGlobalAdmin" class="text-xs text-slate-500">系统管理员</p>
-            <p v-else-if="teamStore.activeTeamRole" class="text-xs text-slate-500">
+            <div class="font-semibold text-foreground">{{ username }}</div>
+            <p v-if="isGlobalAdmin" class="text-xs text-muted-foreground">系统管理员</p>
+            <p v-else-if="teamStore.activeTeamRole" class="text-xs text-muted-foreground">
               {{ teamRoleLabel(teamStore.activeTeamRole) }}
             </p>
           </div>
@@ -31,35 +31,17 @@
       </Card>
     </div>
 
-    <div v-if="!requirePasswordChange" class="mb-4 flex gap-1 border-b border-slate-200">
-      <button
-        type="button"
-        class="border-b-2 px-4 py-2 text-sm font-medium transition"
-        :class="activeTab === 'password'
-            ? 'border-blue-600 text-blue-600'
-            : 'border-transparent text-slate-500 hover:text-slate-800'"
-        @click="activeTab = 'password'"
-      >
-        修改密码
-      </button>
-      <button
-        type="button"
-        class="border-b-2 px-4 py-2 text-sm font-medium transition"
-        :class="activeTab === 'appkeys'
-            ? 'border-blue-600 text-blue-600'
-            : 'border-transparent text-slate-500 hover:text-slate-800'"
-        @click="switchToAppKeys"
-      >
-        CLI 认证
-      </button>
-    </div>
+    <UiTabs v-if="!requirePasswordChange" @update:model-value="$event === 'appkeys' && switchToAppKeys()" class="mb-4" v-model="activeTab" :items="[
+        { value: 'password', label: '修改密码', icon: 'lock' },
+        { value: 'appkeys', label: 'CLI 认证', icon: 'key' }
+      ]" />
 
     <div v-if="activeTab === 'password' || requirePasswordChange">
       <h4
         v-if="!requirePasswordChange"
-        class="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-900"
+        class="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground"
       >
-        <AppIcon  name="key" class="text-blue-600" />
+        <AppIcon  name="key" class="text-primary" />
         修改密码
       </h4>
       <form class="space-y-4" @submit.prevent="handleChangePassword">
@@ -83,7 +65,7 @@
             minlength="6"
             autocomplete="new-password"
           />
-          <p class="text-xs text-slate-500">密码长度至少 6 位</p>
+          <p class="text-xs text-muted-foreground">密码长度至少 6 位</p>
         </div>
         <div class="space-y-2">
           <Label>确认新密码 <span class="text-red-500">*</span></Label>
@@ -101,15 +83,15 @@
 
     <div v-else-if="activeTab === 'appkeys' && !requirePasswordChange">
       <div class="mb-3 flex items-center justify-between">
-        <h4 class="flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <AppIcon name="fingerprint" class="text-blue-600" />
+        <h4 class="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <AppIcon name="fingerprint" class="text-primary" />
           唯一证书凭证
         </h4>
         <Button size="sm" type="button" @click="showCredentialForm = !showCredentialForm">
           <AppIcon name="plus" /> 上传公钥
         </Button>
       </div>
-      <p class="mb-3 text-xs text-slate-500">
+      <p class="mb-3 text-xs text-muted-foreground">
         上传本机 SSH 公钥（.pub），私钥只保留在本机。同一公钥只能绑定一个账号。
       </p>
 
@@ -121,11 +103,11 @@
           </div>
           <div class="space-y-2">
             <Label>SSH 公钥</Label>
-            <input type="file" accept=".pub,.pem,text/plain" class="block w-full text-sm" @change="readPublicKeyFile" />
-            <textarea
+            <UiInput type="file" accept=".pub,.pem,text/plain" class="block w-full text-sm" @change="readPublicKeyFile" />
+            <UiTextarea
               v-model="newCredential.publicKey"
               rows="3"
-              class="w-full rounded-md border border-slate-200 px-3 py-2 font-mono text-xs"
+              class="w-full rounded-md border border-border px-3 py-2 font-mono text-xs"
               placeholder="ssh-ed25519 AAAA..."
             />
           </div>
@@ -145,7 +127,7 @@
         </CardContent>
       </Card>
 
-      <div v-if="credentialsLoading" class="flex items-center gap-2 py-4 text-sm text-slate-500">
+      <div v-if="credentialsLoading" class="flex items-center gap-2 py-4 text-sm text-muted-foreground">
         <AppIcon name="spinner" spin /> 加载中…
       </div>
       <EmptyState v-else-if="credentials.length === 0" message="暂无证书凭证" icon="fingerprint" />
@@ -181,10 +163,10 @@
         </TableBody>
       </Table>
 
-      <div class="my-5 border-t border-slate-200"></div>
+      <div class="my-5 border-t border-border"></div>
       <div class="mb-3 flex items-center justify-between">
-        <h4 class="flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <AppIcon  name="fingerprint" class="text-blue-600" />
+        <h4 class="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <AppIcon  name="fingerprint" class="text-primary" />
           API Key（可选）
         </h4>
         <Button
@@ -232,7 +214,7 @@
 
       <div
         v-if="appKeysLoading"
-        class="flex items-center gap-2 py-6 text-sm text-slate-500"
+        class="flex items-center gap-2 py-6 text-sm text-muted-foreground"
       >
         <AppIcon  name="spinner" spin />
         加载中…
@@ -253,15 +235,15 @@
             <TableRow v-for="item in appKeys" :key="item.key_id">
               <TableCell>{{ item.name }}</TableCell>
               <TableCell>
-                <code class="rounded bg-slate-100 px-1 text-xs">{{ item.key_prefix }}</code>
+                <code class="rounded bg-muted px-1 text-xs">{{ item.key_prefix }}</code>
               </TableCell>
               <TableCell>
                 <Badge :variant="item.enabled ? 'success' : 'default'">
                   {{ item.enabled ?"启用" :"禁用" }}
                 </Badge>
               </TableCell>
-              <TableCell class="text-slate-600">{{ formatTime(item.last_used_at) }}</TableCell>
-              <TableCell class="text-slate-600">{{ formatTime(item.expires_at) }}</TableCell>
+              <TableCell class="text-muted-foreground">{{ formatTime(item.last_used_at) }}</TableCell>
+              <TableCell class="text-muted-foreground">{{ formatTime(item.expires_at) }}</TableCell>
               <TableCell class="text-end">
                 <div class="flex justify-end gap-1">
                   <Button

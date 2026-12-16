@@ -1,11 +1,12 @@
 <template>
   <div class="pipeline-create-step-git min-w-0">
     <div class="pipeline-field-grid pipeline-field-grid--2">
+      <PipelineBuildMode :form-data="formData" />
       <div class="pipeline-field min-w-0">
-        <label class="block text-sm font-medium text-slate-700">Git 数据源</label>
-        <select
+        <UiLabel class="block text-sm font-medium text-foreground">Git 数据源</UiLabel>
+        <UiNativeSelect
           v-model="formData.source_id"
-          class="flex h-9 w-full min-w-0 rounded-md border border-slate-200 px-3 py-1 text-sm"
+          class="flex h-9 w-full min-w-0 rounded-md border border-border px-3 py-1 text-sm"
           @change="onSourceSelected"
         >
           <option value="">-- 选择数据源或手动输入 --</option>
@@ -16,30 +17,35 @@
           >
             {{ source.name }} ({{ formatGitUrl(source.git_url) }})
           </option>
-        </select>
-        <div class="mt-1 text-xs text-slate-500">
+        </UiNativeSelect>
+        <div class="mt-1 text-xs text-muted-foreground">
           <AppIcon name="info-circle" />
           可从已保存的数据源选择，或手动输入仓库地址
         </div>
       </div>
       <div class="pipeline-field min-w-0">
-        <label class="block text-sm font-medium text-slate-700">
+        <UiLabel class="block text-sm font-medium text-foreground">
           Git 仓库地址 <span class="text-red-500">*</span>
-        </label>
-        <input
+        </UiLabel>
+        <UiInput
           v-model="formData.git_url"
           type="text"
-          class="flex h-9 w-full min-w-0 rounded-md border border-slate-200 px-3 py-1 text-sm"
+          class="flex h-9 w-full min-w-0 rounded-md border border-border px-3 py-1 text-sm"
           placeholder="https://github.com/user/repo.git"
         />
       </div>
-      <div class="pipeline-field pipeline-field--full min-w-0">
-        <label class="block text-sm font-medium text-slate-700">分支名称</label>
+      <UiLabel v-if="isFileCI(formData)" class="pipeline-field pipeline-field--full">
+        构建分支
+        <UiInput v-if="formData.project_type === 'github_actions'" v-model.trim="formData.branch" required placeholder="例如 main" />
+        <UiInput v-else value="dev" readonly />
+      </UiLabel>
+      <div v-else class="pipeline-field pipeline-field--full min-w-0">
+        <UiLabel class="block text-sm font-medium text-foreground">分支名称</UiLabel>
         <div class="flex w-full min-w-0 gap-2">
-          <select
+          <UiNativeSelect
             v-if="repoVerified || formData.source_id || formData.git_url"
             v-model="formData.branch"
-            class="min-w-0 flex-1 flex h-9 rounded-md border border-slate-200 px-3 py-1 text-sm"
+            class="min-w-0 flex-1 flex h-9 rounded-md border border-border px-3 py-1 text-sm"
             :disabled="
               refreshingBranches ||
               (!repoVerified && !formData.source_id && !formData.git_url)
@@ -63,11 +69,11 @@
                 {{ tag }}
               </option>
             </optgroup>
-          </select>
-          <input
+          </UiNativeSelect>
+          <UiInput
             v-else
             type="text"
-            class="min-w-0 flex-1 flex h-9 rounded-md border border-slate-200 px-3 py-1 text-sm"
+            class="min-w-0 flex-1 flex h-9 rounded-md border border-border px-3 py-1 text-sm"
             placeholder="请先选择数据源或填写仓库地址"
             disabled
           />
@@ -85,7 +91,7 @@
             <AppIcon v-else name="sync-alt" />
           </Button>
         </div>
-        <small class="text-slate-500">
+        <small class="text-muted-foreground">
           <span v-if="refreshingBranches">正在刷新分支列表…</span>
           <span v-else-if="repoVerified && branchesAndTags.branches.length > 0">
             已加载 {{ branchesAndTags.branches.length }} 个分支
@@ -96,22 +102,22 @@
           <span v-else>请先填写 Git 信息</span>
         </small>
       </div>
-      <div class="pipeline-field pipeline-field--full min-w-0">
+      <div v-if="!isFileCI(formData) || formData.project_type === 'github_actions'" class="pipeline-field pipeline-field--full min-w-0">
         <div
-          class="flex items-start gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2"
+          class="flex items-start gap-2 rounded-md border border-border bg-muted/50 px-3 py-2"
         >
-          <input
+          <UiCheckbox
             v-model="formData.tag_build_enabled"
-            class="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+            class="mt-1 h-4 w-4 rounded border-input text-primary focus:ring-ring"
             type="checkbox"
             id="createGitTagBuildEnabled"
           />
           <div>
-            <label class="text-sm font-medium text-slate-700" for="createGitTagBuildEnabled">
+            <UiLabel class="text-sm font-medium text-foreground" for="createGitTagBuildEnabled">
               启用 Tag 构建
-            </label>
-            <p class="mb-0 text-xs leading-5 text-slate-500">
-              开启后，手动触发可选择 Git tag，Webhook 收到 refs/tags/* 时按 tag 名称构建镜像标签。
+            </UiLabel>
+            <p class="mb-0 text-xs leading-5 text-muted-foreground">
+              开启后可由标签推送触发构建。
             </p>
           </div>
         </div>
@@ -121,6 +127,8 @@
 </template>
 
 <script setup>
+import PipelineBuildMode from "./PipelineBuildMode.vue";
+import { isFileCI } from "@/utils/fileCI";
 import { inject } from "vue";
 import Button from "@/components/ui/button/Button.vue";
 

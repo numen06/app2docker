@@ -1,10 +1,9 @@
 <template>
   <div class="step-build-panel min-w-0">
 
-    <StepsIndicator
+    <Stepper
       :steps="buildStepIndicators"
       :current-step="currentStep"
-      class-name="mb-4"
       @step-click="goToStep"
     />
 
@@ -13,15 +12,15 @@
       <!-- 步骤1: 选择数据源 -->
       <div v-if="currentStep === 1" class="step-panel">
         <h5 class="mb-3">
-          <AppIcon  name="database" class="text-blue-600" /> 步骤 1：选择数据源
+          <AppIcon  name="database" class="text-primary" /> 步骤 1：选择数据源
         </h5>
 
         <div class="mb-3">
-          <label class="block text-sm font-medium text-slate-700">
+          <UiLabel class="block text-sm font-medium text-foreground">
             数据源类型 <span class="text-red-500">*</span>
-          </label>
+          </UiLabel>
           <div class="flex w-full gap-2" role="group">
-            <input
+            <UiCheckbox
               type="radio"
               class="choice-input"
               id="source-file"
@@ -29,13 +28,13 @@
               value="file"
               @change="switchSourceType('file')"
             />
-            <label
+            <UiLabel
               for="source-file"
-              class="inline-flex flex-1 min-h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+              class="inline-flex flex-1 min-h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
             >
               <AppIcon name="file-upload" /> 上传文件
-            </label>
-            <input
+            </UiLabel>
+            <UiCheckbox
               type="radio"
               class="choice-input"
               id="source-git"
@@ -43,23 +42,23 @@
               value="git"
               @change="switchSourceType('git')"
             />
-            <label
+            <UiLabel
               for="source-git"
-              class="inline-flex flex-1 min-h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+              class="inline-flex flex-1 min-h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
             >
               <AppIcon name="code-branch" /> Git 数据源
-            </label>
+            </UiLabel>
           </div>
         </div>
 
         <!-- 文件上传 -->
         <div v-if="buildConfig.sourceType === 'file'" class="mb-3">
-          <label class="block text-sm font-medium text-slate-700">
+          <UiLabel class="block text-sm font-medium text-foreground">
             选择文件 <span class="text-red-500">*</span>
-          </label>
-          <input
+          </UiLabel>
+          <UiInput
             type="file"
-            class="flex h-10 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+
             :accept="fileAccept"
             @change="handleFileChange"
             required
@@ -78,20 +77,20 @@
             v-if="buildConfig.file && isArchiveFile(buildConfig.file.name)"
             class="flex items-center gap-2 mt-3"
           >
-            <input
-              class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+            <UiCheckbox
+
               type="checkbox"
               id="extractArchiveCheck"
               v-model="buildConfig.extractArchive"
             />
-            <label class="text-sm text-slate-700" for="extractArchiveCheck">
+            <UiLabel class="text-sm text-foreground" for="extractArchiveCheck">
               <AppIcon  name="folder-open" /> 解压到构建根目录
-            </label>
-            <div class="text-xs text-slate-500 text-sm">
+            </UiLabel>
+            <div class="text-xs text-muted-foreground text-sm">
               解压后压缩包内容将提取到构建根目录，压缩包文件将被删除
             </div>
           </div>
-          <div class="text-xs text-slate-500 text-sm">
+          <div class="text-xs text-muted-foreground text-sm">
             <AppIcon  name="info-circle" /> 支持 .jar 文件或
             .zip、.tar、.tar.gz 压缩包
           </div>
@@ -100,9 +99,9 @@
         <!-- Git 数据源 -->
         <div v-if="buildConfig.sourceType === 'git' && !showInlineNewSource" class="mb-3 min-w-0">
           <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-stretch">
-            <button
+            <UiButton variant="ghost" size="compact"
               type="button"
-              class="flex min-h-11 w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-blue-300 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-700 transition-colors hover:border-blue-400 hover:bg-blue-100 sm:max-w-xs"
+              class="flex min-h-11 w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-blue-300 bg-primary/5 px-4 py-3 text-sm font-medium text-primary transition-colors hover:border-blue-400 hover:bg-blue-100 sm:max-w-xs"
               @click="openInlineNewSource"
             >
               <span class="inline-flex items-center gap-2 text-base">
@@ -110,81 +109,38 @@
                 新建数据源
               </span>
               <span class="text-xs font-normal text-blue-600/80">填写仓库地址并验证保存</span>
-            </button>
-            <div class="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white p-3">
-              <label class="mb-2 block text-sm font-medium text-slate-700">
+            </UiButton>
+            <div class="min-w-0 flex-1 rounded-lg border border-border bg-background p-3">
+              <UiLabel class="mb-2 block text-sm font-medium text-foreground">
                 选择已有数据源 <span class="text-red-500">*</span>
-              </label>
-              <div class="relative">
-                <div class="field-group w-full">
-                  <input
-                    v-model="gitSourceSearchQuery"
-                    type="text"
-                    class="flex h-10 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
-                    placeholder="搜索名称或仓库地址..."
-                    @input="searchGitSources($event.target.value)"
-                    @focus="gitSourceDropdownOpen = true"
-                    @blur="handleGitSourceBlur"
-                    required
-                  />
-                  <span
-                    v-if="gitSourceSearchLoading"
-                    class="inline-flex items-center border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500"
-                  >
-                    <AppIcon name="spinner" spin />
-                  </span>
-                </div>
-                <div
-                  v-if="gitSourceDropdownOpen"
-                  class="absolute z-50 mt-1 min-w-40 w-full rounded-md border border-slate-200 bg-white p-1 shadow-lg show"
-                  style="max-height: 300px; overflow-y: auto;"
-                >
-                  <template v-if="gitSourceSearchResults.length > 0">
-                    <a
-                      v-for="source in gitSourceSearchResults"
-                      :key="source.source_id"
-                      href="#"
-                      class="flex w-full min-w-0 items-start gap-2 rounded-sm px-2 py-2 text-sm text-slate-700 hover:bg-slate-100"
-                      @mousedown.prevent="selectGitSource(source)"
+              </UiLabel>
+              <SearchCombobox v-model="gitSourceSearchQuery" v-model:open="gitSourceDropdownOpen"
+                :items="gitSourceSearchResults" :loading="gitSourceSearchLoading"
+                placeholder="搜索名称或仓库地址..." required empty="无匹配结果，可新建数据源"
+                @search="searchGitSources" @select="selectGitSource" v-slot="{ item: source }">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <strong class="break-words">{{ source.name }}</strong>
+                    <Badge :variant="source.scope === 'team' ? 'info' : 'default'" class="shrink-0">
+                      {{ source.scope === 'team' ? '团队' : '个人' }}
+                    </Badge>
+                    <Badge
+                      v-if="source.scope === 'team'"
+                      :variant="source.visibility === 'team_public' ? 'success' : 'warning'"
+                      class="shrink-0"
                     >
-                      <div class="min-w-0 flex-1">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                          <strong class="break-words">{{ source.name }}</strong>
-                          <Badge :variant="source.scope === 'team' ? 'info' : 'default'" class="shrink-0">
-                            {{ source.scope === 'team' ? '团队' : '个人' }}
-                          </Badge>
-                          <Badge
-                            v-if="source.scope === 'team'"
-                            :variant="source.visibility === 'team_public' ? 'success' : 'warning'"
-                            class="shrink-0"
-                          >
-                            {{ source.visibility === 'team_public' ? '团内公开' : '授权可见' }}
-                          </Badge>
-                        </div>
-                        <small class="block break-all text-slate-500">{{ formatGitUrl(source.git_url) }}</small>
-                        <small
-                          v-if="source.created_by_name"
-                          class="block text-xs text-slate-400"
-                        >
-                          {{ source.created_by_name }}
-                        </small>
-                      </div>
-                    </a>
-                  </template>
-                  <div
-                    v-else-if="!gitSourceSearchLoading && gitSourceSearchQuery"
-                    class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-slate-500"
-                  >
-                    无匹配结果，可点击左侧「新建数据源」
+                      {{ source.visibility === 'team_public' ? '团内公开' : '授权可见' }}
+                    </Badge>
                   </div>
-                  <div
-                    v-else-if="!gitSourceSearchLoading"
-                    class="px-2 py-1.5 text-sm text-slate-500"
+                  <small class="block break-all text-muted-foreground">{{ formatGitUrl(source.git_url) }}</small>
+                  <small
+                    v-if="source.created_by_name"
+                    class="block text-xs text-muted-foreground"
                   >
-                    输入关键词搜索，或点击左侧「新建数据源」
-                  </div>
+                    {{ source.created_by_name }}
+                  </small>
                 </div>
-              </div>
+              </SearchCombobox>
             </div>
           </div>
           <div
@@ -205,8 +161,8 @@
           class="mb-3 rounded-lg border-2 border-blue-200 bg-blue-50/50 p-3 sm:p-4"
         >
           <div class="mb-3 flex items-center justify-between gap-2">
-            <h6 class="text-base font-semibold text-slate-900">
-              <AppIcon name="plus" class="text-blue-600" /> 新建数据源
+            <h6 class="text-base font-semibold text-foreground">
+              <AppIcon name="plus" class="text-primary" /> 新建数据源
             </h6>
             <Button
               type="button"
@@ -219,9 +175,9 @@
             </Button>
           </div>
           <div class="mb-3">
-            <label class="block text-sm font-medium text-slate-700">
+            <UiLabel class="block text-sm font-medium text-foreground">
               数据源名称 <span class="text-red-500">*</span>
-            </label>
+            </UiLabel>
             <Input
               v-model="newSourceForm.name"
               placeholder="例如：主项目仓库"
@@ -229,9 +185,9 @@
             />
           </div>
           <div class="mb-3">
-            <label class="block text-sm font-medium text-slate-700">
+            <UiLabel class="block text-sm font-medium text-foreground">
               Git 仓库地址 <span class="text-red-500">*</span>
-            </label>
+            </UiLabel>
             <Input
               v-model="newSourceForm.git_url"
               placeholder="https://github.com/user/repo.git"
@@ -239,19 +195,19 @@
             />
           </div>
           <div class="mb-3">
-            <label class="block text-sm font-medium text-slate-700">
+            <UiLabel class="block text-sm font-medium text-foreground">
               认证信息（选填）
-            </label>
+            </UiLabel>
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div>
-                <label class="block text-sm font-medium text-slate-700">用户名</label>
+                <UiLabel class="block text-sm font-medium text-foreground">用户名</UiLabel>
                 <Input
                   v-model="newSourceForm.username"
                   placeholder="username 或 token"
                 />
               </div>
               <div>
-                <label class="block text-sm font-medium text-slate-700">密码/Token</label>
+                <UiLabel class="block text-sm font-medium text-foreground">密码/Token</UiLabel>
                 <Input
                   v-model="newSourceForm.password"
                   type="password"
@@ -282,7 +238,7 @@
               {{ verifyingNewSource ? "验证并保存中..." : "验证并保存" }}
             </Button>
           </div>
-          <div class="text-xs text-slate-500 text-sm mt-2">
+          <div class="text-xs text-muted-foreground text-sm mt-2">
             <AppIcon name="info-circle" />
             验证通过后将自动保存为<strong>个人</strong>数据源（同 URL 将更新凭据），并进入分支选择
           </div>
@@ -293,14 +249,14 @@
           v-if="buildConfig.sourceType === 'git' && buildConfig.sourceId"
           class="mb-3"
         >
-          <label class="block text-sm font-medium text-slate-700">
+          <UiLabel class="block text-sm font-medium text-foreground">
             分支/标签 <span class="text-red-500">*</span>
-          </label>
+          </UiLabel>
           <div class="field-group w-full">
-            <select
+            <UiNativeSelect
               v-if="repoVerified"
               v-model="buildConfig.branch"
-              class="flex h-10 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+
               @change="onBranchChanged"
               required
               :disabled="refreshingBranches"
@@ -326,11 +282,11 @@
                   {{ tag }}
                 </option>
               </optgroup>
-            </select>
-            <input
+            </UiNativeSelect>
+            <UiInput
               v-else
               type="text"
-              class="flex h-10 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+
               placeholder="请先选择数据源"
               disabled
             />
@@ -346,7 +302,7 @@
               <AppIcon v-else  name="sync-alt" />
             </Button>
           </div>
-          <div class="text-xs text-slate-500 text-sm">
+          <div class="text-xs text-muted-foreground text-sm">
             <AppIcon  name="info-circle" /> 选择要构建的分支或标签
           </div>
         </div>
@@ -365,37 +321,37 @@
       <!-- 步骤2: Dockerfile配置 -->
       <div v-if="currentStep === 2" class="step-panel">
         <h5 class="mb-3">
-          <AppIcon  name="layer-group" class="text-blue-600" /> 步骤 2：Dockerfile 配置
+          <AppIcon  name="layer-group" class="text-primary" /> 步骤 2：Dockerfile 配置
         </h5>
 
         <div class="mb-3">
-          <label class="block text-sm font-medium text-slate-700">
+          <UiLabel class="block text-sm font-medium text-foreground">
             项目类型 <span class="text-red-500">*</span>
-          </label>
+          </UiLabel>
           <div class="button-group button-group--multi w-full" role="group">
-            <button
+            <UiButton variant="ghost" size="compact"
               v-for="type in projectTypes"
               :key="type.value"
               type="button"
-              class="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50"
+              class="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-50"
               :class="buildConfig.projectType === type.value
-                  ? 'border border-blue-600 bg-blue-600 text-white hover:bg-blue-700'
-                  : 'border border-blue-300 text-blue-700 hover:bg-blue-50'"
+                  ? 'border border-primary bg-primary text-primary-foreground hover:bg-primary/90'
+                  : 'border border-blue-300 text-primary hover:bg-primary/5'"
               @click="changeProjectType(type.value)"
             >
               <AppIcon :name="getProjectTypeIcon(type.value)" />
               {{ type.label }}
-            </button>
+            </UiButton>
           </div>
         </div>
 
         <!-- Dockerfile 来源选择（仅Git数据源） -->
         <div v-if="buildConfig.sourceType === 'git'" class="mb-4">
-          <label class="block text-sm font-medium text-slate-700">
+          <UiLabel class="block text-sm font-medium text-foreground">
             Dockerfile 来源 <span class="text-red-500">*</span>
-          </label>
+          </UiLabel>
           <div class="button-group w-full" role="group">
-            <input
+            <UiCheckbox
               type="radio"
               class="choice-input"
               id="dockerfile-from-project"
@@ -403,11 +359,11 @@
               v-model="buildConfig.useProjectDockerfile"
               @change="onUseProjectDockerfileChange"
             />
-            <label class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700" for="dockerfile-from-project">
+            <UiLabel class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:text-primary" for="dockerfile-from-project">
               <AppIcon  name="file-code" /> 从项目中选择
-            </label>
-            
-            <input
+            </UiLabel>
+
+            <UiCheckbox
               type="radio"
               class="choice-input"
               id="dockerfile-from-template"
@@ -415,15 +371,15 @@
               v-model="buildConfig.useProjectDockerfile"
               @change="onUseProjectDockerfileChange"
             />
-            <label class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700" for="dockerfile-from-template">
+            <UiLabel class="inline-flex flex-1 cursor-pointer items-center justify-center rounded-md border border-border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:text-primary" for="dockerfile-from-template">
               <AppIcon  name="layer-group" /> 从模板库中选择
-            </label>
+            </UiLabel>
           </div>
-          <div class="text-xs text-slate-500 text-sm mt-1">
+          <div class="text-xs text-muted-foreground text-sm mt-1">
             <AppIcon  name="info-circle" /> 选择 Dockerfile 的来源方式
           </div>
         </div>
-        
+
         <!-- 文件上传模式提示 -->
         <div v-if="buildConfig.sourceType === 'file'" class="rounded-md border px-3 py-2 text-sm border-sky-200 bg-sky-50 text-sky-900 mb-3">
           <AppIcon  name="info-circle" /> 文件上传模式将使用模板库中的 Dockerfile 模板
@@ -431,30 +387,30 @@
 
         <!-- 模式1: 从项目中选择 Dockerfile（仅Git数据源） -->
         <div v-if="buildConfig.sourceType === 'git' && buildConfig.useProjectDockerfile" class="mb-3">
-          <div class="rounded-lg border border-slate-200 bg-white shadow-sm border-blue-300">
-            <div class="border-b border-slate-200 bg-slate-50 px-4 py-3">
+          <div class="rounded-lg border border-border bg-background shadow-sm border-blue-300">
+            <div class="border-b border-border bg-muted/50 px-4 py-3">
               <h6 class="mb-0">
-                <AppIcon  name="file-code" class="text-blue-600" /> 从项目中选择 Dockerfile
+                <AppIcon  name="file-code" class="text-primary" /> 从项目中选择 Dockerfile
               </h6>
             </div>
             <div class="p-4">
               <div class="mb-2">
-                <label class="block text-sm font-medium text-slate-700">Dockerfile 文件 <span class="text-red-500">*</span></label>
-                
+                <UiLabel class="block text-sm font-medium text-foreground">Dockerfile 文件 <span class="text-red-500">*</span></UiLabel>
+
                 <!-- 当前选择提示 -->
                 <div v-if="buildConfig.dockerfileName && buildConfig.dockerfileName !== ''" class="rounded-md border px-3 py-2 text-sm border-green-200 bg-green-50 text-green-800 px-2 py-1 text-xs mb-2">
                   <AppIcon  name="check-circle" class="mr-2" />
                   <strong>当前选择：</strong>{{ buildConfig.dockerfileName }}
                 </div>
-                
+
                 <div v-if="scanningDockerfiles" class="mb-2">
                   <AppIcon  name="spinner" spin />
-                  <small class="text-slate-500">正在扫描项目中的 Dockerfile...</small>
+                  <small class="text-muted-foreground">正在扫描项目中的 Dockerfile...</small>
                 </div>
                 <div class="field-group w-full text-sm">
-                  <select
+                  <UiNativeSelect
                     v-model="buildConfig.dockerfileName"
-                    class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                     :disabled="scanningDockerfiles || !buildConfig.branch"
                     required
                   >
@@ -467,7 +423,7 @@
                     >
                       {{ dockerfile.path }} {{ dockerfile.path !== dockerfile.name ? `(${dockerfile.name})` : '' }}
                     </option>
-                  </select>
+                  </UiNativeSelect>
                   <Button
                     variant="outline" size="sm"
                     type="button"
@@ -482,10 +438,10 @@
                 <small v-if="dockerfilesError" class="text-red-500 block mt-1">
                   <AppIcon  name="exclamation-triangle" /> {{ dockerfilesError }}
                 </small>
-                <small v-else-if="availableDockerfiles.length > 0" class="text-slate-500 block mt-1">
+                <small v-else-if="availableDockerfiles.length > 0" class="text-muted-foreground block mt-1">
                   <AppIcon  name="check-circle" /> 已扫描到 {{ availableDockerfiles.length }} 个 Dockerfile
                 </small>
-                <small v-else-if="buildConfig.branch" class="text-slate-500 block mt-1">
+                <small v-else-if="buildConfig.branch" class="text-muted-foreground block mt-1">
                   <AppIcon  name="info-circle" /> 请先选择分支，然后点击刷新按钮扫描项目中的 Dockerfile
                 </small>
               </div>
@@ -495,16 +451,16 @@
 
         <!-- 模式2: 从模板库中选择 -->
         <div v-if="!buildConfig.useProjectDockerfile" class="mb-3">
-          <div class="rounded-lg border border-slate-200 bg-white shadow-sm border-blue-300">
-            <div class="border-b border-slate-200 bg-slate-50 px-4 py-3">
+          <div class="rounded-lg border border-border bg-background shadow-sm border-blue-300">
+            <div class="border-b border-border bg-muted/50 px-4 py-3">
               <h6 class="mb-0">
-                <AppIcon  name="layer-group" class="text-blue-600" /> 从模板库中选择
+                <AppIcon  name="layer-group" class="text-primary" /> 从模板库中选择
               </h6>
             </div>
             <div class="p-4">
               <div class="mb-2">
-                <label class="block text-sm font-medium text-slate-700">模板 <span class="text-red-500">*</span></label>
-                
+                <UiLabel class="block text-sm font-medium text-foreground">模板 <span class="text-red-500">*</span></UiLabel>
+
                 <!-- 当前选择提示 -->
                 <div v-if="buildConfig.template && buildConfig.template !== ''" class="rounded-md border px-3 py-2 text-sm border-green-200 bg-green-50 text-green-800 px-2 py-1 text-xs mb-2">
                   <AppIcon  name="check-circle" class="mr-2" />
@@ -513,54 +469,21 @@
                     ({{ getProjectTypeLabel((templateSearchResults.find(t => t.name === buildConfig.template) || templates.find(t => t.name === buildConfig.template)).project_type) }})
                   </span>
                 </div>
-                
-                <div class="relative">
-                  <div class="field-group w-full text-sm mb-1">
-                    <span class="inline-flex items-center border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500"><AppIcon  name="search" /></span>
-                    <input
-                      v-model="templateSearchQuery"
-                      type="text"
-                      class="flex h-10 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
-                      placeholder="搜索模板..."
-                      @input="searchTemplates($event.target.value)"
-                      @focus="templateDropdownOpen = true"
-                      @blur="handleTemplateBlur"
-                      required
-                    />
-                    <span v-if="templateSearchLoading" class="inline-flex items-center border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500">
-                      <AppIcon  name="spinner" spin />
-                    </span>
+
+                <SearchCombobox v-model="templateSearchQuery" v-model:open="templateDropdownOpen"
+                  :items="templateSearchResults.filter(t => t.project_type === buildConfig.projectType)" :loading="templateSearchLoading"
+                  placeholder="搜索模板..." required
+                  @search="searchTemplates" @select="selectTemplate" v-slot="{ item: tpl }">
+                  <div>
+                    <strong>{{ tpl.name }}</strong>
+                    <br />
+                    <small class="text-muted-foreground">
+                      {{ getProjectTypeLabel(tpl.project_type)
+                      }}{{ tpl.type ==="builtin" ?" · 内置" :"" }}
+                    </small>
                   </div>
-                  <div
-                    v-if="templateDropdownOpen && templateSearchResults.length > 0"
-                    class="absolute z-50 mt-1 min-w-40 rounded-md border border-slate-200 bg-white p-1 shadow-lg show w-full"
-                    style="max-height: 300px; overflow-y: auto;"
-                  >
-                    <a
-                      v-for="tpl in templateSearchResults.filter(t => t.project_type === buildConfig.projectType)"
-                      :key="tpl.name"
-                      href="#"
-                      class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100"
-                      @click.prevent="selectTemplate(tpl)"
-                    >
-                      <div>
-                        <strong>{{ tpl.name }}</strong>
-                        <br />
-                        <small class="text-slate-500">
-                          {{ getProjectTypeLabel(tpl.project_type)
-                          }}{{ tpl.type ==="builtin" ?" · 内置" :"" }}
-                        </small>
-                      </div>
-                    </a>
-                  </div>
-                  <div
-                    v-if="templateDropdownOpen && !templateSearchLoading && templateSearchResults.filter(t => t.project_type === buildConfig.projectType).length === 0 && templateSearchQuery"
-                    class="absolute z-50 mt-1 min-w-40 rounded-md border border-slate-200 bg-white p-1 shadow-lg show w-full"
-                  >
-                    <div class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100 text-slate-500">无匹配结果</div>
-                  </div>
-                </div>
-                <div class="text-xs text-slate-500 text-sm mt-1">
+                </SearchCombobox>
+                <div class="text-xs text-muted-foreground text-sm mt-1">
                   <AppIcon  name="info-circle" /> 已按项目类型过滤，可在模板管理中维护
                 </div>
               </div>
@@ -587,7 +510,7 @@
       <!-- 步骤4: 选择服务（单应用/多服务） -->
       <div v-if="currentStep === 3" class="step-panel">
         <h5 class="mb-3">
-          <AppIcon  name="server" class="text-blue-600" /> 步骤 3：选择服务
+          <AppIcon  name="server" class="text-primary" /> 步骤 3：选择服务
         </h5>
 
         <div v-if="parsingServices" class="text-center py-4">
@@ -603,9 +526,9 @@
           <AppIcon  name="info-circle" />
           <span v-if="forceSingleAppMode && services.length > 0">
             已切换为单应用模式，忽略解析出的多服务。
-            <Button 
-              type="button" 
-              variant="ghost" size="sm" 
+            <Button
+              type="button"
+              variant="ghost" size="sm"
               @click="forceSingleAppMode = false"
             >
               <AppIcon  name="undo" /> 切换回多服务模式
@@ -643,32 +566,14 @@
             "
             class="mb-3"
           >
-            <label class="block text-sm font-medium text-slate-700"
-              >推送模式 <span class="text-red-500">*</span></label
+            <UiLabel class="block text-sm font-medium text-foreground"
+              >推送模式 <span class="text-red-500">*</span></UiLabel
             >
-            <div class="button-group w-full" role="group">
-              <button
-                type="button"
-                class="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50"
-                :class="buildConfig.pushMode === 'single'
-                    ? 'border border-blue-600 bg-blue-600 text-white hover:bg-blue-700'
-                    : 'border border-blue-300 text-blue-700 hover:bg-blue-50'"
-                @click="onPushModeChange('single')"
-              >
-                <AppIcon  name="box" /> 单服务推送
-              </button>
-              <button
-                type="button"
-                class="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50"
-                :class="buildConfig.pushMode === 'multi'
-                    ? 'border border-blue-600 bg-blue-600 text-white hover:bg-blue-700'
-                    : 'border border-blue-300 text-blue-700 hover:bg-blue-50'"
-                @click="onPushModeChange('multi')"
-              >
-                <AppIcon  name="boxes" /> 多服务推送
-              </button>
-            </div>
-            <div class="text-xs text-slate-500 text-sm">
+            <UiTabs class="mb-3" :model-value="buildConfig.pushMode" @update:model-value="onPushModeChange" :items="[
+              {value: 'single', label: '单服务推送', icon: 'box'},
+              {value: 'multi', label: '多服务推送', icon: 'boxes'}
+            ]" />
+            <div class="text-xs text-muted-foreground text-sm">
               <AppIcon  name="info-circle" />
               <span v-if="buildConfig.pushMode === 'single'">
                 单服务推送：只能选择一个服务，定义镜像名和标签
@@ -693,39 +598,39 @@
             "
             class="mb-3"
           >
-            <div class="rounded-lg border border-blue-200 bg-white shadow-sm">
-              <div class="border-b border-blue-100 bg-blue-50 px-4 py-3 text-blue-900">
+            <div class="rounded-lg border border-blue-200 bg-background shadow-sm">
+              <div class="border-b border-blue-100 bg-primary/5 px-4 py-3 text-blue-900">
                 <h6 class="mb-0">
-                  <AppIcon  name="box" class="text-blue-600" /> 单服务推送模式
+                  <AppIcon  name="box" class="text-primary" /> 单服务推送模式
                 </h6>
               </div>
               <div class="p-4">
                 <div class="mb-3">
-                  <label class="block text-sm font-medium text-slate-700"
-                    >选择服务 <span class="text-red-500">*</span></label
+                  <UiLabel class="block text-sm font-medium text-foreground"
+                    >选择服务 <span class="text-red-500">*</span></UiLabel
                   >
                   <div class="space-y-2">
-                    <label
+                    <UiLabel
                       v-for="service in services"
                       :key="service.name"
-                      class="flex cursor-pointer rounded-md border border-slate-200 bg-white p-3 transition hover:bg-slate-50"
+                      class="flex cursor-pointer rounded-md border border-border bg-background p-3 transition hover:bg-muted/50"
                       :class="buildConfig.selectedService === service.name
-                          ? 'border-blue-500 bg-blue-50 text-blue-900'
+                          ? 'border-primary bg-primary/5 text-blue-900'
                           : ''"
                     >
                       <div class="flex items-center">
-                        <input
+                        <UiCheckbox
                           type="radio"
                           :value="service.name"
                           v-model="buildConfig.selectedService"
-                          class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 mr-3"
+                          class="h-4 w-4 rounded border-input text-primary focus:ring-ring mr-3"
                           @change="onSingleServiceSelected"
                         />
                         <div class="flex-1">
                           <div class="font-semibold">
                             <code>{{ service.name }}</code>
                           </div>
-                          <small class="text-slate-500">
+                          <small class="text-muted-foreground">
                             <span v-if="service.port"
                               >端口: {{ service.port }}</span
                             >
@@ -736,74 +641,37 @@
                           </small>
                         </div>
                       </div>
-                    </label>
+                    </UiLabel>
                   </div>
                 </div>
 
                 <div v-if="buildConfig.selectedService" class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                   <div>
-                    <label class="block text-sm font-medium text-slate-700">
+                    <UiLabel class="block text-sm font-medium text-foreground">
                       镜像前缀 <span class="text-red-500">*</span>
-                    </label>
-                    <div class="relative">
-                      <div class="field-group w-full mb-2">
-                        <input
-                          v-model="registrySearchQuery"
-                          type="text"
-                          class="flex h-10 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
-                          placeholder="搜索仓库或手动输入..."
-                          @input="searchRegistries($event.target.value)"
-                          @focus="registryDropdownOpen = true"
-                          @blur="handleRegistryBlur"
-                        />
-                        <span v-if="registrySearchLoading" class="inline-flex items-center border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500">
-                          <AppIcon  name="spinner" spin />
-                        </span>
-                      </div>
-                      <div
-                        v-if="registryDropdownOpen && registrySearchResults.length > 0"
-                        class="absolute z-50 mt-1 min-w-40 rounded-md border border-slate-200 bg-white p-1 shadow-lg show w-full"
-                        style="max-height: 300px; overflow-y: auto;"
-                      >
-                        <a
-                          v-for="reg in registrySearchResults"
-                          :key="reg.name"
-                          href="#"
-                          class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100"
-                          @click.prevent="selectRegistry(reg)"
-                        >
-                          <div>
-                            <strong>{{ reg.name }}</strong>
-                            <br />
-                            <small class="text-slate-500">{{ reg.registry_prefix || reg.registry }}</small>
-                          </div>
-                        </a>
-                      </div>
-                      <div
-                        v-if="registryDropdownOpen && !registrySearchLoading && registrySearchResults.length === 0 && registrySearchQuery"
-                        class="absolute z-50 mt-1 min-w-40 rounded-md border border-slate-200 bg-white p-1 shadow-lg show w-full"
-                      >
-                        <div class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100 text-slate-500">无匹配结果</div>
-                      </div>
-                    </div>
-                    <input
+                    </UiLabel>
+                    <SearchCombobox v-model="registrySearchQuery" v-model:open="registryDropdownOpen"
+                      :items="registrySearchResults" :loading="registrySearchLoading"
+                      placeholder="搜索仓库或手动输入..."
+                      @search="searchRegistries" @select="selectRegistry" />
+                    <UiInput
                       v-if="!isRegistrySelected(buildConfig.imagePrefix)"
                       v-model="buildConfig.imagePrefix"
                       type="text"
-                      class="mb-2 flex h-10 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+                      class="mb-2 flex h-10 w-full rounded-md border border-border px-3 py-2 text-sm"
                       placeholder="myapp/demo"
                       required
                     />
-                    <label class="block text-sm font-medium text-slate-700">
-                      完整镜像名 <small class="text-slate-500">(可编辑)</small>
-                    </label>
-                    <input
+                    <UiLabel class="block text-sm font-medium text-foreground">
+                      完整镜像名 <small class="text-muted-foreground">(可编辑)</small>
+                    </UiLabel>
+                    <UiInput
                       :value="getSingleServiceImageNameDisplay()"
                       @input="onSingleServiceImageNameInput($event)"
                       type="text"
-                      class="flex h-10 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+
                     />
-                    <div class="text-xs text-slate-500 text-sm">
+                    <div class="text-xs text-muted-foreground text-sm">
                       <AppIcon  name="info-circle" />
                       格式: 前缀/服务名 或 完整镜像名
                       <Button
@@ -819,11 +687,11 @@
                     </div>
                   </div>
                   <div>
-                    <label class="block text-sm font-medium text-slate-700">标签</label>
-                    <input
+                    <UiLabel class="block text-sm font-medium text-foreground">标签</UiLabel>
+                    <UiInput
                       v-model="buildConfig.tag"
                       type="text"
-                      class="flex h-10 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+
                       placeholder="latest"
                     />
                   </div>
@@ -831,15 +699,15 @@
 
                 <div v-if="buildConfig.selectedService" class="mt-3">
                   <div class="flex items-center gap-2">
-                    <input
+                    <UiCheckbox
                       v-model="buildConfig.push"
                       type="checkbox"
-                      class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+
                       id="pushImageSingle"
                     />
-                    <label class="text-sm text-slate-700" for="pushImageSingle">
+                    <UiLabel class="text-sm text-foreground" for="pushImageSingle">
                       <AppIcon  name="cloud-upload-alt" /> 构建后推送到仓库
-                    </label>
+                    </UiLabel>
                   </div>
                 </div>
               </div>
@@ -848,19 +716,19 @@
 
           <!-- 多服务推送模式 -->
           <div v-else class="mb-3">
-            <div class="rounded-lg border border-slate-200 bg-white shadow-sm border-sky-300">
+            <div class="rounded-lg border border-border bg-background shadow-sm border-sky-300">
               <div
-                class="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3"
+                class="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-3"
               >
                 <div>
                   <AppIcon  name="server" /> 服务选择
                   <span class="ml-2 inline-flex items-center rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700"
                     >{{ services.length }} 个服务</span
                   >
-                  <small class="text-slate-500 ml-2">
+                  <small class="text-muted-foreground ml-2">
                     <AppIcon
                       v-if="buildConfig.useProjectDockerfile"
-                      
+
                      name="file-code" />
                     <AppIcon v-else  name="layer-group" />
                     {{
@@ -891,7 +759,7 @@
                 <!-- 全局模板参数 -->
                 <div
                   v-if="templateParams.length > 0"
-                  class="mb-3 p-3 bg-slate-50 rounded"
+                  class="mb-3 p-3 bg-muted/50 rounded"
                 >
                   <h6 class="mb-3"><AppIcon  name="cog" /> 全局模板参数</h6>
                   <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -900,15 +768,15 @@
                       :key="param.name"
                       class="min-w-0"
                     >
-                      <label class="block text-sm font-medium text-slate-700">
+                      <UiLabel class="block text-sm font-medium text-foreground">
                         {{ param.description || param.name }}
                         <span v-if="param.required" class="text-red-500">*</span>
-                      </label>
-                      <input
+                      </UiLabel>
+                      <UiInput
                         type="text"
                         v-model="buildConfig.templateParams[param.name]"
                         :placeholder="param.default || ''"
-                        class="flex h-10 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+
                         :required="param.required"
                       />
                     </div>
@@ -918,7 +786,7 @@
                 <!-- 批量操作（快速设置多个服务） -->
                 <div
                   v-if="selectedServices.length > 0"
-                  class="mb-3 p-3 bg-slate-50 rounded"
+                  class="mb-3 p-3 bg-muted/50 rounded"
                 >
                   <h6 class="mb-3">
                     <AppIcon  name="magic" /> 批量操作（快速设置已选中的
@@ -926,54 +794,17 @@
                   </h6>
                   <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                     <div>
-                      <label class="block text-sm font-medium text-slate-700">批量设置镜像前缀</label>
-                      <div class="relative">
-                        <div class="field-group w-full text-sm mb-2">
-                          <input
-                            v-model="batchRegistrySearchQuery"
-                            type="text"
-                            class="flex h-10 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
-                            placeholder="搜索仓库或手动输入..."
-                            @input="searchBatchRegistries($event.target.value)"
-                            @focus="batchRegistryDropdownOpen = true"
-                            @blur="handleBatchRegistryBlur"
-                          />
-                          <span v-if="batchRegistrySearchLoading" class="inline-flex items-center border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500">
-                            <AppIcon  name="spinner" spin />
-                          </span>
-                        </div>
-                        <div
-                          v-if="batchRegistryDropdownOpen && batchRegistrySearchResults.length > 0"
-                          class="absolute z-50 mt-1 min-w-40 rounded-md border border-slate-200 bg-white p-1 shadow-lg show w-full"
-                          style="max-height: 300px; overflow-y: auto;"
-                        >
-                          <a
-                            v-for="reg in batchRegistrySearchResults"
-                            :key="reg.name"
-                            href="#"
-                            class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100"
-                            @click.prevent="selectBatchRegistry(reg)"
-                          >
-                            <div>
-                              <strong>{{ reg.name }}</strong>
-                              <br />
-                              <small class="text-slate-500">{{ reg.registry_prefix || reg.registry }}</small>
-                            </div>
-                          </a>
-                        </div>
-                        <div
-                          v-if="batchRegistryDropdownOpen && !batchRegistrySearchLoading && batchRegistrySearchResults.length === 0 && batchRegistrySearchQuery"
-                          class="absolute z-50 mt-1 min-w-40 rounded-md border border-slate-200 bg-white p-1 shadow-lg show w-full"
-                        >
-                          <div class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100 text-slate-500">无匹配结果</div>
-                        </div>
-                      </div>
+                      <UiLabel class="block text-sm font-medium text-foreground">批量设置镜像前缀</UiLabel>
+                      <SearchCombobox v-model="batchRegistrySearchQuery" v-model:open="batchRegistryDropdownOpen"
+                        :items="batchRegistrySearchResults" :loading="batchRegistrySearchLoading"
+                        placeholder="搜索仓库或手动输入..."
+                        @search="searchBatchRegistries" @select="selectBatchRegistry" />
                       <div class="field-group w-full text-sm">
-                        <input
+                        <UiInput
                           v-if="!isRegistrySelected(batchImagePrefix)"
                           v-model="batchImagePrefix"
                           type="text"
-                          class="flex h-10 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+
                           placeholder="myapp/demo"
                         />
                         <Button
@@ -985,18 +816,18 @@
                           <AppIcon  name="check" /> 应用
                         </Button>
                       </div>
-                      <small class="text-slate-500 block mt-1">
+                      <small class="text-muted-foreground block mt-1">
                         <AppIcon  name="info-circle" />
                         前缀会自动与服务名称拼接
                       </small>
                     </div>
                     <div>
-                      <label class="block text-sm font-medium text-slate-700">批量设置标签</label>
+                      <UiLabel class="block text-sm font-medium text-foreground">批量设置标签</UiLabel>
                       <div class="field-group w-full text-sm">
-                        <input
+                        <UiInput
                           v-model="batchTag"
                           type="text"
-                          class="flex h-10 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+
                           placeholder="latest"
                         />
                         <Button
@@ -1010,7 +841,7 @@
                       </div>
                     </div>
                     <div>
-                      <label class="block text-sm font-medium text-slate-700">批量设置推送</label>
+                      <UiLabel class="block text-sm font-medium text-foreground">批量设置推送</UiLabel>
                       <div class="button-group w-full" role="group">
                         <Button
                           variant="outline" size="sm"
@@ -1039,35 +870,35 @@
                     class="min-w-0"
                   >
                     <div
-                      class="rounded-lg border border-slate-200 bg-white shadow-sm h-full"
+                      class="rounded-lg border border-border bg-background shadow-sm h-full"
                       :class="{
                         'border-green-300 bg-green-50/40': selectedServices.includes(
                           service.name
                         ),
-                        'border-slate-200': !selectedServices.includes(
+                        'border-border': !selectedServices.includes(
                           service.name
                         ),
                       }"
                     >
                       <div
-                        class="border-b border-slate-200 bg-slate-50 px-4 py-3 flex justify-between items-center"
+                        class="border-b border-border bg-muted/50 px-4 py-3 flex justify-between items-center"
                       >
                         <div class="flex items-center gap-2 mb-0">
-                          <input
+                          <UiCheckbox
                             type="checkbox"
                             :value="service.name"
                             v-model="selectedServices"
-                            class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+
                             @change="onServiceSelectionChange(service.name)"
                             :id="`service-${service.name}`"
                           />
-                          <label
-                            class="text-sm text-slate-700 font-semibold mb-0"
+                          <UiLabel
+                            class="text-sm text-foreground font-semibold mb-0"
                             :for="`service-${service.name}`"
                             style="cursor: pointer"
                           >
                             <code>{{ service.name }}</code>
-                          </label>
+                          </UiLabel>
                         </div>
                         <span
                           v-if="selectedServices.includes(service.name)"
@@ -1094,13 +925,13 @@
                             :key="param.name"
                             class="mb-2"
                           >
-                            <label class="block text-sm font-medium text-slate-700 mb-1">
+                            <UiLabel class="block text-sm font-medium text-foreground mb-1">
                               {{ param.description || param.name }}
                               <span v-if="param.required" class="text-red-500"
                                 >*</span
                               >
-                            </label>
-                            <input
+                            </UiLabel>
+                            <UiInput
                               type="text"
                               :value="
                                 getServiceTemplateParam(
@@ -1114,7 +945,7 @@
                                   $event.target.value
                                 )"
                               :placeholder="param.default || ''"
-                              class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                               :required="param.required"
                             />
                           </div>
@@ -1125,24 +956,24 @@
                           v-if="
                             buildConfig.sourceType === 'git' &&
                             selectedServices.includes(service.name)"
-                          class="border-t border-slate-200 pt-3"
+                          class="border-t border-border pt-3"
                         >
                           <!-- 镜像名：每个服务可以自定义，如果为空则使用全局前缀+服务名 -->
                           <div class="mb-2">
-                            <label class="block text-sm font-medium text-slate-700 mb-1">
+                            <UiLabel class="block text-sm font-medium text-foreground mb-1">
                               镜像名
-                              <span class="text-slate-500 text-sm"
+                              <span class="text-muted-foreground text-sm"
                                 >(可选，默认使用全局前缀)</span
                               >
-                            </label>
+                            </UiLabel>
                             <div class="flex items-center gap-1">
-                              <input
+                              <UiInput
                                 type="text"
                                 v-model="
                                   getServiceConfig(service.name).customImageName"
                                 :placeholder="
                                   getServiceDefaultImageName(service.name)"
-                                class="flex h-9 flex-1 rounded-md border border-slate-200 px-3 py-1 text-sm"
+                                class="flex h-9 flex-1 rounded-md border border-border px-3 py-1 text-sm"
                                 @blur="onServiceImageNameBlur(service.name)"
                               />
                               <Button
@@ -1160,23 +991,23 @@
                           </div>
                           <!-- 是否推送：每个服务单独配置 -->
                           <div class="flex items-center gap-2">
-                            <input
+                            <UiCheckbox
                               type="checkbox"
                               v-model="getServiceConfig(service.name).push"
-                              class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+
                               :id="`push-${service.name}`"
                             />
-                            <label
-                              class="text-sm text-slate-700"
+                            <UiLabel
+                              class="text-sm text-foreground"
                               :for="`push-${service.name}`"
                             >
                               构建后推送
-                            </label>
+                            </UiLabel>
                           </div>
                         </div>
                         <div
                           v-else-if="buildConfig.sourceType === 'git'"
-                          class="border-t border-slate-200 pt-3 text-slate-500 text-sm text-center"
+                          class="border-t border-border pt-3 text-muted-foreground text-sm text-center"
                         >
                           <AppIcon  name="info-circle" />
                           请先选择此服务以配置构建选项
@@ -1187,7 +1018,7 @@
                 </div>
                 <div
                   v-if="selectedServices.length > 0"
-                  class="mt-3 text-slate-500 text-sm"
+                  class="mt-3 text-muted-foreground text-sm"
                 >
                   <AppIcon  name="info-circle" />
                   已选择 {{ selectedServices.length }} 个服务进行构建
@@ -1213,88 +1044,36 @@
             v-if="buildConfig.sourceType === 'git'"
             class="md:col-span-12"
           >
-            <label class="block text-sm font-medium text-slate-700">
-              镜像仓库 <small class="text-slate-500">(可选)</small>
-            </label>
-            <div class="relative">
-              <div class="field-group w-full flex min-w-0 flex-wrap items-center gap-2">
-                <input
-                  v-model="singleImageRegistryQuery"
-                  type="text"
-                  class="min-w-0 flex-1 flex h-10 rounded-md border border-slate-200 px-3 py-2 text-sm"
-                  placeholder="搜索仓库或手动输入前缀..."
-                  @input="searchRegistriesForSingleImage($event.target.value)"
-                  @focus="singleImageRegistryDropdownOpen = true"
-                  @blur="handleSingleImageRegistryBlur"
-                />
-                <Button
-                  v-if="singleImageRegistryQuery"
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  class="min-h-11 shrink-0"
-                  @click="clearSingleImageRegistry"
-                >
-                  <AppIcon name="times" class="mr-1" /> 清除
-                </Button>
-                <span
-                  v-if="singleImageRegistryLoading"
-                  class="inline-flex items-center border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500"
-                >
-                  <AppIcon name="spinner" spin />
-                </span>
-              </div>
-              <div
-                v-if="singleImageRegistryDropdownOpen"
-                class="absolute z-50 mt-1 min-w-40 rounded-md border border-slate-200 bg-white p-1 shadow-lg show w-full"
-                style="max-height: 300px; overflow-y: auto;"
-              >
-                <a
-                  href="#"
-                  class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-slate-500 hover:bg-slate-100"
-                  @mousedown.prevent="clearSingleImageRegistry"
-                >
-                  <AppIcon name="ban" />
-                  不选择仓库
-                </a>
-                <a
-                  v-for="reg in singleImageRegistryResults"
-                  :key="reg.name"
-                  href="#"
-                  class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100"
-                  @mousedown.prevent="selectRegistryForSingleImage(reg)"
-                >
-                  <div>
-                    <strong>{{ reg.name }}</strong>
-                    <br />
-                    <small class="text-slate-500">{{ reg.registry_prefix || reg.registry }}</small>
-                  </div>
-                </a>
-              </div>
-            </div>
-            <div class="text-xs text-slate-500 mt-1">
+            <UiLabel class="block text-sm font-medium text-foreground">
+              镜像仓库 <small class="text-muted-foreground">(可选)</small>
+            </UiLabel>
+            <SearchCombobox v-model="singleImageRegistryQuery" v-model:open="singleImageRegistryDropdownOpen"
+              :items="singleImageRegistryResults" :loading="singleImageRegistryLoading"
+              placeholder="搜索仓库或手动输入前缀..." clearable @clear="clearSingleImageRegistry"
+              @search="searchRegistriesForSingleImage" @select="selectRegistryForSingleImage" />
+            <div class="text-xs text-muted-foreground mt-1">
               <AppIcon name="info-circle" />
               可选：选择仓库后自动拼接为「仓库前缀/项目名」，也可点击「清除」恢复为仅项目名
             </div>
           </div>
           <div class="md:col-span-6">
-            <label class="block text-sm font-medium text-slate-700">
+            <UiLabel class="block text-sm font-medium text-foreground">
               镜像名称 <span class="text-red-500">*</span>
-            </label>
-            <input
+            </UiLabel>
+            <UiInput
               v-model="buildConfig.imageName"
               type="text"
-              class="flex h-10 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+
               placeholder="myapp/demo"
               required
             />
           </div>
           <div class="md:col-span-6">
-            <label class="block text-sm font-medium text-slate-700">标签</label>
-            <input
+            <UiLabel class="block text-sm font-medium text-foreground">标签</UiLabel>
+            <UiInput
               v-model="buildConfig.tag"
               type="text"
-              class="flex h-10 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+
               placeholder="latest"
             />
           </div>
@@ -1313,15 +1092,15 @@
           class="mb-3"
         >
           <div class="flex items-center gap-2">
-            <input
+            <UiCheckbox
               v-model="buildConfig.push"
               type="checkbox"
-              class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+
               id="pushImage"
             />
-            <label class="text-sm text-slate-700" for="pushImage">
+            <UiLabel class="text-sm text-foreground" for="pushImage">
               <AppIcon  name="cloud-upload-alt" /> 构建后推送到仓库
-            </label>
+            </UiLabel>
           </div>
         </div>
 
@@ -1366,13 +1145,13 @@
       <!-- 步骤4: 选择资源包 -->
       <div v-if="currentStep === 4" class="step-panel">
         <h5 class="mb-3">
-          <AppIcon  name="archive" class="text-blue-600" /> 步骤 4：选择资源包
+          <AppIcon  name="archive" class="text-primary" /> 步骤 4：选择资源包
         </h5>
 
         <div class="mb-3">
-          <label class="block text-sm font-medium text-slate-700">
+          <UiLabel class="block text-sm font-medium text-foreground">
             <AppIcon  name="info-circle" class="text-sky-600" /> 资源包说明
-          </label>
+          </UiLabel>
           <div class="rounded-md border px-3 py-2 text-sm border-sky-200 bg-sky-50 text-sky-900 mb-3">
             <p class="mb-1">
               <strong
@@ -1387,7 +1166,7 @@
         </div>
 
         <div class="mb-3">
-          <label class="block text-sm font-medium text-slate-700">选择资源包</label>
+          <UiLabel class="block text-sm font-medium text-foreground">选择资源包</UiLabel>
           <div v-if="loadingPackages" class="text-center py-2">
             <AppIcon  name="spinner" spin />
             加载资源包列表...
@@ -1397,58 +1176,58 @@
             暂无资源包，请先在"资源包"标签页上传资源包
           </div>
           <div v-else class="table-scroll overflow-x-auto">
-            <table class="w-full border-collapse text-sm">
-              <thead>
-                <tr>
-                  <th style="width: 40px">
-                    <input
+            <UiTable class="w-full border-collapse text-sm">
+              <UiTableHeader>
+                <UiTableRow>
+                  <UiTableHead style="width: 40px">
+                    <UiCheckbox
                       type="checkbox"
                       @change="toggleAllPackages"
                       :checked="
                         selectedResourcePackages.length === packages.length &&
                         packages.length > 0"
                     />
-                  </th>
-                  <th>名称</th>
-                  <th>描述</th>
-                  <th>大小</th>
-                  <th>目标路径</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="pkg in packages" :key="pkg.package_id">
-                  <td>
-                    <input
+                  </UiTableHead>
+                  <UiTableHead>名称</UiTableHead>
+                  <UiTableHead>描述</UiTableHead>
+                  <UiTableHead>大小</UiTableHead>
+                  <UiTableHead>目标路径</UiTableHead>
+                </UiTableRow>
+              </UiTableHeader>
+              <UiTableBody>
+                <UiTableRow v-for="pkg in packages" :key="pkg.package_id">
+                  <UiTableCell>
+                    <UiCheckbox
                       type="checkbox"
                       :value="pkg.package_id"
                       v-model="selectedResourcePackages"
                     />
-                  </td>
-                  <td>
+                  </UiTableCell>
+                  <UiTableCell>
                     <strong>{{ pkg.name }}</strong>
                     <AppIcon
                       v-if="pkg.extracted"
-                      
+
                       title="已解压"
                      name="folder-open" class="text-sky-600 ml-1" />
-                  </td>
-                  <td>
-                    <span class="text-slate-500 text-sm">{{
+                  </UiTableCell>
+                  <UiTableCell>
+                    <span class="text-muted-foreground text-sm">{{
                       pkg.description ||"无描述"
                     }}</span>
-                  </td>
-                  <td>{{ formatBytes(pkg.size) }}</td>
-                  <td>
+                  </UiTableCell>
+                  <UiTableCell>{{ formatBytes(pkg.size) }}</UiTableCell>
+                  <UiTableCell>
                     <div class="field-group w-full text-sm">
                       <span
-                        class="inline-flex items-center border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500"
+                        class="inline-flex items-center border border-border bg-muted/50 px-3 text-sm text-muted-foreground"
                         style="font-size: 0.75rem"
                       >
                         <AppIcon  name="folder" />
                       </span>
-                      <input
+                      <UiInput
                         type="text"
-                        class="flex h-9 w-full rounded-md border border-slate-200 px-3 py-1 text-sm"
+
                         :value="
                           resourcePackagePaths[pkg.package_id] ||
                           getDefaultResourcePath(pkg)"
@@ -1459,15 +1238,15 @@
                           )"
                       />
                     </div>
-                    <small class="text-slate-500 block mt-1">
+                    <small class="text-muted-foreground block mt-1">
                       <AppIcon  name="info-circle" />
                       相对路径，如：<code>test/b.txt</code> 或
                       <code>config/app.conf</code>
                     </small>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                  </UiTableCell>
+                </UiTableRow>
+              </UiTableBody>
+            </UiTable>
           </div>
         </div>
 
@@ -1493,7 +1272,7 @@
       <div v-if="currentStep === 5" class="step-panel">
         <div class="step-panel-header flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-3">
           <h5 class="mb-0">
-            <AppIcon  name="play-circle" class="text-blue-600" /> 步骤 5：开始构建
+            <AppIcon  name="play-circle" class="text-primary" /> 步骤 5：开始构建
           </h5>
           <Button
             type="button"
@@ -1516,7 +1295,7 @@
               <!-- 数据源信息 -->
               <div class="build-summary-grid__item">
                 <section class="build-summary-block">
-                  <h6 class="build-summary-block__title text-blue-600">
+                  <h6 class="build-summary-block__title text-primary">
                     <AppIcon  name="database" class="mr-2" /> 数据源信息
                   </h6>
                   <div class="mb-2">
@@ -1530,7 +1309,7 @@
                   <div v-if="buildConfig.sourceType === 'file'" class="mb-2">
                     <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium border border-sky-200 bg-sky-50 text-sky-700 mr-2">文件</span>
                     <code class="text-sm">{{ buildConfig.file?.name }}</code>
-                    <span class="text-slate-500 text-sm ml-2"
+                    <span class="text-muted-foreground text-sm ml-2"
                       >({{ formatFileSize(buildConfig.file?.size) }})</span
                     >
                   </div>
@@ -1583,18 +1362,18 @@
                       >
                     </span>
                     <span v-else-if="selectedServices.length > 0">
-                      <span class="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700"
+                      <span class="inline-flex items-center rounded-md border border-blue-200 bg-primary/5 px-2 py-0.5 text-xs font-medium text-primary"
                         >{{ selectedServices.length }}个服务</span
                       >
                       <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium border border-amber-200 bg-amber-50 text-amber-800 ml-2"
                         >多服务推送</span
                       >
                     </span>
-                    <span v-else class="text-slate-500">未选择</span>
+                    <span v-else class="text-muted-foreground">未选择</span>
                   </div>
-                  
+
                   <!-- 镜像配置 -->
-                  <div class="mb-2 border-t border-slate-200 pt-2 mt-2">
+                  <div class="mb-2 border-t border-border pt-2 mt-2">
                     <h6 class="text-amber-600 mb-2 text-sm">
                       <AppIcon  name="docker" class="mr-2" /> 镜像配置
                     </h6>
@@ -1644,9 +1423,9 @@
                       </div>
                     </div>
                   </div>
-                  
+
                   <!-- 推送配置 -->
-                  <div class="border-t border-slate-200 pt-2 mt-2">
+                  <div class="border-t border-border pt-2 mt-2">
                     <h6 class="text-red-500 mb-2 text-sm">
                       <AppIcon  name="cloud-upload-alt" class="mr-2" /> 推送配置
                     </h6>
@@ -1674,7 +1453,7 @@
                       <span
                         :class="buildConfig.push
                             ? 'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium border border-green-200 bg-green-50 text-green-700'
-                            : 'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium border border-slate-200 bg-slate-50 text-slate-700'"
+                            : 'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium border border-border bg-muted/50 text-foreground'"
                       >
                         {{ buildConfig.push ?"是" :"否" }}
                       </span>
@@ -1695,7 +1474,7 @@
                     <AppIcon  name="sliders-h" class="mr-2" /> 模板参数
                   </h6>
                   <div v-if="templateParams.length > 0" class="mb-3">
-                    <div class="text-sm text-slate-500 mb-2">全局参数:</div>
+                    <div class="text-sm text-muted-foreground mb-2">全局参数:</div>
                     <div class="flex flex-wrap gap-2">
                       <span
                         v-for="param in templateParams"
@@ -1703,7 +1482,7 @@
                         class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium border border-sky-200 bg-sky-50 text-sky-700"
                       >
                         {{ param.description || param.name }}:
-                        <code class="text-slate-800">{{
+                        <code class="text-foreground">{{
                           buildConfig.templateParams[param.name] ||
                           param.default ||"(空)"
                         }}</code>
@@ -1714,7 +1493,7 @@
                     v-if="
                       Object.keys(buildConfig.serviceTemplateParams).length > 0"
                   >
-                    <div class="text-sm text-slate-500 mb-2">服务参数:</div>
+                    <div class="text-sm text-muted-foreground mb-2">服务参数:</div>
                     <div
                       v-for="(
                         params, serviceName
@@ -1722,7 +1501,7 @@
                       :key="serviceName"
                       class="mb-2"
                     >
-                      <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium border border-slate-200 bg-slate-50 text-slate-700 mr-2">{{
+                      <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium border border-border bg-muted/50 text-foreground mr-2">{{
                         serviceName
                       }}</span>
                       <span
@@ -1731,7 +1510,7 @@
                         class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium border border-sky-200 bg-sky-50 text-sky-700 mr-1"
                       >
                         {{ paramName }}:
-                        <code class="text-slate-800">{{ value ||"(空)" }}</code>
+                        <code class="text-foreground">{{ value ||"(空)" }}</code>
                       </span>
                     </div>
                   </div>
@@ -1746,41 +1525,41 @@
                 class="build-summary-grid__item build-summary-grid__item--full"
               >
                 <section class="build-summary-block">
-                  <h6 class="build-summary-block__title text-slate-600">
+                  <h6 class="build-summary-block__title text-muted-foreground">
                     <AppIcon  name="archive" class="mr-2" /> 资源包
                   </h6>
                   <div class="table-scroll overflow-x-auto">
-                    <table class="w-full border-collapse text-sm">
-                      <thead>
-                        <tr>
-                          <th style="width: 30%">资源包名称</th>
-                          <th style="width: 70%">目标路径</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr
+                    <UiTable class="w-full border-collapse text-sm">
+                      <UiTableHeader>
+                        <UiTableRow>
+                          <UiTableHead style="width: 30%">资源包名称</UiTableHead>
+                          <UiTableHead style="width: 70%">目标路径</UiTableHead>
+                        </UiTableRow>
+                      </UiTableHeader>
+                      <UiTableBody>
+                        <UiTableRow
                           v-for="pkgConfig in buildConfig.resourcePackages"
                           :key="pkgConfig.package_id"
                         >
-                          <td>
+                          <UiTableCell>
                             <strong>{{
                               packages.find(
                                 (p) => p.package_id === pkgConfig.package_id
                               )?.name || pkgConfig.package_id
                             }}</strong>
-                          </td>
-                          <td>
-                            <code class="text-blue-600">{{
+                          </UiTableCell>
+                          <UiTableCell>
+                            <code class="text-primary">{{
                               pkgConfig.target_path ||
                               pkgConfig.target_dir ||"resources"
                             }}</code>
-                            <small class="text-slate-500 ml-2"
+                            <small class="text-muted-foreground ml-2"
                               >(相对构建上下文)</small
                             >
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
+                          </UiTableCell>
+                        </UiTableRow>
+                      </UiTableBody>
+                    </UiTable>
                   </div>
                 </section>
               </div>
@@ -1810,19 +1589,18 @@
     </div>
 
     <!-- 构建配置JSON模态框 -->
-    <div v-if="showBuildConfigJsonModal" class="fixed inset-0 z-[2000] flex items-center justify-center overflow-y-auto bg-black/50 p-4" @click.self="showBuildConfigJsonModal = false"
-    >
+    <UiDialog v-model="showBuildConfigJsonModal" title="构建配置 JSON">
       <div class="relative z-10 mx-auto w-full max-w-3xl">
-        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl" @click.stop>
-          <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h5 class="flex items-center gap-2 text-lg font-semibold text-slate-900">
+        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
+          <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+            <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground">
               <AppIcon  name="code" /> 构建配置JSON
             </h5>
-            <button type="button" class="rounded-md p-2 text-slate-500 hover:bg-slate-100" @click="showBuildConfigJsonModal = false"><AppIcon  name="times" /></button>
+            <UiButton variant="ghost" size="icon" aria-label="关闭" @click="showBuildConfigJsonModal = false"><AppIcon  name="times" /></UiButton>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4">
             <div class="flex justify-end mb-2">
-              <Button 
+              <Button
                 type="button"
                 variant="outline" size="sm"
                 @click="copyBuildConfigJson"
@@ -1837,19 +1615,18 @@
               :extensions="jsonEditorExtensions"
             />
           </div>
-          <div class="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+          <div class="flex shrink-0 justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
             <Button type="button" variant="outline" size="sm" @click="showBuildConfigJsonModal = false">关闭</Button>
           </div>
         </div>
       </div>
-    </div>
+    </UiDialog>
 <!-- 上传进度对话框 -->
-    <div v-if="showUploadProgressModal"       class="fixed inset-0 z-[2000] flex items-center justify-center overflow-y-auto bg-black/50 p-4"
-    >
+    <UiDialog :model-value="showUploadProgressModal" persistent title="上传进度">
       <div class="relative z-10 mx-auto w-full max-w-md">
-        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl" @click.stop>
-          <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h5 class="flex items-center gap-2 text-lg font-semibold text-slate-900">
+        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
+          <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+            <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground">
               <AppIcon  name="upload" /> 正在上传文件
             </h5>
           </div>
@@ -1859,9 +1636,9 @@
                 <span>上传进度</span>
                 <span class="font-semibold">{{ uploadProgress.toFixed(1) }}%</span>
               </div>
-              <div class="h-3 overflow-hidden rounded-full bg-slate-100">
+              <div class="h-3 overflow-hidden rounded-full bg-muted">
                 <div
-                  class="h-full rounded-full bg-blue-600 transition-[width] duration-300"
+                  class="h-full rounded-full bg-primary transition-[width] duration-300"
                   role="progressbar"
                   :style="{ width: uploadProgress + '%' }"
                   :aria-valuenow="uploadProgress"
@@ -1870,7 +1647,7 @@
                 ></div>
               </div>
             </div>
-            <div class="text-slate-500 text-sm text-center">
+            <div class="text-muted-foreground text-sm text-center">
               <div>已上传: {{ formatFileSize(uploadLoaded) }} / {{ formatFileSize(uploadTotal) }}</div>
               <div v-if="uploadProgress > 0 && uploadProgress < 100" class="mt-2">
                 <AppIcon  name="spinner" spin /> 请稍候，文件较大时可能需要较长时间...
@@ -1879,12 +1656,13 @@
           </div>
         </div>
       </div>
-    </div>
+    </UiDialog>
 
 </div>
 </template>
 
 <script setup>
+import SearchCombobox from "@/components/ui/SearchCombobox.vue";
 import { toastSuccess, toastError, toastInfo, toastApiError } from "@/utils/notify";
 
 import Button from "@/components/ui/button/Button.vue";
@@ -1894,7 +1672,7 @@ import { Input } from "@/components/ui/input";
 import { registerTask } from "@/composables/useTaskCompletionWatcher";
 import { showToast } from "@/composables/useToast";
 import { useTeamStore } from "@/stores/team";
-import StepsIndicator from "@/components/common/StepsIndicator.vue";
+import Stepper from "@/components/ui/Stepper.vue";
 import axios from "axios";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { copyToClipboard } from "../utils/clipboard.js";
@@ -1905,11 +1683,11 @@ import { javascript } from '@codemirror/legacy-modes/mode/javascript'
 import { getGitInfoWithCache, getGitCache, clearGitCache, setGitCache } from '../utils/gitCache.js';
 import { getDockerfilesWithCache } from '../utils/dockerfileCache.js';
 import { getServiceAnalysisWithCache } from '../utils/serviceAnalysisCache.js';
-import { 
-  getProjectTypes, 
+import {
+  getProjectTypes,
   getProjectTypesSync,
-  getProjectTypeLabel, 
-  getProjectTypeIcon 
+  getProjectTypeLabel,
+  getProjectTypeIcon
 } from '../utils/projectTypes.js';
 
 const teamStore = useTeamStore();
@@ -2470,14 +2248,14 @@ async function loadGitSources(query ="") {
     const res = await axios.get("/api/git-sources", { params });
     let sources = res.data.sources || [];
     sources = sortGitSourcesForDisplay(sources);
-    
+
     if (query) {
       gitSourceSearchResults.value = sources;
     } else {
       gitSources.value = sources;
       gitSourceSearchResults.value = sources;
     }
-    
+
     // 如果当前选中的数据源不在搜索结果中，尝试更新显示文本
     if (buildConfig.value.sourceId && !query) {
       const selectedSource = sources.find(s => s.source_id === buildConfig.value.sourceId);
@@ -2497,11 +2275,11 @@ async function loadGitSources(query ="") {
 function searchGitSources(query) {
   gitSourceSearchQuery.value = query;
   gitSourceDropdownOpen.value = true;
-  
+
   if (gitSourceSearchTimeout) {
     clearTimeout(gitSourceSearchTimeout);
   }
-  
+
   gitSourceSearchLoading.value = true;
   gitSourceSearchTimeout = setTimeout(() => {
     loadGitSources(query);
@@ -2532,11 +2310,6 @@ function selectGitSource(source) {
   onSourceSelected();
 }
 
-function handleGitSourceBlur() {
-  setTimeout(() => {
-    gitSourceDropdownOpen.value = false;
-  }, 200);
-}
 
 async function onSourceSelected() {
   if (!buildConfig.value.sourceId) {
@@ -2562,7 +2335,7 @@ async function onSourceSelected() {
       buildConfig.value.branch = cached.default_branch || cached.branches[0] ||"";
       return;
     }
-    
+
     // 如果缓存不存在，使用数据源中的信息
     branchesAndTags.value = {
       branches: source.branches || [],
@@ -2729,14 +2502,14 @@ async function loadTemplates(query ="") {
     }
     const res = await axios.get("/api/templates", { params });
     const items = res.data.items || [];
-    
+
     if (query) {
       templateSearchResults.value = items;
     } else {
       templates.value = items;
       templateSearchResults.value = items;
     }
-    
+
     // 如果当前选中的模板不在搜索结果中，尝试更新显示文本
     if (buildConfig.value.template && !query) {
       const selectedTemplate = items.find(t => t.name === buildConfig.value.template);
@@ -2756,7 +2529,7 @@ async function loadTemplates(query ="") {
 // 监听模板变化，更新显示文本
 watch(() => buildConfig.value.template, (newTemplate) => {
   if (newTemplate) {
-    const template = templateSearchResults.value.find(t => t.name === newTemplate) || 
+    const template = templateSearchResults.value.find(t => t.name === newTemplate) ||
                      templates.value.find(t => t.name === newTemplate);
     if (template) {
       selectedTemplateDisplay.value = `${template.name} (${getProjectTypeLabel(template.project_type)}${template.type ==="builtin" ?" · 内置" :""})`;
@@ -2771,11 +2544,11 @@ watch(() => buildConfig.value.template, (newTemplate) => {
 function searchTemplates(query) {
   templateSearchQuery.value = query;
   templateDropdownOpen.value = true;
-  
+
   if (templateSearchTimeout) {
     clearTimeout(templateSearchTimeout);
   }
-  
+
   templateSearchLoading.value = true;
   templateSearchTimeout = setTimeout(() => {
     loadTemplates(query);
@@ -2790,7 +2563,7 @@ function selectTemplate(template) {
     templateDropdownOpen.value = false;
     return;
   }
-  
+
   buildConfig.value.template = template.name;
   selectedTemplateDisplay.value = `${template.name} (${getProjectTypeLabel(template.project_type)}${template.type ==="builtin" ?" · 内置" :""})`;
   templateSearchQuery.value = selectedTemplateDisplay.value;
@@ -2798,11 +2571,6 @@ function selectTemplate(template) {
   loadTemplateParams();
 }
 
-function handleTemplateBlur() {
-  setTimeout(() => {
-    templateDropdownOpen.value = false;
-  }, 200);
-}
 
 function changeProjectType(type) {
   buildConfig.value.projectType = type;
@@ -2822,10 +2590,10 @@ function changeProjectType(type) {
 
 // 构建配置JSON（基于统一的任务配置结构）
 const buildConfigJson = computed(() => {
-  const source = buildConfig.value.sourceType === 'git' 
+  const source = buildConfig.value.sourceType === 'git'
     ? findGitSource(buildConfig.value.sourceId)
     : null
-  
+
   // 确定镜像名（单服务推送模式需要特殊处理）
   let imageName = buildConfig.value.imageName || ''
   if (buildConfig.value.pushMode === 'single' && buildConfig.value.selectedService) {
@@ -2844,14 +2612,14 @@ const buildConfigJson = computed(() => {
         return customName || getServiceDefaultImageName(selectedServices.value[serviceConfigs.indexOf(config)])
       })
       .filter(name => name)
-    
+
     if (imageNames.length > 0) {
       // 提取所有镜像名的公共前缀
       const prefixes = imageNames.map(name => {
         const parts = name.split('/')
         return parts.length >= 2 ? parts.slice(0, -1).join('/') : ''
       }).filter(p => p)
-      
+
       if (prefixes.length > 0) {
         const commonPrefix = prefixes[0]
         // 如果所有服务使用相同前缀，使用公共前缀作为 image_name
@@ -2868,7 +2636,7 @@ const buildConfigJson = computed(() => {
       imageName = buildConfig.value.imagePrefix || buildConfig.value.imageName || ''
     }
   }
-  
+
   // 构建服务推送配置
   const servicePushConfig = {}
   if (buildConfig.value.pushMode === 'multi' && selectedServices.value.length > 0) {
@@ -2884,7 +2652,7 @@ const buildConfigJson = computed(() => {
       }
     })
   }
-  
+
   const config = {
     git_url: source?.git_url || '',
     image_name: imageName,
@@ -2892,14 +2660,14 @@ const buildConfigJson = computed(() => {
     branch: buildConfig.value.branch || undefined,
     project_type: buildConfig.value.projectType || 'jar',
     template: buildConfig.value.template || undefined,
-    template_params: Object.keys(buildConfig.value.templateParams || {}).length > 0 
-      ? buildConfig.value.templateParams 
+    template_params: Object.keys(buildConfig.value.templateParams || {}).length > 0
+      ? buildConfig.value.templateParams
       : undefined,
     should_push: buildConfig.value.push || false,
     use_project_dockerfile: buildConfig.value.useProjectDockerfile !== false,
     dockerfile_name: buildConfig.value.dockerfileName || 'Dockerfile',
     source_id: buildConfig.value.sourceId || undefined,
-    selected_services: buildConfig.value.pushMode === 'single' 
+    selected_services: buildConfig.value.pushMode === 'single'
       ? (buildConfig.value.selectedService ? [buildConfig.value.selectedService] : undefined)
       : (selectedServices.value.length > 0 ? selectedServices.value : undefined),
     service_push_config: Object.keys(servicePushConfig).length > 0 ? servicePushConfig : undefined,
@@ -2912,14 +2680,14 @@ const buildConfigJson = computed(() => {
       : undefined,
     trigger_source: 'manual'
   }
-  
+
   // 移除undefined值
   Object.keys(config).forEach(key => {
     if (config[key] === undefined) {
       delete config[key]
     }
   })
-  
+
   return JSON.stringify(config, null, 2)
 })
 
@@ -3057,7 +2825,7 @@ async function scanDockerfiles(forceRefresh = false) {
           name: parts[parts.length - 1]  // 文件名，如"Dockerfile"
         };
       });
-      
+
       // 按路径排序
       dockerfileList.sort((a, b) => {
         // 根目录的 Dockerfile 优先
@@ -3065,9 +2833,9 @@ async function scanDockerfiles(forceRefresh = false) {
         if (b.path === 'Dockerfile') return 1;
         return a.path.localeCompare(b.path);
       });
-      
+
       availableDockerfiles.value = dockerfileList;
-      
+
       // 智能恢复选择：优先保持原有选择，如果不存在则选择默认
       if (availableDockerfiles.value.length > 0) {
         // 如果之前有选择且在新列表中存在，保持选择
@@ -3149,7 +2917,7 @@ async function parseDockerfileServices() {
     const branch = buildConfig.value.branch || undefined
     const dockerfileName = buildConfig.value.dockerfileName ||"Dockerfile"
     const sourceId = buildConfig.value.sourceId
-    
+
     // 使用缓存机制获取服务分析结果
     const servicesList = await getServiceAnalysisWithCache(
       async () => {
@@ -3173,7 +2941,7 @@ async function parseDockerfileServices() {
       // 项目 Dockerfile 模式总是多服务推送
       selectedServices.value = services.value.map((s) => s.name);
       buildConfig.value.selectedService ="";
-      
+
       // 如果是多服务模式且镜像前缀为空，自动从 Git URL 或文件名生成
       if (services.value.length > 1 && (!buildConfig.value.imagePrefix || !buildConfig.value.imagePrefix.trim())) {
         const projectName = extractProjectName();
@@ -3181,7 +2949,7 @@ async function parseDockerfileServices() {
           buildConfig.value.imagePrefix = projectName;
         }
       }
-        
+
       // 初始化推送配置（默认都不推送）
       servicePushConfig.value = {};
       services.value.forEach((s) => {
@@ -3385,7 +3153,7 @@ function getDefaultImagePrefix() {
   if (buildConfig.value.imagePrefix && buildConfig.value.imagePrefix.trim()) {
     return buildConfig.value.imagePrefix.trim();
   }
-  
+
   // 如果设置了镜像名称，使用镜像名称（去掉标签部分）
   if (buildConfig.value.imageName && buildConfig.value.imageName.trim()) {
     const imageName = buildConfig.value.imageName.trim();
@@ -3396,13 +3164,13 @@ function getDefaultImagePrefix() {
     // 否则作为项目名使用
     return imageName;
   }
-  
+
   // 尝试从 Git URL 或文件名提取项目名
   const projectName = extractProjectName();
   if (projectName) {
     return projectName;
   }
-  
+
   // 默认值
   return"myapp/demo";
 }
@@ -3413,7 +3181,7 @@ function getServiceFullImageName(serviceName) {
     const config = getServiceConfig(serviceName);
     return config.customImageName?.trim() || getDefaultImagePrefix();
   }
-  
+
   const config = getServiceConfig(serviceName);
   // 如果用户自定义了镜像名，使用自定义的
   if (config.customImageName && config.customImageName.trim()) {
@@ -3432,7 +3200,7 @@ function getServiceDefaultImageName(serviceName) {
   if (!serviceName) {
     return buildConfig.value.imagePrefix?.trim() || getDefaultImagePrefix();
   }
-  
+
   // 使用全局镜像前缀，而不是每个服务的单独前缀
   let prefix = (buildConfig.value.imagePrefix?.trim() || getDefaultImagePrefix()).trim();
   // 去除前缀末尾的斜杠，避免出现双斜杠
@@ -4230,11 +3998,6 @@ function selectRegistryForSingleImage(registry) {
   singleImageRegistryDropdownOpen.value = false;
 }
 
-function handleSingleImageRegistryBlur() {
-  setTimeout(() => {
-    singleImageRegistryDropdownOpen.value = false;
-  }, 200);
-}
 
 let registrySearchTimeout = null;
 async function loadRegistries(query ="") {
@@ -4242,7 +4005,7 @@ async function loadRegistries(query ="") {
     const params = query ? { query: query.trim() } : {};
     const res = await axios.get("/api/registries", { params });
     const registryList = res.data.registries || [];
-    
+
     if (query) {
       registrySearchResults.value = registryList;
     } else {
@@ -4260,24 +4023,24 @@ async function loadRegistries(query ="") {
 function searchRegistries(query) {
   registrySearchQuery.value = query;
   registryDropdownOpen.value = true;
-  
+
   // 检查是否是手动输入（不在下拉列表中）
   const isManualInput = !registrySearchResults.value.some(reg => {
     const prefix = reg.registry_prefix || reg.registry;
     return query === `${reg.name} (${prefix})` || query === prefix;
   });
-  
+
   if (isManualInput && query && !query.includes('(')) {
     // 用户手动输入，直接设置值
     buildConfig.value.imagePrefix = query;
     registryDropdownOpen.value = false;
     return;
   }
-  
+
   if (registrySearchTimeout) {
     clearTimeout(registrySearchTimeout);
   }
-  
+
   registrySearchLoading.value = true;
   registrySearchTimeout = setTimeout(() => {
     loadRegistries(query);
@@ -4292,7 +4055,7 @@ function selectRegistry(registry) {
     registryDropdownOpen.value = false;
     return;
   }
-  
+
   const prefix = registry.registry_prefix || registry.registry;
   buildConfig.value.imagePrefix = prefix;
   selectedRegistryDisplay.value = `${registry.name} (${prefix})`;
@@ -4301,11 +4064,6 @@ function selectRegistry(registry) {
   onImagePrefixChange();
 }
 
-function handleRegistryBlur() {
-  setTimeout(() => {
-    registryDropdownOpen.value = false;
-  }, 200);
-}
 
 // 批量设置仓库搜索
 let batchRegistrySearchTimeout = null;
@@ -4325,24 +4083,24 @@ async function loadBatchRegistries(query ="") {
 function searchBatchRegistries(query) {
   batchRegistrySearchQuery.value = query;
   batchRegistryDropdownOpen.value = true;
-  
+
   // 检查是否是手动输入（不在下拉列表中）
   const isManualInput = !batchRegistrySearchResults.value.some(reg => {
     const prefix = reg.registry_prefix || reg.registry;
     return query === `${reg.name} (${prefix})` || query === prefix;
   });
-  
+
   if (isManualInput && query && !query.includes('(')) {
     // 用户手动输入，直接设置值
     batchImagePrefix.value = query;
     batchRegistryDropdownOpen.value = false;
     return;
   }
-  
+
   if (batchRegistrySearchTimeout) {
     clearTimeout(batchRegistrySearchTimeout);
   }
-  
+
   batchRegistrySearchLoading.value = true;
   batchRegistrySearchTimeout = setTimeout(() => {
     loadBatchRegistries(query);
@@ -4356,7 +4114,7 @@ function selectBatchRegistry(registry) {
     batchRegistryDropdownOpen.value = false;
     return;
   }
-  
+
   const prefix = registry.registry_prefix || registry.registry;
   batchImagePrefix.value = prefix;
   batchRegistrySearchQuery.value = `${registry.name} (${prefix})`;
@@ -4364,11 +4122,6 @@ function selectBatchRegistry(registry) {
   onBatchPrefixChange();
 }
 
-function handleBatchRegistryBlur() {
-  setTimeout(() => {
-    batchRegistryDropdownOpen.value = false;
-  }, 200);
-}
 
 async function loadDockerInfo() {
   try {
@@ -4466,7 +4219,7 @@ onUnmounted(() => {
   max-width: 100%;
   min-width: 0;
   overflow-x: hidden;
-  color: rgb(15 23 42);
+  color: hsl(var(--foreground));
 }
 
 .step-build-panel .step-content {
@@ -4488,10 +4241,10 @@ onUnmounted(() => {
 .step-build-panel .step-panel {
   min-height: 400px;
   padding: 1rem;
-  border: 1px solid rgb(226 232 240);
+  border: 1px solid hsl(var(--border));
   border-radius: 0.5rem;
   background: #fff;
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.04);
 }
 
 .step-build-panel .step-panel > h5,
@@ -4502,7 +4255,7 @@ onUnmounted(() => {
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.5;
-  color: rgb(15 23 42);
+  color: hsl(var(--foreground));
 }
 
 .step-build-panel label {
@@ -4513,7 +4266,7 @@ onUnmounted(() => {
 .step-build-panel select,
 .step-build-panel textarea {
   min-width: 0;
-  border-color: rgb(203 213 225);
+  border-color: hsl(var(--input));
   background: #fff;
 }
 
@@ -4521,12 +4274,12 @@ onUnmounted(() => {
 .step-build-panel select:focus,
 .step-build-panel textarea:focus {
   outline: none;
-  border-color: rgb(59 130 246);
-  box-shadow: 0 0 0 3px rgb(59 130 246 / 0.16);
+  border-color: hsl(var(--primary));
+  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.16);
 }
 
 .step-build-panel .build-summary-card {
-  border: 1px solid rgb(226 232 240);
+  border: 1px solid hsl(var(--border));
   border-radius: 0.5rem;
   overflow: hidden;
   background: #fff;
@@ -4534,9 +4287,9 @@ onUnmounted(() => {
 
 .step-build-panel .build-summary-card__header {
   padding: 0.75rem 1rem;
-  border-bottom: 1px solid rgb(226 232 240);
-  background: rgb(248 250 252);
-  color: rgb(15 23 42);
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
 }
 
 .step-build-panel .build-summary-card__header h6 {
@@ -4573,7 +4326,7 @@ onUnmounted(() => {
   box-sizing: border-box;
   width: 100%;
   padding: 0.75rem 1rem;
-  border: 1px solid rgb(226 232 240);
+  border: 1px solid hsl(var(--border));
   border-radius: 0.5rem;
   background: #fff;
 }
@@ -4602,7 +4355,7 @@ onUnmounted(() => {
 
 .step-build-panel .build-summary-grid th,
 .step-build-panel .build-summary-grid td {
-  border: 1px solid rgb(226 232 240);
+  border: 1px solid hsl(var(--border));
   padding: 0.5rem 0.75rem;
   text-align: left;
 }
@@ -4658,7 +4411,7 @@ onUnmounted(() => {
 
 .step-build-panel .field-group .field-addon {
   border-radius: 0.375rem;
-  border-right: 1px solid rgb(226 232 240);
+  border-right: 1px solid hsl(var(--border));
 }
 
 .step-build-panel .field-group .field-addon + input {
@@ -4673,7 +4426,7 @@ onUnmounted(() => {
   gap: 0.75rem;
   margin-top: 1.25rem;
   padding-top: 1rem;
-  border-top: 1px solid rgb(226 232 240);
+  border-top: 1px solid hsl(var(--border));
 }
 
 .step-nav--end {

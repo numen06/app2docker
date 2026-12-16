@@ -1,5 +1,5 @@
 <template>
-  <td class="px-3 py-3 align-middle text-slate-800">
+  <td class="px-3 py-3 align-middle text-foreground">
     <slot />
   </td>
 </template>

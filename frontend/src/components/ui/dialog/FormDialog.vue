@@ -1,18 +1,18 @@
 <template>
-  <BaseDialog :model-value="modelValue" @update:model-value="$emit('update:modelValue', $event)">
+  <BaseDialog :title="title" :model-value="modelValue" @update:model-value="$emit('update:modelValue', $event)">
     <div
-      class="relative z-10 mx-auto flex max-h-[min(90vh,100dvh)] w-full shrink-0 flex-col overflow-hidden rounded-t-xl border border-slate-200 bg-white text-slate-900 shadow-xl sm:max-h-[90vh] sm:rounded-lg"
+      class="relative z-10 mx-auto flex max-h-[min(90vh,100dvh)] w-full shrink-0 flex-col overflow-hidden rounded-t-xl border border-border bg-background text-foreground shadow-xl sm:max-h-[90vh] sm:rounded-lg"
       :class="widthClass"
       @click.stop
     >
-      <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-        <h3 class="flex items-center gap-2 text-lg font-semibold text-slate-900">
+      <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+        <h3 class="flex items-center gap-2 text-lg font-semibold text-foreground">
           <AppIcon v-if="icon" :name="icon" :class="iconClass" />
           {{ title }}
         </h3>
         <button
           type="button"
-          class="rounded-md p-2 text-slate-500 hover:bg-slate-100"
+          class="rounded-md p-2 text-muted-foreground hover:bg-muted"
           aria-label="关闭"
           @click="$emit('update:modelValue', false)"
         >
@@ -24,7 +24,7 @@
       </div>
       <div
         v-if="$slots.footer"
-        class="flex shrink-0 flex-col gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:justify-end"
+        class="flex shrink-0 flex-col gap-2 border-t border-border bg-muted/50 px-4 py-3 sm:flex-row sm:justify-end"
       >
         <slot name="footer" />
       </div>
@@ -40,7 +40,7 @@ const props = defineProps({
   modelValue: { type: Boolean, default: false },
   title: { type: String, required: true },
   icon: { type: String, default:"" },
-  iconClass: { type: String, default:"text-blue-600" },
+  iconClass: { type: String, default:"text-primary" },
   size: { type: String, default:"md" },
 });
 

@@ -1,38 +1,17 @@
-<template>
-  <div :class="cn('w-full', $attrs.class ?? '')">
-    <div class="flex flex-wrap gap-1 border-b border-slate-200" role="tablist">
-      <button
-        v-for="item in items"
-        :key="item.value"
-        type="button"
-        role="tab"
-        :aria-selected="modelValue === item.value ? 'true' : 'false'"
-        :class="cn(
-            'inline-flex items-center gap-2 rounded-t-md px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900',
-            modelValue === item.value
-              ? 'border border-slate-200 border-b-white bg-white text-blue-700'
-              : 'border border-transparent'
-          )"
-        @click="modelValue = item.value"
-      >
-        <AppIcon v-if="item.icon" :name="item.icon" class="h-4 w-4" />
-        {{ item.label }}
-      </button>
-    </div>
-    <div class="pt-3">
-      <slot />
-    </div>
-  </div>
-</template>
-
 <script setup>
-import { cn } from "@/lib/utils";
-
-defineOptions({ inheritAttrs: false });
-
-const modelValue = defineModel({ type: [String, Number], default:"" });
-
-defineProps({
-  items: { type: Array, default: () => [] },
-});
+import { TabsRoot, TabsList, TabsTrigger } from "radix-vue";
+const selected=defineModel({type:[String,Number],default:""});
+defineProps({items:{type:Array,default:()=>[]}});
 </script>
+<template>
+  <TabsRoot v-model="selected" class="min-w-0">
+    <TabsList class="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-lg bg-muted p-1">
+      <TabsTrigger v-for="item in items" :key="item.value" :value="item.value" :disabled="item.disabled"
+        class="inline-flex shrink-0 items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm">
+        <AppIcon v-if="item.icon" :name="item.icon"/>{{ item.label }}
+        <span v-if="item.count" class="rounded-full bg-primary/10 px-1.5 text-xs text-primary">{{ item.count }}</span>
+      </TabsTrigger>
+    </TabsList>
+    <div v-if="$slots.default" class="pt-3"><slot/></div>
+  </TabsRoot>
+</template>

@@ -24,7 +24,7 @@
       </template>
     </PageToolbar>
 
-    <div v-if="loadingRegistries" class="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
+    <div v-if="loadingRegistries" class="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
       <AppIcon  name="spinner" spin />
       加载中…
     </div>
@@ -39,10 +39,10 @@
       <Card
         v-for="(registry, index) in registries"
         :key="registry.registry_id || index"
-        :class="registry.active ? 'ring-2 ring-blue-500 ring-offset-1' : ''"
+        :class="registry.active ? 'ring-2 ring-ring ring-offset-1' : ''"
         class="flex h-full flex-col transition hover:-translate-y-0.5 hover:shadow-md"
       >
-        <CardHeader class="space-y-3 border-b border-slate-100 pb-3">
+        <CardHeader class="space-y-3 border-b border-border pb-3">
           <div class="flex items-start justify-between gap-2">
             <CardTitle class="text-base">{{ registry.name }}</CardTitle>
             <Badge v-if="registry.active" variant="info">激活</Badge>
@@ -80,18 +80,18 @@
           </div>
         </CardHeader>
         <CardContent class="space-y-3 p-4 text-sm">
-          <div class="flex gap-2 text-slate-600">
-            <AppIcon  name="server" class="mt-0.5 w-4 shrink-0 text-slate-400" />
-            <code class="truncate font-mono text-xs text-slate-800" :title="registry.registry">{{
+          <div class="flex gap-2 text-muted-foreground">
+            <AppIcon  name="server" class="mt-0.5 w-4 shrink-0 text-muted-foreground" />
+            <code class="truncate font-mono text-xs text-foreground" :title="registry.registry">{{
               registry.registry
             }}</code>
           </div>
-          <div v-if="registry.registry_prefix" class="flex gap-2 text-slate-600">
-            <AppIcon  name="tag" class="mt-0.5 w-4 shrink-0 text-slate-400" />
+          <div v-if="registry.registry_prefix" class="flex gap-2 text-muted-foreground">
+            <AppIcon  name="tag" class="mt-0.5 w-4 shrink-0 text-muted-foreground" />
             <span>前缀：{{ registry.registry_prefix }}</span>
           </div>
-          <div class="flex gap-2 text-slate-600">
-            <AppIcon  name="shield-alt" class="mt-0.5 w-4 shrink-0 text-slate-400" />
+          <div class="flex gap-2 text-muted-foreground">
+            <AppIcon  name="shield-alt" class="mt-0.5 w-4 shrink-0 text-muted-foreground" />
             <span>{{
               !registry.username && !registry.has_password
                 ?"无需认证（公开仓库）"
@@ -102,16 +102,16 @@
           </div>
           <div
             v-if="registry.username || registry.has_password"
-            class="flex gap-2 text-slate-600"
+            class="flex gap-2 text-muted-foreground"
           >
-            <AppIcon  name="user" class="mt-0.5 w-4 shrink-0 text-slate-400" />
+            <AppIcon  name="user" class="mt-0.5 w-4 shrink-0 text-muted-foreground" />
             <span>账号：{{ registry.username ||"未设置" }}</span>
           </div>
           <div
             v-if="registry.username || registry.has_password"
-            class="flex gap-2 text-slate-600"
+            class="flex gap-2 text-muted-foreground"
           >
-            <AppIcon  name="key" class="mt-0.5 w-4 shrink-0 text-slate-400" />
+            <AppIcon  name="key" class="mt-0.5 w-4 shrink-0 text-muted-foreground" />
             <span>密码：{{ registry.has_password ?"已设置" :"未设置" }}</span>
           </div>
           <AlertBanner
@@ -143,11 +143,11 @@
         <div class="space-y-2">
           <Label>镜像前缀（可选）</Label>
           <Input v-model="registryForm.registry_prefix" placeholder="your-namespace" />
-          <p class="text-xs text-slate-500">用于自动生成镜像名称的前缀</p>
+          <p class="text-xs text-muted-foreground">用于自动生成镜像名称的前缀</p>
         </div>
         <div class="space-y-2">
           <Label>认证信息（可选）</Label>
-          <p class="text-xs text-slate-500">公开仓库可留空；私有仓库需填写用户名和密码</p>
+          <p class="text-xs text-muted-foreground">公开仓库可留空；私有仓库需填写用户名和密码</p>
         </div>
         <div class="space-y-2">
           <Label>账号</Label>
@@ -174,22 +174,22 @@
           />
           <ul
             v-if="registryTestResult['current']?.suggestions?.length"
-            class="list-inside list-disc text-xs text-slate-600"
+            class="list-inside list-disc text-xs text-muted-foreground"
           >
             <li v-for="(s, idx) in registryTestResult['current'].suggestions" :key="idx">{{ s }}</li>
           </ul>
         </div>
-        <label class="flex cursor-pointer items-start gap-2 text-sm">
-          <input
+        <UiLabel class="flex cursor-pointer items-start gap-2 text-sm">
+          <UiCheckbox
             v-model="registryForm.active"
             type="checkbox"
-            class="mt-1 h-4 w-4 rounded border-slate-300"
+            class="mt-1 h-4 w-4 rounded border-input"
           />
           <span>
-            <span class="font-medium text-slate-900">设为激活仓库</span>
-            <span class="mt-0.5 block text-xs text-slate-500">激活的仓库将作为默认推送目标</span>
+            <span class="font-medium text-foreground">设为激活仓库</span>
+            <span class="mt-0.5 block text-xs text-muted-foreground">激活的仓库将作为默认推送目标</span>
           </span>
-        </label>
+        </UiLabel>
       </form>
       <template #footer>
         <Button variant="outline" type="button" @click="closeRegistryModal">取消</Button>

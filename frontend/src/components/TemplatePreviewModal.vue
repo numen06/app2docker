@@ -6,36 +6,36 @@
     size="xl"
     @update:model-value="close"
   >
-    <div v-if="template?.name" class="-mt-2 mb-3 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+    <div v-if="template?.name" class="-mt-2 mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
       <span>{{ template.name }}</span>
       <Badge v-if="template?.type === 'builtin'" variant="warning">
         <AppIcon  name="lock" /> 内置
       </Badge>
     </div>
 
-    <div v-if="loading" class="py-8 text-center text-slate-500">
+    <div v-if="loading" class="py-8 text-center text-muted-foreground">
       <AppIcon  name="spinner" class="mr-2" spin /> 加载中...
     </div>
 
     <template v-else>
       <div class="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <p class="text-xs font-semibold text-slate-500">模板名称</p>
-          <p class="text-sm text-slate-900">{{ templateData?.name ||"-" }}</p>
+          <p class="text-xs font-semibold text-muted-foreground">模板名称</p>
+          <p class="text-sm text-foreground">{{ templateData?.name ||"-" }}</p>
         </div>
         <div>
-          <p class="text-xs font-semibold text-slate-500">项目类型</p>
+          <p class="text-xs font-semibold text-muted-foreground">项目类型</p>
           <Badge :variant="template?.project_type === 'jar' ? 'default' : 'success'">
             {{ template?.project_type ==="nodejs" ?"Node.js" :"JAR" }}
           </Badge>
         </div>
         <div>
-          <p class="text-xs font-semibold text-slate-500">文件大小</p>
-          <p class="text-sm text-slate-900">{{ formatSize(template?.size) }}</p>
+          <p class="text-xs font-semibold text-muted-foreground">文件大小</p>
+          <p class="text-sm text-foreground">{{ formatSize(template?.size) }}</p>
         </div>
         <div>
-          <p class="text-xs font-semibold text-slate-500">更新时间</p>
-          <p class="text-sm text-slate-900">{{ formatDate(template?.updated_at) }}</p>
+          <p class="text-xs font-semibold text-muted-foreground">更新时间</p>
+          <p class="text-sm text-foreground">{{ formatDate(template?.updated_at) }}</p>
         </div>
       </div>
 
@@ -43,41 +43,19 @@
         v-if="templateInfo && (templateInfo.params?.length > 0 || templateInfo.services?.length > 0)"
         class="mb-4"
       >
-        <div class="mb-3 flex gap-1 border-b border-slate-200">
-          <button
-            v-if="templateInfo.params?.length > 0"
-            type="button"
-            class="border-b-2 px-4 py-2 text-sm font-medium transition"
-            :class="activeTab === 'params'
-                ? 'border-blue-600 text-blue-600'
-                : 'border-transparent text-slate-500 hover:text-slate-800'"
-            @click="activeTab = 'params'"
-          >
-            <AppIcon  name="sliders-h" /> 模板参数
-            <Badge variant="default" class="ml-1">{{ templateInfo.params.length }}</Badge>
-          </button>
-          <button
-            v-if="templateInfo.services?.length > 0"
-            type="button"
-            class="border-b-2 px-4 py-2 text-sm font-medium transition"
-            :class="activeTab === 'services'
-                ? 'border-blue-600 text-blue-600'
-                : 'border-transparent text-slate-500 hover:text-slate-800'"
-            @click="activeTab = 'services'"
-          >
-            <AppIcon  name="server" /> 服务阶段
-            <Badge variant="info" class="ml-1">{{ templateInfo.services.length }}</Badge>
-          </button>
-        </div>
+        <UiTabs class="mb-3" v-model="activeTab" :items="[
+          {value: 'params', label: '模板参数', icon: 'sliders-h', count: templateInfo.params?.length},
+          {value: 'services', label: '服务阶段', icon: 'server', count: templateInfo.services?.length}
+        ].filter(item => item.count)" />
 
         <div v-show="activeTab === 'params' && templateInfo.params?.length > 0">
           <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            <Card v-for="param in templateInfo.params" :key="param.name" class="bg-slate-50">
+            <Card v-for="param in templateInfo.params" :key="param.name" class="bg-muted/50">
               <CardContent class="p-3">
                 <div class="flex items-start justify-between gap-2">
                   <div>
-                    <code class="font-semibold text-blue-600">{{ param.name }}</code>
-                    <p v-if="param.default" class="mt-1 text-xs text-slate-500">
+                    <code class="font-semibold text-primary">{{ param.name }}</code>
+                    <p v-if="param.default" class="mt-1 text-xs text-muted-foreground">
                       默认值: <code>{{ param.default }}</code>
                     </p>
                   </div>
@@ -88,7 +66,7 @@
           </div>
         </div>
 
-        <div v-show="activeTab === 'services' && templateInfo.services?.length > 0" class="overflow-x-auto rounded-lg border border-slate-200">
+        <div v-show="activeTab === 'services' && templateInfo.services?.length > 0" class="overflow-x-auto rounded-lg border border-border">
           <Table>
             <TableHeader>
               <TableRow>
@@ -99,14 +77,14 @@
             </TableHeader>
             <TableBody>
               <TableRow v-for="service in templateInfo.services" :key="service.name">
-                <TableCell><code class="text-blue-600">{{ service.name }}</code></TableCell>
+                <TableCell><code class="text-primary">{{ service.name }}</code></TableCell>
                 <TableCell>
                   <Badge v-if="service.port">{{ service.port }}</Badge>
-                  <span v-else class="text-slate-400">-</span>
+                  <span v-else class="text-muted-foreground">-</span>
                 </TableCell>
                 <TableCell>
                   <Badge v-if="service.user" variant="info">{{ service.user }}</Badge>
-                  <span v-else class="text-slate-400">-</span>
+                  <span v-else class="text-muted-foreground">-</span>
                 </TableCell>
               </TableRow>
             </TableBody>

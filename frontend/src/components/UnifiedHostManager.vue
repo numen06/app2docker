@@ -55,7 +55,7 @@ export default {
       const statusMap = {
         'online': 'bg-green-600 text-white',
         'offline': 'bg-slate-500 text-white',
-        'connecting': 'bg-amber-400 text-slate-900'
+        'connecting': 'bg-amber-400 text-foreground'
       };
       return statusMap[status] || 'bg-slate-500 text-white';
     };

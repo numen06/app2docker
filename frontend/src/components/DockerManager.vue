@@ -1,9 +1,9 @@
 <template>
   <div class="docker-manager">
     <!-- Docker 服务信息区域 -->
-    <div class="rounded-lg border border-slate-200 bg-white shadow-sm mb-3">
+    <div class="rounded-lg border border-border bg-background shadow-sm mb-3">
       <div
-        class="border-b border-slate-200 bg-slate-50 px-4 py-3 bg-blue-600 text-white flex justify-between items-center py-2"
+        class="border-b border-border bg-muted/50 px-4 py-3 bg-primary text-primary-foreground flex justify-between items-center py-2"
       >
         <div>
           <AppIcon  name="server" />
@@ -20,16 +20,16 @@
           </small>
         </div>
         <div class="flex gap-2">
-          <button
-            class="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50 min-h-9 py-1.5 text-xs border border-slate-200 bg-white text-slate-700"
+          <UiButton variant="ghost" size="compact"
+            class="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-50 min-h-9 py-1.5 text-xs border border-border bg-background text-foreground"
             @click="refreshDockerInfo(false)"
             :disabled="loadingInfo"
             title="刷新（使用缓存）"
           >
             <AppIcon name="sync-alt" />
-          </button>
-          <button
-            class="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50 min-h-9 py-1.5 text-xs border border-amber-400 bg-amber-400 text-slate-900 hover:bg-amber-500"
+          </UiButton>
+          <UiButton variant="ghost" size="compact"
+            class="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-50 min-h-9 py-1.5 text-xs border border-amber-400 bg-amber-400 text-foreground hover:bg-amber-500"
             @click="forceRefreshDockerInfo()"
             :disabled="loadingInfo"
             title="强制刷新（重新获取）"
@@ -37,7 +37,7 @@
             <AppIcon  v-if="loadingInfo" name="sync-alt" spin />
             <AppIcon  v-else name="redo" />
             <span class="ms-1 hidden md:inline">强制刷新</span>
-          </button>
+          </UiButton>
         </div>
       </div>
       <div class="p-4 py-2">
@@ -92,13 +92,13 @@
               <div class="info-value">
                 <span
                   class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium"
-                  :class="dockerInfo.buildx_available ? 'bg-green-600 text-white' : 'bg-amber-400 text-slate-900'"
+                  :class="dockerInfo.buildx_available ? 'bg-green-600 text-white' : 'bg-amber-400 text-foreground'"
                 >
                   {{ dockerInfo.buildx_available ?"✓ 支持" :"✗ 不支持" }}
                 </span>
                 <small
                   v-if="dockerInfo.buildx_version"
-                  class="block text-slate-500 mt-1"
+                  class="block text-muted-foreground mt-1"
                 >
                   {{ dockerInfo.buildx_version }}
                 </small>
@@ -244,7 +244,7 @@
               </ul>
               <div
                 v-if="dockerInfo.builder_type === 'local'"
-                class="mt-2 text-sm text-slate-500"
+                class="mt-2 text-sm text-muted-foreground"
               >
                 <AppIcon  name="check-circle" class="text-green-600" />
                 当前模式：<strong>容器内编译（本地 Docker）</strong>
@@ -260,7 +260,7 @@
               <div
                 v-else-if="
                   dockerInfo.builder_type === 'remote' && dockerInfo.remote_host"
-                class="mt-2 text-sm text-slate-500"
+                class="mt-2 text-sm text-muted-foreground"
               >
                 <AppIcon  name="check-circle" class="text-green-600" />
                 当前模式：<strong>{{ getCurrentBuildMode() }}</strong> ({{
@@ -282,57 +282,33 @@
     </div>
 
     <!-- 容器和镜像 Tab 管理 -->
-    <div class="rounded-lg border border-slate-200 bg-white shadow-sm">
-      <div class="border-b border-slate-200 bg-slate-50 px-4 py-3 bg-white py-0">
-        <ul class="docker-tabs">
-          <li class="docker-tabs__item">
-            <button
-              class="docker-tab"
-              :class="{ 'is-active': activeTab === 'containers' }"
-              @click="activeTab = 'containers'"
-              type="button"
-            >
-              <AppIcon  name="cubes" /> 容器管理
-              <span v-if="containerTotal > 0" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-500 text-white ms-1">{{
-                containerTotal
-              }}</span>
-            </button>
-          </li>
-          <li class="docker-tabs__item">
-            <button
-              class="docker-tab"
-              :class="{ 'is-active': activeTab === 'images' }"
-              @click="activeTab = 'images'"
-              type="button"
-            >
-              <AppIcon  name="images" /> 镜像管理
-              <span v-if="imageTotal > 0" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-slate-500 text-white ms-1">{{
-                imageTotal
-              }}</span>
-            </button>
-          </li>
-        </ul>
+    <div class="rounded-lg border border-border bg-background shadow-sm">
+      <div class="border-b border-border bg-muted/50 px-4 py-3 bg-background py-0">
+        <UiTabs class="mb-4" v-model="activeTab" :items="[
+        { value: 'containers', label: '容器管理', icon: 'cubes', count: containerTotal },
+        { value: 'images', label: '镜像管理', icon: 'images', count: imageTotal }
+      ]" />
       </div>
 
       <!-- 容器 Tab -->
       <div v-show="activeTab === 'containers'" class="p-4 p-0">
         <!-- 搜索和操作栏 -->
         <div
-          class="flex flex-col gap-2 border-b border-slate-200 bg-slate-50/70 p-3 lg:flex-row lg:items-center lg:justify-between"
+          class="flex flex-col gap-2 border-b border-border bg-slate-50/70 p-3 lg:flex-row lg:items-center lg:justify-between"
         >
           <div class="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
             <div class="relative w-full sm:max-w-xs">
-              <AppIcon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
+              <AppIcon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <UiInput
                 type="text"
-                class="h-9 w-full rounded-md border border-slate-200 bg-white py-1 pl-9 pr-3 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-50"
+                class="h-9 w-full rounded-md border border-border bg-background py-1 pl-9 pr-3 text-sm text-foreground shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                 v-model="containerSearch"
                 placeholder="搜索容器名称/镜像..."
                 @input="filterContainers"
               />
             </div>
-            <select
-              class="h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            <UiNativeSelect
+              class="h-9 w-full rounded-md border border-border bg-background px-3 py-1 text-sm text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               v-model="containerStatusFilter"
               @change="filterContainers"
             >
@@ -340,8 +316,8 @@
               <option value="running">运行中</option>
               <option value="exited">已停止</option>
               <option value="paused">已暂停</option>
-            </select>
-            <small v-if="containerLastSync" class="whitespace-nowrap text-slate-500">
+            </UiNativeSelect>
+            <small v-if="containerLastSync" class="whitespace-nowrap text-muted-foreground">
               <AppIcon  name="clock" /> {{ formatTime(containerLastSync) }}
             </small>
           </div>
@@ -373,7 +349,7 @@
 
         <div
           v-else-if="containers.length === 0"
-          class="text-center text-slate-500 py-4"
+          class="text-center text-muted-foreground py-4"
         >
           <AppIcon  name="cube" />
           {{
@@ -397,18 +373,18 @@
           <TableBody>
             <TableRow v-for="c in containers" :key="c.id">
               <TableCell>
-                <code class="text-sm text-slate-900">{{ c.name }}</code>
+                <code class="text-sm text-foreground">{{ c.name }}</code>
               </TableCell>
               <TableCell class="max-w-xs">
-                <div class="truncate text-sm text-slate-500" :title="c.image">
+                <div class="truncate text-sm text-muted-foreground" :title="c.image">
                   {{ c.image }}
                 </div>
               </TableCell>
               <TableCell>
                 <Badge :variant="getStatusBadgeVariant(c.state)">{{ c.status }}</Badge>
               </TableCell>
-              <TableCell class="text-sm text-slate-600">{{ c.ports ||"-" }}</TableCell>
-              <TableCell class="whitespace-nowrap text-sm text-slate-500">{{ formatTime(c.created) }}</TableCell>
+              <TableCell class="text-sm text-muted-foreground">{{ c.ports ||"-" }}</TableCell>
+              <TableCell class="whitespace-nowrap text-sm text-muted-foreground">{{ formatTime(c.created) }}</TableCell>
               <TableCell class="text-end">
                 <div class="flex flex-wrap justify-end gap-1">
                   <Button v-if="c.state !== 'running'" variant="outline" size="sm" class="text-green-700" @click="startContainer(c)" title="启动">
@@ -435,7 +411,7 @@
         <PaginationBar
           v-if="containerTotalPages > 1"
           v-model:page="containerPage"
-          class="border-t border-slate-200 px-3 pb-3"
+          class="border-t border-border px-3 pb-3"
           :page-size="containerPageSize"
           :total="containerTotal"
           :total-pages="containerTotalPages"
@@ -447,29 +423,29 @@
       <div v-show="activeTab === 'images'" class="p-4 p-0">
         <!-- 搜索和操作栏 -->
         <div
-          class="flex flex-col gap-2 border-b border-slate-200 bg-slate-50/70 p-3 lg:flex-row lg:items-center lg:justify-between"
+          class="flex flex-col gap-2 border-b border-border bg-slate-50/70 p-3 lg:flex-row lg:items-center lg:justify-between"
         >
           <div class="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
             <div class="relative w-full sm:max-w-xs">
-              <AppIcon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
+              <AppIcon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <UiInput
                 type="text"
-                class="h-9 w-full rounded-md border border-slate-200 bg-white py-1 pl-9 pr-3 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-50"
+                class="h-9 w-full rounded-md border border-border bg-background py-1 pl-9 pr-3 text-sm text-foreground shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                 v-model="imageSearch"
                 placeholder="搜索镜像名称/标签..."
                 @input="filterImages"
               />
             </div>
-            <select
-              class="h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            <UiNativeSelect
+              class="h-9 w-full rounded-md border border-border bg-background px-3 py-1 text-sm text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               v-model="imageTagFilter"
               @change="filterImages"
             >
               <option value="">全部标签</option>
               <option value="latest">latest</option>
               <option value="none">&lt;none&gt;</option>
-            </select>
-            <small v-if="imageLastSync" class="whitespace-nowrap text-slate-500">
+            </UiNativeSelect>
+            <small v-if="imageLastSync" class="whitespace-nowrap text-muted-foreground">
               <AppIcon  name="clock" /> {{ formatTime(imageLastSync) }}
             </small>
           </div>
@@ -501,7 +477,7 @@
 
         <div
           v-else-if="images.length === 0"
-          class="text-center text-slate-500 py-4"
+          class="text-center text-muted-foreground py-4"
         >
           <AppIcon  name="box-open" />
           {{ imageSearch || imageTagFilter ?"未找到匹配的镜像" :"暂无镜像" }}
@@ -521,16 +497,16 @@
           <TableBody>
             <TableRow v-for="img in images" :key="img.id + img.tag">
               <TableCell>
-                <code class="text-sm text-slate-900">{{ img.repository ||"&lt;none&gt;" }}</code>
+                <code class="text-sm text-foreground">{{ img.repository ||"&lt;none&gt;" }}</code>
               </TableCell>
               <TableCell>
                 <Badge variant="info">{{ img.tag ||"&lt;none&gt;" }}</Badge>
               </TableCell>
               <TableCell>
-                <code class="text-xs text-slate-500">{{ img.id ? img.id.substring(7, 19) :"-" }}</code>
+                <code class="text-xs text-muted-foreground">{{ img.id ? img.id.substring(7, 19) :"-" }}</code>
               </TableCell>
-              <TableCell class="whitespace-nowrap text-sm text-slate-600">{{ formatBytes(img.size) }}</TableCell>
-              <TableCell class="whitespace-nowrap text-sm text-slate-500">{{ formatTime(img.created) }}</TableCell>
+              <TableCell class="whitespace-nowrap text-sm text-muted-foreground">{{ formatBytes(img.size) }}</TableCell>
+              <TableCell class="whitespace-nowrap text-sm text-muted-foreground">{{ formatTime(img.created) }}</TableCell>
               <TableCell class="text-end">
                 <Button variant="outline" size="sm" class="text-red-700" @click="deleteImage(img)" title="删除镜像">
                   <AppIcon name="trash" />
@@ -543,7 +519,7 @@
         <PaginationBar
           v-if="imageTotalPages > 1"
           v-model:page="imagePage"
-          class="border-t border-slate-200 px-3 pb-3"
+          class="border-t border-border px-3 pb-3"
           :page-size="imagePageSize"
           :total="imageTotal"
           :total-pages="imageTotalPages"
@@ -834,7 +810,7 @@ function formatTime(timeStr) {
 
 function getBuilderBadgeClass(type) {
   return (
-    { local:"bg-green-600 text-white", remote:"bg-blue-600 text-white", mock:"bg-amber-400 text-slate-900" }[type] ||"bg-slate-500 text-white"
+    { local:"bg-green-600 text-white", remote:"bg-primary text-primary-foreground", mock:"bg-amber-400 text-foreground" }[type] ||"bg-slate-500 text-white"
   );
 }
 
@@ -931,59 +907,6 @@ onMounted(() => {
   font-size: 0.9rem;
   color: #212529;
   font-weight: 600;
-}
-
-.docker-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  margin: 0;
-  padding: 0.25rem;
-  list-style: none;
-}
-
-.docker-tab {
-  display: inline-flex;
-  min-height: 2.5rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  border-radius: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  color: rgb(71 85 105);
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
-.docker-tab:hover {
-  background: rgb(241 245 249);
-  color: rgb(15 23 42);
-}
-
-.docker-tab.is-active {
-  background: rgb(37 99 235);
-  color: #fff;
-}
-
-/* 表格样式 */
-.docker-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.875rem;
-}
-
-.docker-table th {
-  font-weight: 600;
-  font-size: 0.85rem;
-  white-space: nowrap;
-  padding: 0.5rem;
-  color: rgb(51 65 85);
-}
-.docker-table td {
-  vertical-align: middle;
-  font-size: 0.9rem;
-  padding: 0.4rem 0.5rem;
-  border-top: 1px solid rgb(226 232 240);
 }
 
 </style>

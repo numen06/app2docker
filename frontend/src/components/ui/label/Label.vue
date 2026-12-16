@@ -1,6 +1,6 @@
 <template>
   <label
-    :class="cn('text-sm font-medium leading-none text-slate-700 peer-disabled:cursor-not-allowed peer-disabled:opacity-70', $attrs.class ?? '')"
+    :class="cn('text-sm font-medium leading-none text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70', $attrs.class ?? '')"
     v-bind="$attrs"
   >
     <slot />

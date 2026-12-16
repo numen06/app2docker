@@ -19,17 +19,17 @@
       <div
         v-for="role in roles"
         :key="role.role_id"
-        class="rounded-lg border border-slate-200 bg-slate-50/50 p-3"
+        class="rounded-lg border border-border bg-slate-50/50 p-3"
       >
         <div class="min-w-0">
-          <div class="font-medium text-slate-900">
+          <div class="font-medium text-foreground">
             {{ role.name }}
             <Badge v-if="isSystemRole(role.name)" variant="info" class="ml-2">系统角色</Badge>
           </div>
-          <p class="mt-1 text-sm text-slate-600">{{ role.description ||"—" }}</p>
-          <p class="mt-1 text-xs text-slate-500">权限 {{ role.permissions?.length || 0 }} 项</p>
+          <p class="mt-1 text-sm text-muted-foreground">{{ role.description ||"—" }}</p>
+          <p class="mt-1 text-xs text-muted-foreground">权限 {{ role.permissions?.length || 0 }} 项</p>
         </div>
-        <div class="mt-3 flex flex-wrap gap-2 border-t border-slate-200 pt-3">
+        <div class="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
           <Button variant="outline" size="sm" title="编辑" @click="editRole(role)">
             <AppIcon  name="edit" />
           </Button>
@@ -61,11 +61,11 @@
         </TableHeader>
         <TableBody>
           <TableRow v-for="role in roles" :key="role.role_id">
-            <TableCell class="font-medium text-slate-900">
+            <TableCell class="font-medium text-foreground">
               {{ role.name }}
               <Badge v-if="isSystemRole(role.name)" variant="info" class="ml-2">系统角色</Badge>
             </TableCell>
-            <TableCell class="text-slate-600">{{ role.description ||"—" }}</TableCell>
+            <TableCell class="text-muted-foreground">{{ role.description ||"—" }}</TableCell>
             <TableCell>
               <Badge>{{ role.permissions?.length || 0 }}</Badge>
             </TableCell>
@@ -96,20 +96,20 @@
     <!-- 创建/编辑 -->
     <BaseDialog v-model="formDialogOpen">
       <div
-        class="relative z-10 mx-auto flex max-h-[90vh] w-full max-w-[calc(100vw-1.5rem)] shrink-0 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl sm:max-w-2xl"
+        class="relative z-10 mx-auto flex max-h-[90vh] w-full max-w-[calc(100vw-1.5rem)] shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl sm:max-w-2xl"
         @click.stop
       >
-        <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-          <h3 class="text-lg font-semibold text-slate-900">
+        <div class="flex items-center justify-between border-b border-border px-4 py-3">
+          <h3 class="text-lg font-semibold text-foreground">
             {{ showCreateModal ?"创建角色" :"编辑角色" }}
           </h3>
-          <button
+          <UiButton variant="ghost" size="compact"
             type="button"
-            class="rounded-md p-2 text-slate-500 hover:bg-slate-100"
+            class="rounded-md p-2 text-muted-foreground hover:bg-muted"
             @click="closeModal"
           >
             <AppIcon  name="times" />
-          </button>
+          </UiButton>
         </div>
         <div class="overflow-y-auto px-4 py-4">
           <form class="space-y-4" @submit.prevent="saveRole">
@@ -130,49 +130,49 @@
             </div>
             <div class="space-y-2">
               <Label>描述</Label>
-              <textarea
+              <UiTextarea
                 v-model="form.description"
                 rows="2"
-                class="flex min-h-[80px] w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                class="flex min-h-[80px] w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 placeholder="角色描述"
               />
             </div>
             <div class="space-y-2">
               <Label>权限配置 <span class="text-red-500">*</span></Label>
               <div
-                class="max-h-80 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/50 p-3"
+                class="max-h-80 overflow-y-auto rounded-lg border border-border bg-slate-50/50 p-3"
               >
-                <label
+                <UiLabel
                   v-for="permission in availablePermissions"
                   :key="permission.permission_id"
                   class="mb-2 flex cursor-pointer items-start gap-2 text-sm"
                 >
-                  <input
+                  <UiCheckbox
                     v-model="form.permissions"
                     type="checkbox"
-                    class="mt-1 h-4 w-4 rounded border-slate-300"
+                    class="mt-1 h-4 w-4 rounded border-input"
                     :value="permission.code"
                   />
                   <span>
-                    <span class="font-medium text-slate-900">{{ permission.name }}</span>
-                    <span class="ml-2 text-slate-500">({{ permission.code }})</span>
+                    <span class="font-medium text-foreground">{{ permission.name }}</span>
+                    <span class="ml-2 text-muted-foreground">({{ permission.code }})</span>
                   </span>
-                </label>
+                </UiLabel>
                 <p
                   v-if="availablePermissions.length === 0"
-                  class="py-4 text-center text-sm text-slate-500"
+                  class="py-4 text-center text-sm text-muted-foreground"
                 >
                   暂无权限数据
                 </p>
               </div>
-              <p class="text-xs text-slate-500">
-                已选择 <strong class="text-slate-800">{{ form.permissions.length }}</strong> 个权限
+              <p class="text-xs text-muted-foreground">
+                已选择 <strong class="text-foreground">{{ form.permissions.length }}</strong> 个权限
               </p>
             </div>
             <AlertBanner :message="error" />
           </form>
         </div>
-        <div class="flex shrink-0 flex-col gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:justify-end flex-col-reverse">
+        <div class="flex shrink-0 flex-col gap-2 border-t border-border bg-muted/50 px-4 py-3 sm:flex-row sm:justify-end flex-col-reverse">
           <Button variant="outline" type="button" class="w-full sm:w-auto" @click="closeModal">取消</Button>
           <Button type="button" class="w-full sm:w-auto" @click="saveRole">保存</Button>
         </div>
@@ -182,38 +182,38 @@
     <!-- 查看权限 -->
     <BaseDialog v-model="showViewModal">
       <div
-        class="relative z-10 mx-auto flex w-full max-w-[calc(100vw-1.5rem)] shrink-0 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl sm:max-w-lg"
+        class="relative z-10 mx-auto flex w-full max-w-[calc(100vw-1.5rem)] shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl sm:max-w-lg"
         @click.stop
       >
-        <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-          <h3 class="text-lg font-semibold text-slate-900">
+        <div class="flex items-center justify-between border-b border-border px-4 py-3">
+          <h3 class="text-lg font-semibold text-foreground">
             角色权限 — {{ viewRole.name }}
           </h3>
-          <button
+          <UiButton variant="ghost" size="compact"
             type="button"
-            class="rounded-md p-2 text-slate-500 hover:bg-slate-100"
+            class="rounded-md p-2 text-muted-foreground hover:bg-muted"
             @click="showViewModal = false"
           >
             <AppIcon  name="times" />
-          </button>
+          </UiButton>
         </div>
         <div class="max-h-[60vh] overflow-y-auto px-4 py-4">
           <ul
             v-if="viewRole.permissions?.length"
-            class="divide-y divide-slate-100 rounded-lg border border-slate-200"
+            class="divide-y divide-border rounded-lg border border-border"
           >
             <li
               v-for="permCode in viewRole.permissions"
               :key="permCode"
               class="px-3 py-2 text-sm"
             >
-              <span class="font-medium text-slate-900">{{ getPermissionName(permCode) }}</span>
-              <span class="ml-2 text-slate-500">({{ permCode }})</span>
+              <span class="font-medium text-foreground">{{ getPermissionName(permCode) }}</span>
+              <span class="ml-2 text-muted-foreground">({{ permCode }})</span>
             </li>
           </ul>
           <EmptyState v-else message="该角色暂无权限" icon="shield-halved" />
         </div>
-        <div class="flex justify-end border-t border-slate-200 bg-slate-50 px-4 py-3">
+        <div class="flex justify-end border-t border-border bg-muted/50 px-4 py-3">
           <Button variant="outline" @click="showViewModal = false">关闭</Button>
         </div>
       </div>

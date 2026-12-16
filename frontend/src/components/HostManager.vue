@@ -1,7 +1,7 @@
 <template>
   <div class="host-manager-root">
   <div v-show="shouldShow && showList" class="host-manager-panel">
-    <div v-if="loading" class="py-12 text-center text-slate-500">
+    <div v-if="loading" class="py-12 text-center text-muted-foreground">
       <AppIcon  name="spinner" spin /> 加载中...
     </div>
     <EmptyState v-else-if="filteredHosts.length === 0" message="暂无 SSH 主机" icon="server" />
@@ -11,7 +11,7 @@
         :key="host.host_id"
         class="flex h-full min-h-[15rem] flex-col transition hover:shadow-md"
       >
-        <CardHeader class="space-y-2 border-b border-slate-100 pb-3">
+        <CardHeader class="space-y-2 border-b border-border pb-3">
           <div class="flex items-start justify-between gap-2">
             <CardTitle class="min-w-0 flex-1 truncate text-base">{{ host.name }}</CardTitle>
             <div class="host-card__tools flex shrink-0 flex-wrap justify-end gap-0">
@@ -49,31 +49,31 @@
             <Badge v-else variant="warning">未配置</Badge>
           </div>
           <p
-            class="min-h-0 text-sm text-slate-500 line-clamp-2"
+            class="min-h-0 text-sm text-muted-foreground line-clamp-2"
             :class="{ invisible: !host.description }"
           >{{ host.description }}</p>
         </CardHeader>
         <CardContent class="flex flex-1 flex-col space-y-3 p-4 text-sm">
-          <div class="flex items-start gap-2 text-slate-600">
-            <AppIcon  name="network-wired" class="mt-0.5 w-4 text-slate-400" />
+          <div class="flex items-start gap-2 text-muted-foreground">
+            <AppIcon  name="network-wired" class="mt-0.5 w-4 text-muted-foreground" />
             <div>
-              <div><strong>{{ host.host }}</strong><span class="text-slate-500">:{{ host.port }}</span></div>
-              <div class="mt-1 text-slate-500"><AppIcon  name="user" class="mr-1" />{{ host.username }}</div>
+              <div><strong>{{ host.host }}</strong><span class="text-muted-foreground">:{{ host.port }}</span></div>
+              <div class="mt-1 text-muted-foreground"><AppIcon  name="user" class="mr-1" />{{ host.username }}</div>
             </div>
           </div>
           <div>
-            <div v-if="host.checking_docker" class="text-slate-500"><AppIcon  name="spinner" spin /> 检测中...</div>
+            <div v-if="host.checking_docker" class="text-muted-foreground"><AppIcon  name="spinner" spin /> 检测中...</div>
             <template v-else>
               <Badge v-if="host.docker_available" variant="success" class="mb-1">
                 <AppIcon  name="docker" class="mr-1" />Docker 可用
               </Badge>
               <Badge v-else class="mb-1"><AppIcon  name="docker" class="mr-1" />Docker 不可用</Badge>
-              <p v-if="host.docker_version" class="text-xs text-slate-500">
+              <p v-if="host.docker_version" class="text-xs text-muted-foreground">
                 <AppIcon  name="info-circle" class="mr-1" />{{ host.docker_version }}
               </p>
             </template>
           </div>
-          <p class="mt-auto min-h-11 border-t border-slate-100 pt-2 text-xs text-slate-500">
+          <p class="mt-auto min-h-11 border-t border-border pt-2 text-xs text-muted-foreground">
             <AppIcon  name="clock" class="mr-1" />{{ formatTime(host.created_at) }}
           </p>
         </CardContent>
@@ -90,7 +90,7 @@
     >
       <form class="space-y-6" @submit.prevent="saveHost">
         <div>
-          <h4 class="mb-3 border-b border-slate-200 pb-2 text-sm font-semibold text-slate-600">
+          <h4 class="mb-3 border-b border-border pb-2 text-sm font-semibold text-muted-foreground">
             <AppIcon  name="server" class="mr-2" />主机信息
           </h4>
           <div class="grid gap-3 md:grid-cols-2">
@@ -114,27 +114,13 @@
         </div>
 
         <div>
-          <h4 class="mb-3 border-b border-slate-200 pb-2 text-sm font-semibold text-slate-600">
+          <h4 class="mb-3 border-b border-border pb-2 text-sm font-semibold text-muted-foreground">
             <AppIcon  name="key" class="mr-2" />SSH 认证配置
           </h4>
-          <div class="mb-4 inline-flex w-full rounded-lg border border-slate-200 bg-slate-50 p-1">
-            <button
-              type="button"
-              class="flex-1 rounded-md px-3 py-2 text-sm font-medium"
-              :class="authType === 'password' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600'"
-              @click="authType = 'password'"
-            >
-              <AppIcon  name="lock" class="mr-1" />密码认证
-            </button>
-            <button
-              type="button"
-              class="flex-1 rounded-md px-3 py-2 text-sm font-medium"
-              :class="authType === 'key' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600'"
-              @click="authType = 'key'"
-            >
-              <AppIcon  name="key" class="mr-1" />密钥认证
-            </button>
-          </div>
+          <UiTabs class="mb-4" v-model="authType" :items="[
+        { value: 'password', label: '密码认证', icon: 'lock' },
+        { value: 'key', label: '密钥认证', icon: 'key' }
+      ]" />
 
           <div v-if="authType === 'password'" class="grid gap-3 md:grid-cols-2">
             <div class="space-y-2">
@@ -144,7 +130,7 @@
             <div class="space-y-2">
               <Label>SSH 密码 <span class="text-red-600">*</span></Label>
               <Input v-model="hostForm.password" type="password" :required="!editingHost" />
-              <p v-if="editingHost?.has_password" class="text-xs text-slate-500">留空表示不修改密码</p>
+              <p v-if="editingHost?.has_password" class="text-xs text-muted-foreground">留空表示不修改密码</p>
             </div>
           </div>
 
@@ -155,9 +141,9 @@
             </div>
             <div class="space-y-2">
               <Label>SSH 私钥 <span class="text-red-600">*</span></Label>
-              <textarea
+              <UiTextarea
                 v-model="hostForm.private_key"
-                class="min-h-[100px] w-full rounded-md border border-slate-200 px-3 py-2 font-mono text-xs"
+                class="min-h-[100px] w-full rounded-md border border-border px-3 py-2 font-mono text-xs"
                 :required="!editingHost"
                 placeholder="-----BEGIN RSA PRIVATE KEY-----"
               />
@@ -168,7 +154,7 @@
             </div>
           </div>
 
-          <div class="mt-4 border-t border-slate-200 pt-4">
+          <div class="mt-4 border-t border-border pt-4">
             <Button type="button" variant="outline" size="sm" :disabled="testingConnectionForm" @click="testConnectionFromForm">
               <AppIcon v-if="testingConnectionForm"  name="spinner" spin />
               <AppIcon v-else  name="plug" />

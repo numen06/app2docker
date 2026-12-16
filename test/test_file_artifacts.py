@@ -150,3 +150,37 @@ def test_download_bundle_preserves_only_known_executables(tmp_path):
             for item in reader:
                 executable = project == GATEWAY and item.name in dict(files)
                 assert item.mode == (0o755 if executable else 0o644)
+
+
+def test_scoped_verify_and_redacted_history(tmp_path, monkeypatch):
+    import json
+    import pytest
+    from fastapi import HTTPException
+    from backend import ci_routes
+
+    spec, files = bundle()
+    spec.update(team_id="team", pipeline_id="pipe")
+    store = FileArtifacts(tmp_path)
+    key = store.archive(spec, stream(files))["id"]
+    pipeline = {"team_id": "team", "pipeline_id": "pipe"}
+
+    def lookup(request, pipeline_id, permission):
+        assert permission == "view" and pipeline_id == "pipe"
+        return pipeline
+
+    monkeypatch.setattr(ci_routes, "pipeline_for", lookup)
+    monkeypatch.setattr(ci_routes, "access", lambda p: store)
+    result = ci_routes.verify(None, "pipe", key)
+    assert json.loads(result.body) == dict(id=key, verified=True, files=len(store.get(key)["files"]), publishable=False)
+    (tmp_path / key / files[0][0]).write_bytes(b"changed")
+    with pytest.raises(HTTPException) as exc:
+        ci_routes.verify(None, "pipe", key)
+    assert exc.value.status_code == 409
+    pipeline["team_id"] = "other"
+    with pytest.raises(HTTPException) as exc:
+        ci_routes.verify(None, "pipe", key)
+    assert exc.value.status_code == 404
+    ci = dict(commit="e"*40, plan={"env": {"PRIVATE": "secret"}}, ref="dev")
+    assert ci_routes.history_fields({"task_config": {"ci": ci}}) == {
+        "ci": {"ref": "dev", "commit": ci["commit"]}}
+    assert not ci_routes.history_fields({})

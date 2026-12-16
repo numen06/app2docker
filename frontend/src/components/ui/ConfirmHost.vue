@@ -1,21 +1,21 @@
 <template>
-  <BaseDialog :model-value="!!pending" :z-index="3000" @update:model-value="onBackdropClose">
+  <BaseDialog :title="pending?.title || '确认'" :model-value="!!pending" :z-index="3000" @update:model-value="onBackdropClose">
     <div
-      class="relative z-10 mx-auto w-full max-w-md shrink-0 rounded-lg border border-slate-200 bg-white text-slate-900 shadow-xl"
+      class="relative z-10 mx-auto w-full max-w-md shrink-0 rounded-lg border border-border bg-background text-foreground shadow-xl"
       @click.stop
     >
-      <div class="border-b border-slate-200 px-4 py-3">
-        <h3 class="text-lg font-semibold text-slate-900">
+      <div class="border-b border-border px-4 py-3">
+        <h3 class="text-lg font-semibold text-foreground">
           {{ pending?.title ||"确认" }}
         </h3>
       </div>
       <div class="px-4 py-4">
-        <p class="whitespace-pre-wrap text-sm text-slate-700">
+        <p class="whitespace-pre-wrap text-sm text-foreground">
           {{ pending?.message }}
         </p>
       </div>
       <div
-        class="flex flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:justify-end"
+        class="flex flex-col-reverse gap-2 border-t border-border bg-muted/50 px-4 py-3 sm:flex-row sm:justify-end"
       >
         <Button variant="secondary" @click="resolveConfirm(false)">
           {{ pending?.cancelText ||"取消" }}

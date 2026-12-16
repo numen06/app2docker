@@ -19,7 +19,7 @@
         </Button>
       </template>
     </PageToolbar>
-    <div v-if="loading" class="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
+    <div v-if="loading" class="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
       <AppIcon  name="spinner" spin />
       加载中…
     </div>
@@ -29,15 +29,15 @@
       message="暂无数据源"
       icon="inbox"
     >
-      <p class="mt-2 text-xs text-slate-400">在镜像构建或流水线中验证 Git 仓库时可保存为数据源</p>
+      <p class="mt-2 text-xs text-muted-foreground">在镜像构建或流水线中验证 Git 仓库时可保存为数据源</p>
     </EmptyState>
     <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
       <div v-for="source in sources" :key="source.source_id">
-        <div class="rounded-lg border border-slate-200 bg-white shadow-sm h-full">
-          <div class="border-b border-slate-200 bg-slate-50 px-4 py-3 bg-white">
+        <div class="rounded-lg border border-border bg-background shadow-sm h-full">
+          <div class="border-b border-border bg-muted/50 px-4 py-3 bg-background">
             <div class="mb-2 min-w-0">
               <div class="flex flex-wrap items-center gap-1.5 mb-1">
-                <h5 class="text-base font-semibold text-slate-900 mb-0">
+                <h5 class="text-base font-semibold text-foreground mb-0">
                   <strong>{{ source.name }}</strong>
                 </h5>
                 <Badge :variant="source.scope === 'team' ? 'info' : 'default'">
@@ -52,11 +52,11 @@
               </div>
               <p
                 v-if="source.created_by_name"
-                class="text-slate-500 mb-0 text-xs break-words"
+                class="text-muted-foreground mb-0 text-xs break-words"
               >
                 创建者：{{ source.created_by_name }}
               </p>
-              <p class="text-slate-500 mb-0 mt-1 break-words" v-if="source.description" style="font-size: 0.9rem;">
+              <p class="text-muted-foreground mb-0 mt-1 break-words" v-if="source.description" style="font-size: 0.9rem;">
                 {{ source.description }}
               </p>
             </div>
@@ -101,50 +101,50 @@
               </Button>
             </div>
           </div>
-          
+
           <div class="p-4">
             <div class="mb-3">
               <div class="flex items-center mb-1">
-                <AppIcon  style="width: 18px;" name="code-branch" class="text-slate-500 mr-2" />
+                <AppIcon  style="width: 18px;" name="code-branch" class="text-muted-foreground mr-2" />
                 <small class="font-mono truncate" :title="source.git_url" style="font-size: 0.9rem;">
                   {{ formatGitUrl(source.git_url) }}
                 </small>
               </div>
             </div>
-            
+
             <div class="mb-3">
               <div class="flex items-center mb-1">
-                <AppIcon  style="width: 18px;" name="code-branch" class="text-slate-500 mr-2" />
-                <small class="text-slate-500">分支：{{ source.branches?.length || 0 }} 个</small>
+                <AppIcon  style="width: 18px;" name="code-branch" class="text-muted-foreground mr-2" />
+                <small class="text-muted-foreground">分支：{{ source.branches?.length || 0 }} 个</small>
               </div>
               <div class="flex items-center mb-1">
-                <AppIcon  style="width: 18px;" name="tag" class="text-slate-500 mr-2" />
-                <small class="text-slate-500">标签：{{ source.tags?.length || 0 }} 个</small>
+                <AppIcon  style="width: 18px;" name="tag" class="text-muted-foreground mr-2" />
+                <small class="text-muted-foreground">标签：{{ source.tags?.length || 0 }} 个</small>
               </div>
               <div v-if="source.default_branch" class="flex items-center mb-1">
                 <AppIcon  style="width: 18px;" name="check-circle" class="text-green-600 mr-2" />
-                <small class="text-slate-500">默认分支：{{ source.default_branch }}</small>
+                <small class="text-muted-foreground">默认分支：{{ source.default_branch }}</small>
               </div>
               <div class="flex items-center">
                 <AppIcon  style="width: 18px;" name="docker" class="text-sky-600 mr-2" />
-                <small class="text-slate-500">
+                <small class="text-muted-foreground">
                   Dockerfile：{{ (source.dockerfiles && Object.keys(source.dockerfiles).length) || 0 }} 个
                 </small>
               </div>
             </div>
-            
-            <div class="border-t border-slate-200 pt-2 mt-2">
-              <Button 
-                variant="outline" size="sm" class="w-full" 
+
+            <div class="border-t border-border pt-2 mt-2">
+              <Button
+                variant="outline" size="sm" class="w-full"
                 @click="manageDockerfiles(source)"
                 title="管理 Dockerfile"
               >
                 <AppIcon  name="docker" /> 管理 Dockerfile
               </Button>
             </div>
-            
-            <div class="border-t border-slate-200 pt-2 mt-2">
-              <div class="text-slate-500 text-sm">
+
+            <div class="border-t border-border pt-2 mt-2">
+              <div class="text-muted-foreground text-sm">
                 <div>创建时间：{{ formatDateTime(source.created_at) }}</div>
                 <div v-if="source.updated_at !== source.created_at">
                   更新时间：{{ formatDateTime(source.updated_at) }}
@@ -157,76 +157,75 @@
     </div>
 
     <!-- 创建/编辑数据源模态框 -->
-    <div v-if="showModal" class="data-source-dialog fixed inset-0 z-[2000] flex items-end justify-center overflow-y-auto bg-black/50 p-2 sm:items-center sm:p-4" @click.self="closeModal"
-      >
+    <UiDialog :model-value="showModal" @update:model-value="!$event && closeModal()" title="数据源">
       <div class="relative z-10 mx-auto w-full max-w-3xl">
-        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl" @click.stop>
-          <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h5 class="flex items-center gap-2 text-lg font-semibold text-slate-900">
+        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
+          <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+            <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground">
               {{ editingSource ? '编辑数据源' : '新建数据源' }}
             </h5>
-            <button type="button" class="rounded-md p-2 text-slate-500 hover:bg-slate-100" @click="closeModal"><AppIcon  name="times" /></button>
+            <UiButton variant="ghost" size="icon" aria-label="关闭" @click="closeModal"><AppIcon  name="times" /></UiButton>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4">
             <form @submit.prevent="saveSource">
               <div class="mb-3">
-                <label class="block text-sm font-medium text-slate-700">数据源名称 <span class="text-red-500">*</span></label>
-                <input 
-                  v-model="formData.name" 
-                  type="text" 
-                  class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400" 
+                <UiLabel class="block text-sm font-medium text-foreground">数据源名称 <span class="text-red-500">*</span></UiLabel>
+                <UiInput
+                  v-model="formData.name"
+                  type="text"
+
                   required
                   placeholder="例如：主项目仓库"
-                >
+                 />
               </div>
               <div class="mb-3">
-                <label class="block text-sm font-medium text-slate-700">描述</label>
-                <input 
-                  v-model="formData.description" 
-                  type="text" 
-                  class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                <UiLabel class="block text-sm font-medium text-foreground">描述</UiLabel>
+                <UiInput
+                  v-model="formData.description"
+                  type="text"
+
                   placeholder="数据源描述（可选）"
-                >
+                 />
               </div>
               <div v-if="teamStore.canManageTeam" class="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label class="block text-sm font-medium text-slate-700">数据源类型</label>
-                  <select
+                  <UiLabel class="block text-sm font-medium text-foreground">数据源类型</UiLabel>
+                  <UiNativeSelect
                     v-model="formData.scope"
-                    class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+
                     :disabled="!!editingSource && !teamStore.canManageTeam"
                     @change="onScopeChange"
                   >
                     <option value="personal">个人</option>
                     <option value="team">团队</option>
-                  </select>
-                  <small class="text-slate-500">个人源仅创建者可见；团队源可授权或团内公开</small>
+                  </UiNativeSelect>
+                  <small class="text-muted-foreground">个人源仅创建者可见；团队源可授权或团内公开</small>
                 </div>
                 <div v-if="formData.scope === 'team'">
-                  <label class="block text-sm font-medium text-slate-700">可见范围</label>
-                  <select
+                  <UiLabel class="block text-sm font-medium text-foreground">可见范围</UiLabel>
+                  <UiNativeSelect
                     v-model="formData.visibility"
-                    class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+
                   >
                     <option value="private">仅授权成员</option>
                     <option value="team_public">团内公开</option>
-                  </select>
+                  </UiNativeSelect>
                 </div>
               </div>
               <div class="mb-3">
-                <label class="block text-sm font-medium text-slate-700">Git 仓库地址 <span class="text-red-500">*</span></label>
+                <UiLabel class="block text-sm font-medium text-foreground">Git 仓库地址 <span class="text-red-500">*</span></UiLabel>
                 <div class="data-source-field-group flex w-full text-sm">
-                  <input 
-                    v-model="formData.git_url" 
-                    type="text" 
-                    class="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400" 
+                  <UiInput
+                    v-model="formData.git_url"
+                    type="text"
+
                     required
                     placeholder="https://github.com/user/repo.git"
                     :readonly="editingSource"
-                  >
-                  <Button 
-                    type="button" 
-                    variant="outline" size="sm" 
+                   />
+                  <Button
+                    type="button"
+                    variant="outline" size="sm"
                     @click="verifyAndSave"
                     :disabled="!formData.git_url || verifying"
                   >
@@ -235,7 +234,7 @@
                     {{ verifying ? '验证中...' : (editingSource && !isVerified ? '重新验证' : '验证仓库') }}
                   </Button>
                 </div>
-                <small class="text-slate-500">
+                <small class="text-muted-foreground">
                   <span v-if="editingSource">编辑模式下修改 Git 地址或认证信息需要重新验证</span>
                   <span v-else>新建数据源必须先验证 Git 仓库才能保存</span>
                 </small>
@@ -244,88 +243,88 @@
                 </div>
               </div>
               <div class="mb-3">
-                <div class="rounded-lg border border-slate-200 bg-white shadow-sm border-sky-300">
-                  <div class="border-b border-slate-200 bg-slate-50 px-4 py-3 bg-sky-500 text-white bg-opacity-10 py-2">
-                    <small class="text-slate-500">
+                <div class="rounded-lg border border-border bg-background shadow-sm border-sky-300">
+                  <div class="border-b border-border bg-muted/50 px-4 py-3 bg-sky-500 text-white bg-opacity-10 py-2">
+                    <small class="text-muted-foreground">
                       <AppIcon  name="lock" /> 认证信息（可选）
                     </small>
                   </div>
                   <div class="p-4 p-3">
                     <div class="grid grid-cols-1 gap-3 md:grid-cols-12 gap-2">
                       <div class="md:col-span-6">
-                        <label class="block text-sm font-medium text-slate-700">Git 用户名</label>
-                        <input 
-                          v-model="formData.username" 
-                          type="text" 
-                          class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                        <UiLabel class="block text-sm font-medium text-foreground">Git 用户名</UiLabel>
+                        <UiInput
+                          v-model="formData.username"
+                          type="text"
+
                           placeholder="username 或 token"
-                        >
+                         />
                       </div>
                       <div class="md:col-span-6">
-                        <label class="block text-sm font-medium text-slate-700">Git 密码/Token</label>
-                        <input 
-                          v-model="formData.password" 
-                          type="password" 
-                          class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                        <UiLabel class="block text-sm font-medium text-foreground">Git 密码/Token</UiLabel>
+                        <UiInput
+                          v-model="formData.password"
+                          type="password"
+
                           placeholder="password 或 access token"
-                        >
+                         />
                       </div>
                     </div>
-                    <div class="text-xs text-slate-500 text-sm mt-2">
-                      <AppIcon  name="info-circle" /> 
+                    <div class="text-xs text-muted-foreground text-sm mt-2">
+                      <AppIcon  name="info-circle" />
                       私有仓库需要认证信息。可以使用用户名密码或 Personal Access Token
                     </div>
                   </div>
                 </div>
               </div>
               <div v-if="formData.branches && formData.branches.length > 0" class="mb-3">
-                <label class="block text-sm font-medium text-slate-700">分支列表</label>
-                <div class="border rounded p-2 bg-slate-50" style="max-height: 150px; overflow-y: auto;">
+                <UiLabel class="block text-sm font-medium text-foreground">分支列表</UiLabel>
+                <div class="border rounded p-2 bg-muted/50" style="max-height: 150px; overflow-y: auto;">
                   <Badge v-for="branch in formData.branches" :key="branch" variant="default" class="mr-1 mb-1">
                     {{ branch }}
                   </Badge>
                 </div>
               </div>
               <div v-if="formData.tags && formData.tags.length > 0" class="mb-3">
-                <label class="block text-sm font-medium text-slate-700">标签列表</label>
-                <div class="border rounded p-2 bg-slate-50" style="max-height: 150px; overflow-y: auto;">
+                <UiLabel class="block text-sm font-medium text-foreground">标签列表</UiLabel>
+                <div class="border rounded p-2 bg-muted/50" style="max-height: 150px; overflow-y: auto;">
                   <Badge v-for="tag in formData.tags.slice(0, 20)" :key="tag" variant="info" class="mr-1 mb-1">
                     {{ tag }}
                   </Badge>
-                  <span v-if="formData.tags.length > 20" class="text-slate-500 text-sm">
+                  <span v-if="formData.tags.length > 20" class="text-muted-foreground text-sm">
                     ... 还有 {{ formData.tags.length - 20 }} 个标签
                   </span>
                 </div>
               </div>
               <div v-if="formData.branches && formData.branches.length > 0" class="mb-3">
-                <label class="block text-sm font-medium text-slate-700">默认分支</label>
-                <select 
-                  v-model="formData.default_branch" 
-                  class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                <UiLabel class="block text-sm font-medium text-foreground">默认分支</UiLabel>
+                <UiNativeSelect
+                  v-model="formData.default_branch"
+
                   :disabled="!isVerified && !editingSource"
                 >
                   <option value="">请选择默认分支</option>
                   <option v-for="branch in formData.branches" :key="branch" :value="branch">
                     {{ branch }}
                   </option>
-                </select>
-                <small class="text-slate-500">选择该数据源的默认分支</small>
+                </UiNativeSelect>
+                <small class="text-muted-foreground">选择该数据源的默认分支</small>
               </div>
               <div v-else-if="formData.default_branch" class="mb-3">
-                <label class="block text-sm font-medium text-slate-700">默认分支</label>
-                <input 
-                  :value="formData.default_branch" 
-                  type="text" 
-                  class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400" 
+                <UiLabel class="block text-sm font-medium text-foreground">默认分支</UiLabel>
+                <UiInput
+                  :value="formData.default_branch"
+                  type="text"
+
                   readonly
-                >
+                 />
               </div>
             </form>
           </div>
-          <div class="data-source-dialog-footer flex shrink-0 flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:justify-end">
+          <div class="data-source-dialog-footer flex shrink-0 flex-col-reverse gap-2 border-t border-border bg-muted/50 px-4 py-3 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" size="sm" class="w-full sm:w-auto" @click="closeModal">取消</Button>
-            <Button 
-              type="button" 
+            <Button
+              type="button"
               size="sm"
               class="w-full sm:w-auto"
               @click="saveSource"
@@ -337,48 +336,47 @@
           </div>
         </div>
       </div>
-    </div>
+    </UiDialog>
 <!-- Dockerfile 管理模态框 -->
-    <div v-if="showDockerfileModal && currentSource" class="data-source-dialog fixed inset-0 z-[2000] flex items-end justify-center overflow-y-auto bg-black/50 p-2 sm:items-center sm:p-4" @click.self="closeDockerfileModal"
-      >
+    <UiDialog v-if="currentSource" :model-value="showDockerfileModal" @update:model-value="!$event && closeDockerfileModal()" title="Dockerfile 列表">
       <div class="relative z-10 mx-auto w-full max-w-5xl">
-        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl" @click.stop>
-          <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h5 class="flex items-center gap-2 text-lg font-semibold text-slate-900">
+        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
+          <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+            <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground">
               <AppIcon  name="docker" /> Dockerfile 管理 - {{ currentSource.name }}
             </h5>
-            <button type="button" class="rounded-md p-2 text-slate-500 hover:bg-slate-100" @click="closeDockerfileModal"><AppIcon  name="times" /></button>
+            <UiButton variant="ghost" size="icon" aria-label="关闭" @click="closeDockerfileModal"><AppIcon  name="times" /></UiButton>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4" style="max-height: 70vh; overflow-y: auto;">
             <!-- 操作栏 -->
             <div class="data-source-dockerfile-toolbar grid grid-cols-1 gap-3 md:grid-cols-12 mb-4">
               <div class="md:col-span-5">
-                <label class="block text-sm font-medium text-slate-700 fw-semibold">
-                  <AppIcon  name="code-branch" class="text-slate-500 mr-1" /> 分支选择
-                </label>
-                <select 
-                  v-model="selectedBranch" 
-                  class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                <UiLabel class="block text-sm font-medium text-foreground fw-semibold">
+                  <AppIcon  name="code-branch" class="text-muted-foreground mr-1" /> 分支选择
+                </UiLabel>
+                <UiNativeSelect
+                  v-model="selectedBranch"
+
                   @change="onDockerfileBranchChanged"
                 >
                   <option value="">默认分支 ({{ currentSource.default_branch || 'main' }})</option>
                   <option v-for="branch in currentSource.branches || []" :key="branch" :value="branch">
                     {{ branch }}
                   </option>
-                </select>
-                <small class="text-slate-500 block mt-1">
+                </UiNativeSelect>
+                <small class="text-muted-foreground block mt-1">
                   <AppIcon  name="info-circle" /> 选择分支以查看该分支的 Dockerfile
                 </small>
               </div>
               <div class="md:col-span-4 flex items-end">
-                <div class="text-slate-500 text-sm">
+                <div class="text-muted-foreground text-sm">
                   <AppIcon  name="docker" class="text-sky-600 mr-1" />
                   <strong>{{ dockerfileList.length }}</strong> 个 Dockerfile
                 </div>
               </div>
               <div class="md:col-span-3 flex items-end gap-2">
-                <Button 
-                  variant="outline" size="sm" class="flex-1" 
+                <Button
+                  variant="outline" size="sm" class="flex-1"
                   @click="scanDockerfiles"
                   :disabled="scanningDockerfiles"
                   title="扫描 Dockerfile"
@@ -396,29 +394,29 @@
             <!-- Dockerfile 列表 -->
             <div v-if="loadingDockerfiles" class="text-center py-12">
               <AppIcon  name="spinner" spin />
-              <p class="text-slate-500 mt-2 mb-0">加载中...</p>
+              <p class="text-muted-foreground mt-2 mb-0">加载中...</p>
             </div>
-            <div v-else-if="dockerfileList.length === 0" class="text-center py-12 text-slate-500">
+            <div v-else-if="dockerfileList.length === 0" class="text-center py-12 text-muted-foreground">
               <AppIcon  name="docker" class="mb-3 opacity-50" />
               <p class="mb-2 fw-semibold">暂无 Dockerfile</p>
               <p class="text-sm mb-0">验证 Git 仓库时会自动扫描 Dockerfile，您也可以手动添加</p>
             </div>
             <div v-else class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               <div v-for="item in dockerfileList" :key="item.path" class="col-span-full">
-                <div class="rounded-lg border border-slate-200 bg-white shadow-sm">
+                <div class="rounded-lg border border-border bg-background shadow-sm">
                   <div class="p-4 p-3">
                     <div class="data-source-dockerfile-item flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start">
                       <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2 mb-2">
                           <AppIcon  name="docker" class="text-sky-600 mr-2 fs-5" />
                           <h6 class="mb-0 fw-semibold font-mono break-all text-sm">{{ item.path }}</h6>
-                          <Badge v-if="item.hasChanges || item.originalContent === ''" 
-                                variant="warning" class="ml-2 text-slate-900" 
+                          <Badge v-if="item.hasChanges || item.originalContent === ''"
+                                variant="warning" class="ml-2 text-foreground"
                                 title="有未提交的更改">
                             <AppIcon  name="exclamation-circle" /> 未提交
                           </Badge>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2 text-slate-500 text-sm sm:gap-3">
+                        <div class="flex flex-wrap items-center gap-2 text-muted-foreground text-sm sm:gap-3">
                           <span>
                             <AppIcon  name="file-lines" class="mr-1" />
                             {{ item.lineCount }} 行
@@ -438,16 +436,16 @@
                         </div>
                       </div>
                       <div class="flex w-full shrink-0 gap-1 sm:ml-3 sm:w-auto">
-                        <Button 
+                        <Button
                           variant="outline" size="sm"
                           class="flex-1 sm:flex-none"
-                          @click="editDockerfile(item.path, item.content)" 
+                          @click="editDockerfile(item.path, item.content)"
                           title="编辑 Dockerfile"
                         >
                           <AppIcon  name="edit" />
                           <span class="hidden md:inline ml-1">编辑</span>
                         </Button>
-                        <Button 
+                        <Button
                           v-if="item.hasChanges || item.originalContent === ''"
                           variant="outline" size="sm"
                           class="flex-1 sm:flex-none"
@@ -457,10 +455,10 @@
                           <AppIcon  name="code-branch" />
                           <span class="hidden md:inline ml-1">提交</span>
                         </Button>
-                        <Button 
+                        <Button
                           variant="destructive" size="sm"
                           class="flex-1 sm:flex-none"
-                          @click="deleteDockerfile(item.path)" 
+                          @click="deleteDockerfile(item.path)"
                           title="删除 Dockerfile"
                         >
                           <AppIcon  name="trash" />
@@ -475,33 +473,32 @@
           </div>
         </div>
       </div>
-    </div>
+    </UiDialog>
 <!-- Dockerfile 编辑器模态框 -->
-    <div v-if="showDockerfileEditor && currentSource" class="data-source-dialog fixed inset-0 z-[2000] flex items-end justify-center overflow-y-auto bg-black/50 p-2 sm:items-center sm:p-4" @click.self="closeDockerfileEditor"
-      >
+    <UiDialog v-if="currentSource" :model-value="showDockerfileEditor" @update:model-value="!$event && closeDockerfileEditor()" title="编辑 Dockerfile">
       <div class="relative z-10 mx-auto w-full max-w-5xl">
-        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl" @click.stop>
-          <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h5 class="flex items-center gap-2 text-lg font-semibold text-slate-900">
+        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
+          <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+            <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground">
               <AppIcon  name="docker" /> {{ editingDockerfilePath ? '编辑' : '新建' }} Dockerfile
             </h5>
-            <button type="button" class="rounded-md p-2 text-slate-500 hover:bg-slate-100" @click="closeDockerfileEditor"><AppIcon  name="times" /></button>
+            <UiButton variant="ghost" size="icon" aria-label="关闭" @click="closeDockerfileEditor"><AppIcon  name="times" /></UiButton>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4" style="max-height: 70vh; overflow-y: auto;">
             <div class="mb-3">
-              <label class="block text-sm font-medium text-slate-700">Dockerfile 路径 <span class="text-red-500">*</span></label>
-              <input 
-                v-model="dockerfileForm.path" 
-                type="text" 
-                class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+              <UiLabel class="block text-sm font-medium text-foreground">Dockerfile 路径 <span class="text-red-500">*</span></UiLabel>
+              <UiInput
+                v-model="dockerfileForm.path"
+                type="text"
+
                 :readonly="!!editingDockerfilePath"
                 placeholder="Dockerfile 或 Dockerfile.prod"
                 required
-              >
-              <small class="text-slate-500">相对路径，如：Dockerfile、Dockerfile.prod、docker/Dockerfile</small>
+               />
+              <small class="text-muted-foreground">相对路径，如：Dockerfile、Dockerfile.prod、docker/Dockerfile</small>
             </div>
             <div class="mb-3">
-              <label class="block text-sm font-medium text-slate-700">内容 <span class="text-red-500">*</span></label>
+              <UiLabel class="block text-sm font-medium text-foreground">内容 <span class="text-red-500">*</span></UiLabel>
               <codemirror
                 v-model="dockerfileForm.content"
                 :style="{ height: '400px', fontSize: '13px' }"
@@ -513,7 +510,7 @@
               />
             </div>
           </div>
-          <div class="data-source-dialog-footer flex shrink-0 flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:justify-end">
+          <div class="data-source-dialog-footer flex shrink-0 flex-col-reverse gap-2 border-t border-border bg-muted/50 px-4 py-3 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" size="sm" class="w-full sm:w-auto" @click="closeDockerfileEditor">取消</Button>
             <Button type="button" size="sm" class="w-full sm:w-auto" @click="saveDockerfile">
               <AppIcon  name="save" /> 保存
@@ -521,61 +518,60 @@
           </div>
         </div>
       </div>
-    </div>
+    </UiDialog>
 <!-- 提交 Dockerfile 模态框 -->
-    <div v-if="showCommitModal && currentSource" class="data-source-dialog fixed inset-0 z-[2000] flex items-end justify-center overflow-y-auto bg-black/50 p-2 sm:items-center sm:p-4" @click.self="closeCommitModal"
-      >
+    <UiDialog v-if="currentSource" :model-value="showCommitModal" @update:model-value="!$event && closeCommitModal()" title="提交更改">
       <div class="relative z-10 mx-auto w-full max-w-lg">
-        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl" @click.stop>
-          <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h5 class="flex items-center gap-2 text-lg font-semibold text-slate-900">
+        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
+          <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+            <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground">
               <AppIcon  name="code-branch" /> 提交 Dockerfile 到 Git 仓库
             </h5>
-            <button type="button" class="rounded-md p-2 text-slate-500 hover:bg-slate-100" @click="closeCommitModal"><AppIcon  name="times" /></button>
+            <UiButton variant="ghost" size="icon" aria-label="关闭" @click="closeCommitModal"><AppIcon  name="times" /></UiButton>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4">
             <div class="mb-3">
-              <label class="block text-sm font-medium text-slate-700">Dockerfile 路径</label>
-              <input 
-                :value="committingDockerfilePath" 
-                type="text" 
-                class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400" 
+              <UiLabel class="block text-sm font-medium text-foreground">Dockerfile 路径</UiLabel>
+              <UiInput
+                :value="committingDockerfilePath"
+                type="text"
+
                 readonly
-              >
+               />
             </div>
             <div class="mb-3">
-              <label class="block text-sm font-medium text-slate-700">目标分支 <span class="text-red-500">*</span></label>
-              <select 
-                v-model="commitForm.branch" 
-                class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+              <UiLabel class="block text-sm font-medium text-foreground">目标分支 <span class="text-red-500">*</span></UiLabel>
+              <UiNativeSelect
+                v-model="commitForm.branch"
+
                 required
               >
                 <option value="">请选择分支</option>
                 <option v-for="branch in currentSource.branches || []" :key="branch" :value="branch">
                   {{ branch }}
                 </option>
-              </select>
-              <small class="text-slate-500">选择要提交到的分支</small>
+              </UiNativeSelect>
+              <small class="text-muted-foreground">选择要提交到的分支</small>
             </div>
             <div class="mb-3">
-              <label class="block text-sm font-medium text-slate-700">提交信息</label>
-              <input 
-                v-model="commitForm.commitMessage" 
-                type="text" 
-                class="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+              <UiLabel class="block text-sm font-medium text-foreground">提交信息</UiLabel>
+              <UiInput
+                v-model="commitForm.commitMessage"
+                type="text"
+
                 placeholder="例如：Update Dockerfile"
-              >
-              <small class="text-slate-500">如果不填写，将使用默认提交信息</small>
+               />
+              <small class="text-muted-foreground">如果不填写，将使用默认提交信息</small>
             </div>
             <div class="rounded-md border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900 px-2 py-1 text-xs mb-0">
-              <AppIcon  name="info-circle" /> 
+              <AppIcon  name="info-circle" />
               <strong>提示：</strong>提交前会自动同步远程仓库，确保与远程保持一致。如有冲突，将使用本地版本。
             </div>
           </div>
-          <div class="data-source-dialog-footer flex shrink-0 flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:justify-end">
+          <div class="data-source-dialog-footer flex shrink-0 flex-col-reverse gap-2 border-t border-border bg-muted/50 px-4 py-3 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" size="sm" class="w-full sm:w-auto" @click="closeCommitModal">取消</Button>
-            <Button 
-              type="button" 
+            <Button
+              type="button"
               size="sm"
               class="w-full sm:w-auto"
               @click="commitDockerfile"
@@ -588,7 +584,7 @@
           </div>
         </div>
       </div>
-    </div>
+    </UiDialog>
 
   <ResourceMemberPermissionDialog
     v-model="permissionDialogOpen"
@@ -789,7 +785,7 @@ async function verifyAndSave() {
     toastError('请输入 Git 仓库地址')
     return
   }
-  
+
   verifying.value = true
   isVerified.value = false
   try {
@@ -801,20 +797,20 @@ async function verifyAndSave() {
       username: formData.value.username || undefined,
       password: formData.value.password || undefined
     })
-    
+
     if (res.data.success) {
       formData.value.branches = res.data.branches || []
       formData.value.tags = res.data.tags || []
       formData.value.default_branch = res.data.default_branch || ''
       formData.value.dockerfiles = res.data.dockerfiles || {}  // 保存扫描到的 Dockerfile
       isVerified.value = true  // 标记为已验证
-      
+
       // 如果有扫描到的 Dockerfile，提示用户
       if (res.data.dockerfiles && Object.keys(res.data.dockerfiles).length > 0) {
         const dockerfileCount = Object.keys(res.data.dockerfiles).length
         console.log(`✅ 扫描到 ${dockerfileCount} 个 Dockerfile:`, Object.keys(res.data.dockerfiles))
       }
-      
+
       // 如果没有设置名称，使用仓库名作为默认名称
       if (!formData.value.name) {
         const urlParts = formData.value.git_url.replace('.git', '').split('/')
@@ -838,16 +834,16 @@ async function saveSource() {
     toastError('请填写必填字段')
     return
   }
-  
+
   // 检查验证状态
   const isNewSource = !editingSource.value
   const gitUrlChanged = editingSource.value && editingSource.value.git_url !== formData.value.git_url
   const authChanged = editingSource.value && (
-    editingSource.value.username !== formData.value.username || 
+    editingSource.value.username !== formData.value.username ||
     (formData.value.password && formData.value.password !== '******')
   )
   const needsVerification = isNewSource || gitUrlChanged || authChanged || !isVerified.value
-  
+
   if (needsVerification) {
     // 需要验证，检查是否已验证
     if (!isVerified.value || formData.value.branches.length === 0) {
@@ -855,13 +851,13 @@ async function saveSource() {
       return
     }
   }
-  
+
   try {
     // 准备认证信息（如果密码是占位符，则不更新密码）
-    const password = (formData.value.password && formData.value.password !== '******') 
-      ? formData.value.password 
+    const password = (formData.value.password && formData.value.password !== '******')
+      ? formData.value.password
       : (editingSource.value ? undefined : formData.value.password)
-    
+
     const teamId = teamStore.activeTeamIdForApi
     if (!teamId) {
       toastError('请先选择团队')
@@ -928,7 +924,7 @@ async function refreshSource(source) {
   if (!(await showConfirm({ message: `确定要刷新数据源"${source.name}" 的分支和标签吗？` }))) {
     return
   }
-  
+
   refreshing.value = source.source_id
   try {
     // 调用 verify-git-repo API，传递 source_id 会自动更新数据源的缓存
@@ -938,7 +934,7 @@ async function refreshSource(source) {
       save_as_source: false,
       source_id: source.source_id  // 传递 source_id 会自动更新数据源的缓存（分支、标签、Dockerfile）
     })
-    
+
     if (res.data.success) {
       // 后端已经自动更新了数据源的缓存，这里只需要刷新列表即可
       toastSuccess('数据源刷新成功')
@@ -958,7 +954,7 @@ async function deleteSource(source) {
   if (!(await showConfirm({ message: `确定要删除数据源"${source.name}" 吗？`, danger: true }))) {
     return
   }
-  
+
   try {
     await axios.delete(`/api/git-sources/${source.source_id}`)
     toastSuccess('数据源已删除')
@@ -982,7 +978,7 @@ function formatDateTime(isoString) {
   const day = String(date.getDate()).padStart(2, '0')
   const hours = String(date.getHours()).padStart(2, '0')
   const minutes = String(date.getMinutes()).padStart(2, '0')
-  
+
   return `${year}-${month}-${day} ${hours}:${minutes}`
 }
 
@@ -999,18 +995,18 @@ async function loadDockerfiles(sourceId, preserveChanges = false) {
   try {
     const res = await axios.get(`/api/git-sources/${sourceId}/dockerfiles`)
     const dockerfiles = res.data.dockerfiles || {}
-    
+
     // 保留现有的新创建项（originalContent === '' 的项）
     const existingNewItems = dockerfileList.value.filter(item => item.originalContent === '')
     const existingNewPaths = new Set(existingNewItems.map(item => item.path))
-    
+
     // 如果 preserveChanges 为 true，保留现有的 hasChanges 状态
     if (preserveChanges) {
       const existingItems = dockerfileList.value.reduce((acc, item) => {
         acc[item.path] = item.hasChanges
         return acc
       }, {})
-      
+
       dockerfileList.value = Object.keys(dockerfiles).map(path => {
         // 如果是新创建的项，保留其状态
         if (existingNewPaths.has(path)) {
@@ -1053,7 +1049,7 @@ async function loadDockerfiles(sourceId, preserveChanges = false) {
         }
       })
     }
-    
+
     // 添加新创建但不在服务器列表中的项（可能还未保存）
     existingNewItems.forEach(item => {
       if (!dockerfiles[item.path]) {
@@ -1111,12 +1107,12 @@ async function saveDockerfile() {
 
   try {
     const isNew = !editingDockerfilePath.value // 判断是否是新建的
-    
+
     await axios.put(
       `/api/git-sources/${currentSource.value.source_id}/dockerfiles/${encodeURIComponent(dockerfileForm.value.path)}`,
       { content: dockerfileForm.value.content }
     )
-    
+
     // 更新本地列表中的内容，并检查是否有差异
     const dockerfileItem = dockerfileList.value.find(item => item.path === dockerfileForm.value.path)
     if (dockerfileItem) {
@@ -1137,7 +1133,7 @@ async function saveDockerfile() {
       }
       dockerfileList.value.push(newItem)
     }
-    
+
     toastSuccess('Dockerfile 保存成功')
     closeDockerfileEditor()
     // 刷新数据源列表以更新 Dockerfile 数量
@@ -1171,14 +1167,14 @@ async function scanDockerfiles() {
   if (!currentSource.value) {
     return
   }
-  
+
   const branch = selectedBranch.value || currentSource.value.default_branch || 'main'
   const branchText = branch ? `分支"${branch}"` : '默认分支'
-  
+
   if (!(await showConfirm({ message: `确定要扫描数据源"${currentSource.value.name}" 的 Dockerfile 吗？\n\n这将从 Git 仓库的 ${branchText} 扫描所有 Dockerfile。` }))) {
     return
   }
-  
+
   scanningDockerfiles.value = true
   try {
     // 调用验证接口，使用数据源的认证信息扫描 Dockerfile
@@ -1188,7 +1184,7 @@ async function scanDockerfiles() {
       source_id: currentSource.value.source_id,  // 使用数据源的认证信息
       branch: branch || undefined  // 指定分支
     })
-    
+
     if (res.data.success && res.data.dockerfiles) {
       // 更新扫描到的 Dockerfile
       const dockerfileCount = Object.keys(res.data.dockerfiles).length
@@ -1202,17 +1198,17 @@ async function scanDockerfiles() {
           acc[item.path] = item.originalContent
           return acc
         }, {})
-        
+
         for (const [dockerfile_path, content] of Object.entries(res.data.dockerfiles)) {
           await axios.put(
             `/api/git-sources/${currentSource.value.source_id}/dockerfiles/${encodeURIComponent(dockerfile_path)}`,
             { content: content }
           )
         }
-        
+
         // 刷新 Dockerfile 列表，保留更改状态
         await loadDockerfiles(currentSource.value.source_id, true)
-        
+
         // 恢复 hasChanges 状态
         dockerfileList.value.forEach(item => {
           if (existingChanges[item.path] !== undefined) {
@@ -1241,10 +1237,10 @@ async function onDockerfileBranchChanged() {
   if (!currentSource.value) {
     return
   }
-  
+
   // 清空列表
   dockerfileList.value = []
-  
+
   // 如果有选择分支，扫描该分支的 Dockerfile
   if (selectedBranch.value) {
     scanningDockerfiles.value = true
@@ -1255,7 +1251,7 @@ async function onDockerfileBranchChanged() {
         source_id: currentSource.value.source_id,
         branch: selectedBranch.value
       })
-      
+
       if (res.data.success && res.data.dockerfiles) {
         const dockerfiles = res.data.dockerfiles || {}
         dockerfileList.value = Object.keys(dockerfiles).map(path => ({
@@ -1303,11 +1299,11 @@ async function commitDockerfile() {
     toastError('请选择目标分支')
     return
   }
-  
+
   if (!currentSource.value || !committingDockerfilePath.value) {
     return
   }
-  
+
   committing.value = true
   try {
     const res = await axios.post(
@@ -1317,7 +1313,7 @@ async function commitDockerfile() {
         commit_message: commitForm.value.commitMessage || undefined
       }
     )
-    
+
     if (res.data.success) {
       if (res.data.no_changes) {
         toastInfo('没有更改需要提交')
@@ -1355,13 +1351,13 @@ async function commitDockerfile() {
 
 .data-source-panel :deep(.rounded-lg:hover) {
   transform: translateY(-2px);
-  box-shadow: 0 0.5rem 1rem rgb(15 23 42 / 0.08);
+  box-shadow: 0 0.5rem 1rem hsl(var(--foreground) / 0.08);
 }
 
 @media (max-width: 767px) {
   .data-source-panel :deep(.rounded-lg:hover) {
     transform: none;
-    box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+    box-shadow: 0 1px 2px hsl(var(--foreground) / 0.05);
   }
 
   .data-source-dockerfile-toolbar .flex.items-end {

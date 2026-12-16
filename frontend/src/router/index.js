@@ -7,7 +7,7 @@ import LoginPage from '@/components/LoginPage.vue'
 const LandingPage = () => import('@/components/LandingPage.vue')
 const RegisterPage = () => import('@/components/RegisterPage.vue')
 const CreateTeamOnboarding = () => import('@/components/CreateTeamOnboarding.vue')
-const AdminLayout = () => import('@/layouts/AdminLayout.vue')
+const WorkspaceLayout = () => import('@/layouts/WorkspaceLayout.vue')
 
 function isTeamAdmin(teamStore, teamId) {
   const m = teamStore.memberships.find((x) => x.team?.team_id === teamId)
@@ -50,7 +50,7 @@ const router = createRouter({
     {
       path: '/app/pipeline/new',
       name: 'pipeline-create',
-      component: AdminLayout,
+      component: WorkspaceLayout,
       meta: { requiresAuth: true },
     },
     {
@@ -63,19 +63,19 @@ const router = createRouter({
     {
       path: '/app/pipeline/:pipelineId/history',
       name: 'pipeline-history',
-      component: AdminLayout,
+      component: WorkspaceLayout,
       meta: { requiresAuth: true },
     },
     {
       path: '/app/pipeline/:pipelineId',
       name: 'pipeline-detail',
-      component: AdminLayout,
+      component: WorkspaceLayout,
       meta: { requiresAuth: true },
     },
     {
       path: '/app/:tab',
       name: 'admin',
-      component: AdminLayout,
+      component: WorkspaceLayout,
       meta: { requiresAuth: true },
     },
     {

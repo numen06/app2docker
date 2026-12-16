@@ -1,9 +1,9 @@
 <template>
-  <div class="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
+  <div class="flex min-h-screen items-center justify-center bg-muted/50 px-4 py-12">
     <Card class="w-full max-w-md shadow-lg shadow-slate-200/70">
       <CardHeader class="pb-4 text-center">
         <div class="mb-2 flex justify-center">
-          <AppIcon  name="box-open" class="text-4xl text-blue-600" />
+          <AppIcon  name="box-open" class="text-4xl text-primary" />
         </div>
         <CardTitle class="text-center">创建账号</CardTitle>
         <CardDescription>注册后即可登录控制台（用户名 ≥ 1，密码 ≥ 6 位）</CardDescription>
@@ -39,9 +39,9 @@
           </Button>
         </form>
       </CardContent>
-      <CardFooter class="flex-col gap-2 text-center text-sm text-slate-600">
+      <CardFooter class="flex-col gap-2 text-center text-sm text-muted-foreground">
         <span>已有账号？</span>
-        <RouterLink :to="loginLink" class="font-medium text-blue-600 hover:text-blue-700">去登录</RouterLink>
+        <RouterLink :to="loginLink" class="font-medium text-primary hover:text-primary">去登录</RouterLink>
       </CardFooter>
     </Card>
   </div>

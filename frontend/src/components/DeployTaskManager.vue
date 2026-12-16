@@ -26,7 +26,7 @@
     </PageToolbar>
 
     <div class="mb-2 flex flex-wrap items-center gap-2">
-      <span class="text-xs text-slate-500">快捷过滤</span>
+      <span class="text-xs text-muted-foreground">快捷过滤</span>
       <div class="flex flex-wrap gap-1" role="group" aria-label="任务类型过滤">
         <Button type="button" size="sm" :variant="taskTypeFilter === 'all' ? 'default' : 'outline'" @click="filterByType('all')" title="全部类型">全部类型</Button>
         <Button type="button" size="sm" :variant="taskTypeFilter === 'agent' ? 'default' : 'outline'" @click="filterByType('agent')" title="Agent">Agent</Button>
@@ -35,7 +35,7 @@
       </div>
     </div>
 
-    <div v-if="loading" class="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
+    <div v-if="loading" class="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
       <AppIcon  name="spinner" spin />
       加载中…
     </div>
@@ -47,14 +47,14 @@
         <div
           v-for="task in filteredTasks"
           :key="`mobile-${task.task_id}`"
-          class="rounded-lg border border-slate-200 bg-slate-50/50 p-3"
+          class="rounded-lg border border-border bg-slate-50/50 p-3"
         >
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div class="min-w-0 flex-1">
-              <div class="font-medium text-slate-900">
+              <div class="font-medium text-foreground">
                 {{ task.app_name || task.config?.app?.name ||"-" }}
               </div>
-              <code class="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">
+              <code class="mt-1 inline-block rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                 {{ task.task_id.substring(0, 8) }}
               </code>
             </div>
@@ -71,13 +71,13 @@
               {{ target.name || target.host_name ||"-" }}
             </Badge>
           </div>
-          <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-slate-600">
+          <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <dt>创建</dt>
             <dd>{{ formatTime(task.created_at) }}</dd>
             <dt>最后触发</dt>
             <dd>
               {{ formatTime(task.last_executed_at) ||"—" }}
-              <span v-if="task.status?.trigger_source" class="ml-1 text-slate-500">
+              <span v-if="task.status?.trigger_source" class="ml-1 text-muted-foreground">
                 <span v-if="task.status.trigger_source === 'webhook'">Webhook</span>
                 <span v-else-if="task.status.trigger_source === 'manual'">手动</span>
                 <span v-else-if="task.status.trigger_source === 'cron'">定时</span>
@@ -85,7 +85,7 @@
               </span>
             </dd>
           </dl>
-          <div class="mt-3 flex flex-wrap gap-2 border-t border-slate-200 pt-3">
+          <div class="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
             <Button variant="outline" size="sm" @click="viewTask(task)" title="查看详情">
               <AppIcon  name="eye" />
             </Button>
@@ -148,7 +148,7 @@
       <TableBody>
         <TableRow v-for="task in filteredTasks" :key="task.task_id">
           <TableCell>
-            <code class="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{{ task.task_id.substring(0, 8) }}</code>
+            <code class="rounded bg-muted px-1.5 py-0.5 text-xs">{{ task.task_id.substring(0, 8) }}</code>
           </TableCell>
           <TableCell>{{ task.app_name || task.config?.app?.name ||"-" }}</TableCell>
           <TableCell>
@@ -164,15 +164,15 @@
               <AppIcon  name="external-link-alt" />
             </Button>
           </TableCell>
-          <TableCell class="whitespace-nowrap text-sm text-slate-600">{{ formatTime(task.created_at) }}</TableCell>
+          <TableCell class="whitespace-nowrap text-sm text-muted-foreground">{{ formatTime(task.created_at) }}</TableCell>
           <TableCell>
             <div class="flex flex-col">
               <span class="text-sm">{{ formatTime(task.last_executed_at) ||"-" }}</span>
-              <span v-if="task.status?.trigger_source" class="text-xs text-slate-500">
+              <span v-if="task.status?.trigger_source" class="text-xs text-muted-foreground">
                 <span v-if="task.status.trigger_source === 'webhook'"><AppIcon  name="link" class="text-green-600 mr-1" /> Webhook</span>
-                <span v-else-if="task.status.trigger_source === 'manual'"><AppIcon  name="user" class="text-blue-600 mr-1" /> 手动</span>
+                <span v-else-if="task.status.trigger_source === 'manual'"><AppIcon  name="user" class="text-primary mr-1" /> 手动</span>
                 <span v-else-if="task.status.trigger_source === 'cron'"><AppIcon  name="clock" class="text-amber-600 mr-1" /> 定时</span>
-                <span v-else><AppIcon  name="question-circle" class="text-slate-400 mr-1" />{{ task.status.trigger_source }}</span>
+                <span v-else><AppIcon  name="question-circle" class="text-muted-foreground mr-1" />{{ task.status.trigger_source }}</span>
               </span>
             </div>
           </TableCell>
@@ -251,9 +251,9 @@
             </div>
 
             <!-- 统一部署配置 -->
-            <div class="mb-3 rounded-lg border border-slate-200 bg-white">
-              <div class="border-b border-slate-200 bg-slate-50 px-4 py-3">
-                <h6 class="text-sm font-semibold text-slate-900">
+            <div class="mb-3 rounded-lg border border-border bg-background">
+              <div class="border-b border-border bg-muted/50 px-4 py-3">
+                <h6 class="text-sm font-semibold text-foreground">
                   <AppIcon  name="cogs" class="mr-2" />
                   部署配置（统一配置，适用于所有目标主机）
                 </h6>
@@ -262,7 +262,7 @@
                 <div class="mb-3">
                   <Label>发布通道 <span class="text-red-500">*</span></Label>
                   <div class="flex w-full flex-wrap gap-2" role="group">
-                    <input
+                    <UiCheckbox
                       v-if="canUseCreateChannel('agent')"
                       type="radio"
                       class="choice-input"
@@ -270,14 +270,14 @@
                       v-model="simpleForm.deployChannel"
                       value="agent"
                     />
-                    <label
+                    <UiLabel
                       v-if="canUseCreateChannel('agent')"
-                      class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                      class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                       for="channel-agent"
                     >
                       Agent 发布
-                    </label>
-                    <input
+                    </UiLabel>
+                    <UiCheckbox
                       v-if="canUseCreateChannel('ssh')"
                       type="radio"
                       class="choice-input"
@@ -285,14 +285,14 @@
                       v-model="simpleForm.deployChannel"
                       value="ssh"
                     />
-                    <label
+                    <UiLabel
                       v-if="canUseCreateChannel('ssh')"
-                      class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                      class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                       for="channel-ssh"
                     >
                       SSH 发布
-                    </label>
-                    <input
+                    </UiLabel>
+                    <UiCheckbox
                       v-if="canUseCreateChannel('portainer')"
                       type="radio"
                       class="choice-input"
@@ -300,20 +300,20 @@
                       v-model="simpleForm.deployChannel"
                       value="portainer"
                     />
-                    <label
+                    <UiLabel
                       v-if="canUseCreateChannel('portainer')"
-                      class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                      class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                       for="channel-portainer"
                     >
                       Portainer 发布
-                    </label>
+                    </UiLabel>
                   </div>
                 </div>
 
                 <div v-if="simpleForm.deployChannel !== 'portainer'" class="mb-3">
                   <Label>部署方式 <span class="text-red-500">*</span></Label>
                   <div class="flex w-full flex-wrap gap-2" role="group">
-                    <input
+                    <UiCheckbox
                       type="radio"
                       class="choice-input"
                       id="deploy-run"
@@ -321,31 +321,31 @@
                       value="docker_run"
                       checked
                     />
-                    <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50" for="deploy-run">
+                    <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50" for="deploy-run">
                       <AppIcon  name="terminal" class="mr-1" /> Docker Run
-                    </label>
+                    </UiLabel>
 
-                    <input
+                    <UiCheckbox
                       type="radio"
                       class="choice-input"
                       id="deploy-compose"
                       v-model="simpleForm.deployMode"
                       value="docker_compose"
                     />
-                    <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50" for="deploy-compose">
+                    <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50" for="deploy-compose">
                       <AppIcon  name="layer-group" class="mr-1" /> Docker Compose
-                    </label>
+                    </UiLabel>
 
-                    <input
+                    <UiCheckbox
                       type="radio"
                       class="choice-input"
                       id="deploy-multi-step"
                       v-model="simpleForm.deployMode"
                       value="multi_step"
                     />
-                    <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50" for="deploy-multi-step">
+                    <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50" for="deploy-multi-step">
                       <AppIcon  name="list-ol" class="mr-1" /> 多步骤
-                    </label>
+                    </UiLabel>
                   </div>
                 </div>
 
@@ -353,12 +353,12 @@
                 <!-- Docker Run 命令输入 -->
                 <div v-if="simpleForm.deployMode === 'docker_run'" class="mb-3">
                   <Label>Docker Run 命令 <span class="text-red-500">*</span></Label>
-                  <textarea
+                  <UiTextarea
                     v-model="simpleForm.runCommand"
-                    class="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-mono shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                    class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-mono shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     rows="6"
                     placeholder="-d --name my-app -p 8000:8000 registry.cn-hangzhou.aliyuncs.com/namespace/app:tag"
-                  ></textarea>
+                  ></UiTextarea>
                 </div>
 
                 <!-- Docker Compose 模式选择 -->
@@ -370,7 +370,7 @@
                 >
                   <Label>Compose 部署模式 <span class="text-red-500">*</span></Label>
                   <div class="flex w-full flex-wrap gap-2" role="group">
-                    <input
+                    <UiCheckbox
                       type="radio"
                       class="choice-input"
                       id="compose-mode-compose"
@@ -378,7 +378,7 @@
                       value="docker-compose"
                       :disabled="!isComposeModeSupported('docker-compose')"
                     />
-                    <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                    <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                       :class="{
                         disabled: !isComposeModeSupported('docker-compose'),
                       }"
@@ -389,9 +389,9 @@
                           : ''"
                     >
                       <AppIcon  name="layer-group" class="mr-1" /> docker-compose
-                    </label>
+                    </UiLabel>
 
-                    <input
+                    <UiCheckbox
                       type="radio"
                       class="choice-input"
                       id="compose-mode-stack"
@@ -399,7 +399,7 @@
                       value="docker-stack"
                       :disabled="!isComposeModeSupported('docker-stack')"
                     />
-                    <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                    <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                       :class="{
                         disabled: !isComposeModeSupported('docker-stack'),
                       }"
@@ -410,7 +410,7 @@
                           : ''"
                     >
                       <AppIcon  name="server" class="mr-1" /> docker stack deploy
-                    </label>
+                    </UiLabel>
                   </div>
                   <small
                     v-if="
@@ -432,26 +432,26 @@
                   <div v-if="simpleForm.deployChannel === 'portainer'" class="mb-2">
                     <Label>Stack 部署策略</Label>
                     <div class="flex w-full flex-wrap gap-2" role="group">
-                      <input
+                      <UiCheckbox
                         type="radio"
                         class="choice-input"
                         id="stack-create"
                         v-model="simpleForm.stackStrategy"
                         value="create_new"
                       />
-                      <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50" for="stack-create">
+                      <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50" for="stack-create">
                         创建新 Stack
-                      </label>
-                      <input
+                      </UiLabel>
+                      <UiCheckbox
                         type="radio"
                         class="choice-input"
                         id="stack-update"
                         v-model="simpleForm.stackStrategy"
                         value="update_existing"
                       />
-                      <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50" for="stack-update">
+                      <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50" for="stack-update">
                         更新已有 Stack
-                      </label>
+                      </UiLabel>
                     </div>
                     <div
                       v-if="simpleForm.stackStrategy === 'update_existing'"
@@ -484,12 +484,12 @@
                         >
                           <AppIcon
                             v-if="loadingStacks"
-                            
+
                            name="spinner" spin />
                           <AppIcon v-else  name="sync-alt" />
                         </Button>
                       </div>
-                      <small class="text-slate-500 block mt-1">
+                      <small class="text-muted-foreground block mt-1">
                         <span v-if="!simpleForm.portainerTargetHost">
                           请先选择 Portainer 目标主机
                         </span>
@@ -507,31 +507,31 @@
                   </div>
                   <Label v-if="simpleForm.deployChannel !== 'portainer'">重新发布策略</Label>
                   <div class="flex w-full flex-wrap gap-2" role="group">
-                    <input
+                    <UiCheckbox
                       type="radio"
                       class="choice-input"
                       id="redeploy-strategy-remove"
                       v-model="simpleForm.redeployStrategy"
                       value="remove_and_redeploy"
                     />
-                    <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                    <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                       for="redeploy-strategy-remove"
                     >
                       <AppIcon  name="trash-alt" class="mr-1" /> 删除后重新部署
-                    </label>
+                    </UiLabel>
 
-                    <input
+                    <UiCheckbox
                       type="radio"
                       class="choice-input"
                       id="redeploy-strategy-update"
                       v-model="simpleForm.redeployStrategy"
                       value="update_existing"
                     />
-                    <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                    <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                       for="redeploy-strategy-update"
                     >
                       <AppIcon  name="sync-alt" class="mr-1" /> 直接更新
-                    </label>
+                    </UiLabel>
                   </div>
                 </div>
 
@@ -564,12 +564,12 @@
                 >
                   <Label>docker-compose.yml 内容
                     <span class="text-red-500">*</span></Label>
-                  <textarea
+                  <UiTextarea
                     v-model="simpleForm.composeContent"
-                    class="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-mono shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                    class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-mono shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     rows="15"
                     placeholder="version: '3.8'&#10;services:&#10;  app:&#10;    image: registry.cn-hangzhou.aliyuncs.com/namespace/app:tag&#10;    ports:&#10;      - '8000:8000'"
-                  ></textarea>
+                  ></UiTextarea>
                 </div>
 
                 <!-- 多步骤配置 -->
@@ -601,7 +601,7 @@
                     <div
                       v-for="(step, index) in simpleForm.steps"
                       :key="index"
-                      class="mb-2 rounded-lg border border-slate-200 p-4"
+                      class="mb-2 rounded-lg border border-border p-4"
                       :class="{ 'border-blue-300': step.name || step.command }"
                     >
                       <div class="p-4">
@@ -614,10 +614,10 @@
                               style="min-width: 60px"
                               >步骤 {{ index + 1 }}</span
                             >
-                            <span v-if="step.name" class="text-slate-500 text-sm">{{
+                            <span v-if="step.name" class="text-muted-foreground text-sm">{{
                               step.name
                             }}</span>
-                            <span v-else class="text-slate-500 text-sm fst-italic"
+                            <span v-else class="text-muted-foreground text-sm fst-italic"
                               >未命名步骤</span
                             >
                           </div>
@@ -660,12 +660,12 @@
                         </div>
                         <div>
                           <Label class="mb-1 text-xs">执行命令</Label>
-                          <textarea
+                          <UiTextarea
                             v-model="step.command"
-                            class="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-mono shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 text-xs"
+                            class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-mono shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-xs"
                             rows="4"
                             placeholder="docker stop my-app || true&#10;或&#10;docker pull registry.cn-hangzhou.aliyuncs.com/namespace/app:latest"
-                          ></textarea>
+                          ></UiTextarea>
                         </div>
                       </div>
                     </div>
@@ -674,16 +674,16 @@
 
                 <div v-if="simpleForm.deployChannel !== 'portainer'" class="mb-0">
                   <div class="flex items-center gap-2">
-                    <input
-                      class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    <UiCheckbox
+
                       type="checkbox"
                       id="redeploySwitch"
                       v-model="simpleForm.redeploy"
                     />
-                    <label class="text-sm text-slate-700" for="redeploySwitch">
+                    <UiLabel class="text-sm text-foreground" for="redeploySwitch">
                       <AppIcon  name="redo" class="mr-1" />
                       重新发布（如果主机上已存在，先停止并删除）
-                    </label>
+                    </UiLabel>
                   </div>
                 </div>
               </div>
@@ -699,17 +699,17 @@
                 <span
                   v-for="entry in selectedHostEntries('simple')"
                   :key="entry.id"
-                  class="inline-flex max-w-full items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-sm text-blue-800"
+                  class="inline-flex max-w-full items-center gap-1 rounded-md border border-blue-200 bg-primary/5 px-2 py-1 text-sm text-blue-800"
                 >
                   <span class="break-all">{{ entry.name }}</span>
-                  <button
+                  <UiButton variant="ghost" size="compact"
                     type="button"
-                    class="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded text-blue-600 hover:bg-blue-100"
+                    class="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded text-primary hover:bg-blue-100"
                     :aria-label="`移除 ${entry.name}`"
                     @click="removeSelectedHost('simple', entry.id)"
                   >
                     <AppIcon  name="times" />
-                  </button>
+                  </UiButton>
                 </span>
                 <Button
                   type="button"
@@ -741,29 +741,29 @@
               <div v-if="simpleForm.deployChannel !== 'portainer'" class="mb-2">
                 <div class="inline-flex items-stretch text-sm mb-2" role="group">
                   <template v-if="simpleForm.deployChannel !== 'portainer'">
-                    <input
+                    <UiCheckbox
                       type="radio"
                       class="choice-input"
                       id="filter-all"
                       v-model="hostFilter"
                       value="all"
                     />
-                    <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50" for="filter-all"
-                      >全部</label>
+                    <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50" for="filter-all"
+                      >全部</UiLabel>
 
-                    <input
+                    <UiCheckbox
                       type="radio"
                       class="choice-input"
                       id="filter-agent"
                       v-model="hostFilter"
                       value="agent"
                     />
-                    <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50" for="filter-agent">
+                    <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50" for="filter-agent">
                       <AppIcon  name="network-wired" class="mr-1" /> Agent
-                    </label>
+                    </UiLabel>
                   </template>
 
-                  <input
+                  <UiCheckbox
                     type="radio"
                     class="choice-input"
                     id="filter-portainer"
@@ -771,36 +771,36 @@
                     value="portainer"
                     :disabled="simpleForm.deployChannel !== 'portainer'"
                   />
-                  <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                  <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                     for="filter-portainer"
                     :class="{ disabled: simpleForm.deployChannel !== 'portainer' }"
                   >
                     <AppIcon  name="server" class="mr-1" /> Portainer
-                  </label>
+                  </UiLabel>
 
                   <template v-if="simpleForm.deployChannel !== 'portainer'">
-                    <input
+                    <UiCheckbox
                       type="radio"
                       class="choice-input"
                       id="filter-ssh"
                       v-model="hostFilter"
                       value="ssh"
                     />
-                    <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50" for="filter-ssh">
+                    <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50" for="filter-ssh">
                       <AppIcon  name="terminal" class="mr-1" /> SSH
-                    </label>
+                    </UiLabel>
                   </template>
                 </div>
                 <div class="flex items-center gap-2">
                   <div class="flex items-center gap-2">
-                    <input
-                      class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    <UiCheckbox
+
                       type="checkbox"
                       id="filter-online"
                       v-model="filterOnlineOnly"
                     />
-                    <label class="text-sm text-slate-700" for="filter-online"
-                      >仅在线</label>
+                    <UiLabel class="text-sm text-foreground" for="filter-online"
+                      >仅在线</UiLabel>
                   </div>
                   <Input
                     type="text"
@@ -813,7 +813,7 @@
               <!-- 主机列表（按类型分组） -->
               <div
                 v-if="loadingHosts"
-                class="text-slate-500 text-sm text-center py-3"
+                class="text-muted-foreground text-sm text-center py-3"
               >
                 <AppIcon  name="spinner" class="mr-2" spin />加载中...
               </div>
@@ -825,7 +825,7 @@
               >
                 <!-- Agent 主机 -->
                 <div v-if="channelFilteredHostsByType.agent.length > 0" class="mb-3">
-                  <div class="font-semibold text-blue-600 mb-2">
+                  <div class="font-semibold text-primary mb-2">
                     <AppIcon  name="network-wired" class="mr-1" /> Agent 主机 ({{
                       channelFilteredHostsByType.agent.length
                     }})
@@ -835,15 +835,15 @@
                     :key="host.host_id"
                     class="flex items-center gap-2 ml-3"
                   >
-                    <input
-                      class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    <UiCheckbox
+
                       type="checkbox"
                       :id="`host-${host.host_id}`"
                       :checked="isHostSelected('simple', host.host_id)"
                       @change="onHostToggle('simple', host.host_id, $event)"
                     />
-                    <label
-                      class="text-sm text-slate-700"
+                    <UiLabel
+                      class="text-sm text-foreground"
                       :for="`host-${host.host_id}`"
                     >
                       {{ host.name }}
@@ -852,10 +852,10 @@
                       </Badge>
                       <span
                         v-if="host.description"
-                        class="text-slate-500 text-sm ml-1"
+                        class="text-muted-foreground text-sm ml-1"
                         >({{ host.description }})</span
                       >
-                    </label>
+                    </UiLabel>
                   </div>
                 </div>
 
@@ -874,15 +874,15 @@
                     :key="host.host_id"
                     class="flex items-center gap-2 ml-3"
                   >
-                    <input
-                      class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    <UiCheckbox
+
                       type="checkbox"
                       :id="`host-${host.host_id}`"
                       :checked="isHostSelected('simple', host.host_id)"
                       @change="onHostToggle('simple', host.host_id, $event)"
                     />
-                    <label
-                      class="text-sm text-slate-700"
+                    <UiLabel
+                      class="text-sm text-foreground"
                       :for="`host-${host.host_id}`"
                     >
                       {{ host.name }}
@@ -891,10 +891,10 @@
                       </Badge>
                       <span
                         v-if="host.portainer_url"
-                        class="text-slate-500 text-sm ml-1"
+                        class="text-muted-foreground text-sm ml-1"
                         >({{ host.portainer_url }})</span
                       >
-                    </label>
+                    </UiLabel>
                   </div>
                 </div>
 
@@ -910,34 +910,34 @@
                     :key="host.host_id"
                     class="flex items-center gap-2 ml-3"
                   >
-                    <input
-                      class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    <UiCheckbox
+
                       type="checkbox"
                       :id="`host-${host.host_id}`"
                       :checked="isHostSelected('simple', host.host_id)"
                       @change="onHostToggle('simple', host.host_id, $event)"
                     />
-                    <label
-                      class="text-sm text-slate-700"
+                    <UiLabel
+                      class="text-sm text-foreground"
                       :for="`host-${host.host_id}`"
                     >
                       {{ host.name }}
                       <Badge v-if="host.docker_enabled" variant="info" class="ml-1">Docker</Badge>
                       <span
                         v-if="host.docker_version"
-                        class="text-slate-500 text-sm ml-1"
+                        class="text-muted-foreground text-sm ml-1"
                         >({{ host.docker_version }})</span
                       >
-                      <span v-if="host.host" class="text-slate-500 text-sm ml-1"
+                      <span v-if="host.host" class="text-muted-foreground text-sm ml-1"
                         >@{{ host.host }}:{{ host.port || 22 }}</span
                       >
-                    </label>
+                    </UiLabel>
                   </div>
                 </div>
 
                 <div
                   v-if="filteredHosts.length === 0"
-                  class="text-slate-500 text-sm text-center py-3"
+                  class="text-muted-foreground text-sm text-center py-3"
                 >
                   <AppIcon  name="inbox" class="mr-1" />
                   <span v-if="hostSearchKeyword">未找到匹配的主机</span>
@@ -947,7 +947,7 @@
 
               <p
                 v-if="selectedHostEntries('simple').length > 0"
-                class="mt-2 text-slate-500 text-sm"
+                class="mt-2 text-muted-foreground text-sm"
               >
                 已选择 <strong>{{ selectedHostEntries('simple').length }}</strong> 个主机（可在上方标签移除）
               </p>
@@ -980,12 +980,12 @@
     >
       <div class="mb-3">
               <Label>YAML 配置内容</Label>
-              <textarea
+              <UiTextarea
                 v-model="taskConfigContent"
-                class="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-mono shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-mono shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 rows="20"
                 placeholder="请输入 deploy-config.yaml 格式的配置..."
-              ></textarea>
+              ></UiTextarea>
             </div>
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div class="">
@@ -1033,9 +1033,9 @@
     >
       <div class="mb-3">
               <Label>选择 YAML 文件</Label>
-              <input
+              <UiInput
                 type="file"
-                class="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+
                 @change="handleFileImport"
                 accept=".yaml,.yml"
               />
@@ -1057,35 +1057,11 @@
       size="xl"
       @update:model-value="(v) => !v && (showDetailModal = false)"
     >
-      <div class="mb-3 flex gap-1 border-b border-slate-200">
-              <Button
-                  type="button"
-                  variant="ghost"
-                  class="rounded-none border-b-2 border-transparent px-3 py-2 text-sm font-medium text-slate-500 hover:text-slate-700"
-                  :class="detailTab === 'config' ? 'border-blue-600 text-blue-600' : 'border-transparent'"
-                  @click="detailTab = 'config'"
-                >
-                  <AppIcon  name="cog" class="mr-1" /> 配置信息
-                </Button>
-              <Button
-                  type="button"
-                  variant="ghost"
-                  class="rounded-none border-b-2 border-transparent px-3 py-2 text-sm font-medium text-slate-500 hover:text-slate-700"
-                  :class="detailTab === 'status' ? 'border-blue-600 text-blue-600' : 'border-transparent'"
-                  @click="detailTab = 'status'"
-                >
-                  <AppIcon  name="tasks" class="mr-1" /> 执行状态
-                </Button>
-              <Button
-                  type="button"
-                  variant="ghost"
-                  class="rounded-none border-b-2 border-transparent px-3 py-2 text-sm font-medium text-slate-500 hover:text-slate-700"
-                  :class="detailTab === 'logs' ? 'border-blue-600 text-blue-600' : 'border-transparent'"
-                  @click="detailTab = 'logs'"
-                >
-                  <AppIcon  name="file-alt" class="mr-1" /> 执行日志
-                </Button>
-            </div>
+      <UiTabs class="mb-3" v-model="detailTab" :items="[
+          {value: 'config', label: '配置信息', icon: 'cog'},
+          {value: 'status', label: '执行状态', icon: 'tasks'},
+          {value: 'logs', label: '执行日志', icon: 'file-alt'}
+        ]" />
 
             <div v-if="detailTab === 'config'">
               <pre
@@ -1105,13 +1081,13 @@
                 </Badge>
                 <span
                   v-if="selectedTask.created_at"
-                  class="text-slate-500 text-sm ml-3"
+                  class="text-muted-foreground text-sm ml-3"
                 >
                   创建时间: {{ formatTime(selectedTask.created_at) }}
                 </span>
                 <span
                   v-if="selectedTask.completed_at"
-                  class="text-slate-500 text-sm ml-3"
+                  class="text-muted-foreground text-sm ml-3"
                 >
                   完成时间: {{ formatTime(selectedTask.completed_at) }}
                 </span>
@@ -1121,33 +1097,33 @@
               </div>
               <div v-if="selectedTask.config?.targets" class="mb-3">
                 <strong>目标主机配置:</strong>
-                <table class="mt-2 w-full border-collapse text-sm">
-                  <thead>
-                    <tr>
-                      <th>主机名称</th>
-                      <th>主机类型</th>
-                      <th>配置</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr
+                <UiTable class="mt-2 w-full border-collapse text-sm">
+                  <UiTableHeader>
+                    <UiTableRow>
+                      <UiTableHead>主机名称</UiTableHead>
+                      <UiTableHead>主机类型</UiTableHead>
+                      <UiTableHead>配置</UiTableHead>
+                    </UiTableRow>
+                  </UiTableHeader>
+                  <UiTableBody>
+                    <UiTableRow
                       v-for="target in selectedTask.config.targets"
                       :key="target.name"
                     >
-                      <td>{{ target.name || target.host_name ||"-" }}</td>
-                      <td>
+                      <UiTableCell>{{ target.name || target.host_name ||"-" }}</UiTableCell>
+                      <UiTableCell>
                         <Badge variant="info">{{ target.host_type || target.mode ||"-" }}</Badge>
-                      </td>
-                      <td>
-                        <small class="text-slate-500">{{
+                      </UiTableCell>
+                      <UiTableCell>
+                        <small class="text-muted-foreground">{{
                           target.host_name ||
                           target.host ||
                           target.agent?.name ||"-"
                         }}</small>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                      </UiTableCell>
+                    </UiTableRow>
+                  </UiTableBody>
+                </UiTable>
               </div>
             </div>
 
@@ -1180,7 +1156,7 @@
                     class="log-line mb-1"
                     :class="getLogLineClass(log)"
                   >
-                    <span class="text-slate-500"
+                    <span class="text-muted-foreground"
                       >[{{ formatTime(log.log_time) }}]</span
                     >
                     <span
@@ -1191,7 +1167,7 @@
                 </div>
               </div>
 
-              <div v-else class="text-slate-500 text-center py-4">
+              <div v-else class="text-muted-foreground text-center py-4">
                 <AppIcon  name="info-circle" class="mr-1" />
                 暂无执行日志
               </div>
@@ -1234,35 +1210,11 @@
       @update:model-value="(v) => !v && (closeEditModal())"
     >
       <!-- 编辑方式切换标签页 -->
-            <div class="mb-3 flex gap-1 border-b border-slate-200">
-              <Button
-                  type="button"
-                  variant="ghost"
-                  class="rounded-none border-b-2 border-transparent px-3 py-2 text-sm font-medium text-slate-500 hover:text-slate-700"
-                  :class="editMode === 'form' ? 'border-blue-600 text-blue-600' : 'border-transparent'"
-                  @click="editMode = 'form'"
-                >
-                  <AppIcon  name="edit" class="mr-1" /> 表单编辑
-                </Button>
-              <Button
-                  type="button"
-                  variant="ghost"
-                  class="rounded-none border-b-2 border-transparent px-3 py-2 text-sm font-medium text-slate-500 hover:text-slate-700"
-                  :class="editMode === 'yaml' ? 'border-blue-600 text-blue-600' : 'border-transparent'"
-                  @click="switchToYamlMode"
-                >
-                  <AppIcon  name="code" class="mr-1" /> YAML编辑
-                </Button>
-              <Button
-                  type="button"
-                  variant="ghost"
-                  class="rounded-none border-b-2 border-transparent px-3 py-2 text-sm font-medium text-slate-500 hover:text-slate-700"
-                  :class="editMode === 'webhook' ? 'border-blue-600 text-blue-600' : 'border-transparent'"
-                  @click="editMode = 'webhook'"
-                >
-                  <AppIcon  name="link" class="mr-1" /> Webhook设置
-                </Button>
-            </div>
+            <UiTabs class="mb-3" :model-value="editMode" @update:model-value="mode => mode === 'yaml' ? switchToYamlMode() : (editMode = mode)" :items="[
+              {value: 'form', label: '表单编辑', icon: 'edit'},
+              {value: 'yaml', label: 'YAML 编辑', icon: 'code'},
+              {value: 'webhook', label: 'Webhook 设置', icon: 'link'}
+            ]" />
 
             <!-- 表单编辑模式 -->
             <div v-if="editMode === 'form'">
@@ -1301,9 +1253,9 @@
               </div>
 
               <!-- 统一部署配置 -->
-              <div class="mb-3 rounded-lg border border-slate-200 bg-white">
-                <div class="border-b border-slate-200 bg-slate-50 px-4 py-3">
-                  <h6 class="text-sm font-semibold text-slate-900">
+              <div class="mb-3 rounded-lg border border-border bg-background">
+                <div class="border-b border-border bg-muted/50 px-4 py-3">
+                  <h6 class="text-sm font-semibold text-foreground">
                     <AppIcon  name="cogs" class="mr-2" />
                     部署配置（统一配置，适用于所有目标主机）
                   </h6>
@@ -1312,7 +1264,7 @@
                   <div class="mb-3">
                     <Label>发布通道 <span class="text-red-500">*</span></Label>
                     <div class="flex w-full flex-wrap gap-2" role="group">
-                      <input
+                      <UiCheckbox
                         v-if="canUseEditChannel('agent')"
                         type="radio"
                         class="choice-input"
@@ -1320,14 +1272,14 @@
                         v-model="editForm.deployChannel"
                         value="agent"
                       />
-                      <label
+                      <UiLabel
                         v-if="canUseEditChannel('agent')"
-                        class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                        class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                         for="edit-channel-agent"
                       >
                         Agent 发布
-                      </label>
-                      <input
+                      </UiLabel>
+                      <UiCheckbox
                         v-if="canUseEditChannel('ssh')"
                         type="radio"
                         class="choice-input"
@@ -1335,14 +1287,14 @@
                         v-model="editForm.deployChannel"
                         value="ssh"
                       />
-                      <label
+                      <UiLabel
                         v-if="canUseEditChannel('ssh')"
-                        class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                        class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                         for="edit-channel-ssh"
                       >
                         SSH 发布
-                      </label>
-                      <input
+                      </UiLabel>
+                      <UiCheckbox
                         v-if="canUseEditChannel('portainer')"
                         type="radio"
                         class="choice-input"
@@ -1350,13 +1302,13 @@
                         v-model="editForm.deployChannel"
                         value="portainer"
                       />
-                      <label
+                      <UiLabel
                         v-if="canUseEditChannel('portainer')"
-                        class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                        class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                         for="edit-channel-portainer"
                       >
                         Portainer 发布
-                      </label>
+                      </UiLabel>
                     </div>
                   </div>
 
@@ -1364,56 +1316,56 @@
                   <div v-if="editForm.deployChannel !== 'portainer'" class="mb-3">
                     <Label>部署方式 <span class="text-red-500">*</span></Label>
                     <div class="flex w-full flex-wrap gap-2" role="group">
-                      <input
+                      <UiCheckbox
                         type="radio"
                         class="choice-input"
                         id="edit-deploy-run"
                         v-model="editForm.deployMode"
                         value="docker_run"
                       />
-                      <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                      <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                         for="edit-deploy-run"
                       >
                         <AppIcon  name="terminal" class="mr-1" /> Docker Run
-                      </label>
+                      </UiLabel>
 
-                      <input
+                      <UiCheckbox
                         type="radio"
                         class="choice-input"
                         id="edit-deploy-compose"
                         v-model="editForm.deployMode"
                         value="docker_compose"
                       />
-                      <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                      <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                         for="edit-deploy-compose"
                       >
                         <AppIcon  name="layer-group" class="mr-1" /> Docker Compose
-                      </label>
+                      </UiLabel>
 
-                      <input
+                      <UiCheckbox
                         type="radio"
                         class="choice-input"
                         id="edit-deploy-multi-step"
                         v-model="editForm.deployMode"
                         value="multi_step"
                       />
-                      <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                      <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                         for="edit-deploy-multi-step"
                       >
                         <AppIcon  name="list-ol" class="mr-1" /> 多步骤
-                      </label>
+                      </UiLabel>
                     </div>
                   </div>
 
                   <!-- Docker Run 命令输入 -->
                   <div v-if="editForm.deployMode === 'docker_run'" class="mb-3">
                     <Label>Docker Run 命令 <span class="text-red-500">*</span></Label>
-                    <textarea
+                    <UiTextarea
                       v-model="editForm.runCommand"
-                      class="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-mono shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                      class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-mono shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       rows="6"
                       placeholder="-d --name my-app -p 8000:8000 registry.cn-hangzhou.aliyuncs.com/namespace/app:tag"
-                    ></textarea>
+                    ></UiTextarea>
                   </div>
 
                   <!-- Docker Compose 模式选择 -->
@@ -1426,7 +1378,7 @@
                     <Label>Compose 部署模式
                       <span class="text-red-500">*</span></Label>
                     <div class="flex w-full flex-wrap gap-2" role="group">
-                      <input
+                      <UiCheckbox
                         type="radio"
                         class="choice-input"
                         id="edit-compose-mode-compose"
@@ -1435,7 +1387,7 @@
                         :disabled="
                           !isEditComposeModeSupported('docker-compose')"
                       />
-                      <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                      <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                         :class="{
                           disabled:
                             !isEditComposeModeSupported('docker-compose'),
@@ -1447,9 +1399,9 @@
                             : ''"
                       >
                         <AppIcon  name="layer-group" class="mr-1" /> docker-compose
-                      </label>
+                      </UiLabel>
 
-                      <input
+                      <UiCheckbox
                         type="radio"
                         class="choice-input"
                         id="edit-compose-mode-stack"
@@ -1457,7 +1409,7 @@
                         value="docker-stack"
                         :disabled="!isEditComposeModeSupported('docker-stack')"
                       />
-                      <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                      <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                         :class="{
                           disabled: !isEditComposeModeSupported('docker-stack'),
                         }"
@@ -1468,7 +1420,7 @@
                             : ''"
                       >
                         <AppIcon  name="server" class="mr-1" /> docker stack deploy
-                      </label>
+                      </UiLabel>
                     </div>
                     <small
                       v-if="
@@ -1487,26 +1439,26 @@
                     <div v-if="editForm.deployChannel === 'portainer'" class="mb-2">
                       <Label>Stack 部署策略</Label>
                       <div class="flex w-full flex-wrap gap-2" role="group">
-                        <input
+                        <UiCheckbox
                           type="radio"
                           class="choice-input"
                           id="edit-stack-create"
                           v-model="editForm.stackStrategy"
                           value="create_new"
                         />
-                        <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50" for="edit-stack-create">
+                        <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50" for="edit-stack-create">
                           创建新 Stack
-                        </label>
-                        <input
+                        </UiLabel>
+                        <UiCheckbox
                           type="radio"
                           class="choice-input"
                           id="edit-stack-update"
                           v-model="editForm.stackStrategy"
                           value="update_existing"
                         />
-                        <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50" for="edit-stack-update">
+                        <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50" for="edit-stack-update">
                           更新已有 Stack
-                        </label>
+                        </UiLabel>
                       </div>
                       <div v-if="editForm.stackStrategy === 'update_existing'" class="mt-2">
                         <Label class="text-xs">选择已有 Stack</Label>
@@ -1535,7 +1487,7 @@
                           >
                             <AppIcon
                               v-if="loadingStacks"
-                              
+
                              name="spinner" spin />
                             <AppIcon v-else  name="sync-alt" />
                           </Button>
@@ -1552,35 +1504,35 @@
                     </div>
                     <Label v-if="editForm.deployChannel !== 'portainer'">重新发布策略</Label>
                     <div class="flex w-full flex-wrap gap-2" role="group">
-                      <input
+                      <UiCheckbox
                         type="radio"
                         class="choice-input"
                         id="edit-redeploy-strategy-remove"
                         v-model="editForm.redeployStrategy"
                         value="remove_and_redeploy"
                       />
-                      <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                      <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                         for="edit-redeploy-strategy-remove"
                       >
                         <AppIcon  name="trash-alt" class="mr-1" /> 删除后重新部署
-                      </label>
+                      </UiLabel>
 
-                      <input
+                      <UiCheckbox
                         type="radio"
                         class="choice-input"
                         id="edit-redeploy-strategy-update"
                         v-model="editForm.redeployStrategy"
                         value="update_existing"
                       />
-                      <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                      <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                         for="edit-redeploy-strategy-update"
                       >
                         <AppIcon  name="sync-alt" class="mr-1" /> 直接更新
-                      </label>
+                      </UiLabel>
                     </div>
                     <small
                       v-if="editForm.deployChannel !== 'portainer'"
-                      class="text-slate-500 block mt-1"
+                      class="text-muted-foreground block mt-1"
                     >
                       <span
                         v-if="
@@ -1631,12 +1583,12 @@
                   >
                     <Label>docker-compose.yml 内容
                       <span class="text-red-500">*</span></Label>
-                    <textarea
+                    <UiTextarea
                       v-model="editForm.composeContent"
-                      class="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-mono shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                      class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-mono shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       rows="15"
                       placeholder="version: '3.8'&#10;services:&#10;  app:&#10;    image: registry.cn-hangzhou.aliyuncs.com/namespace/app:tag&#10;    ports:&#10;      - '8000:8000'"
-                    ></textarea>
+                    ></UiTextarea>
                   </div>
 
                   <!-- 多步骤配置 -->
@@ -1668,7 +1620,7 @@
                       <div
                         v-for="(step, index) in editForm.steps"
                         :key="index"
-                        class="mb-2 rounded-lg border border-slate-200 p-4"
+                        class="mb-2 rounded-lg border border-border p-4"
                         :class="{ 'border-blue-300': step.name || step.command }"
                       >
                         <div class="p-4">
@@ -1681,10 +1633,10 @@
                                 style="min-width: 60px"
                                 >步骤 {{ index + 1 }}</span
                               >
-                              <span v-if="step.name" class="text-slate-500 text-sm">{{
+                              <span v-if="step.name" class="text-muted-foreground text-sm">{{
                                 step.name
                               }}</span>
-                              <span v-else class="text-slate-500 text-sm fst-italic"
+                              <span v-else class="text-muted-foreground text-sm fst-italic"
                                 >未命名步骤</span
                               >
                             </div>
@@ -1727,12 +1679,12 @@
                           </div>
                           <div>
                             <Label class="mb-1 text-xs">执行命令</Label>
-                            <textarea
+                            <UiTextarea
                               v-model="step.command"
-                              class="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-mono shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 text-xs"
+                              class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-mono shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-xs"
                               rows="4"
                               placeholder="docker stop my-app || true&#10;或&#10;docker pull registry.cn-hangzhou.aliyuncs.com/namespace/app:latest"
-                            ></textarea>
+                            ></UiTextarea>
                           </div>
                         </div>
                       </div>
@@ -1741,16 +1693,16 @@
 
                   <div v-if="editForm.deployChannel !== 'portainer'" class="mb-0">
                     <div class="flex items-center gap-2">
-                      <input
-                        class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      <UiCheckbox
+
                         type="checkbox"
                         id="edit-redeploySwitch"
                         v-model="editForm.redeploy"
                       />
-                      <label class="text-sm text-slate-700" for="edit-redeploySwitch">
+                      <UiLabel class="text-sm text-foreground" for="edit-redeploySwitch">
                         <AppIcon  name="redo" class="mr-1" />
                         重新发布（如果主机上已存在，先停止并删除）
-                      </label>
+                      </UiLabel>
                     </div>
                   </div>
                 </div>
@@ -1768,17 +1720,17 @@
                   <span
                     v-for="entry in selectedHostEntries('edit')"
                     :key="entry.id"
-                    class="inline-flex max-w-full items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-sm text-blue-800"
+                    class="inline-flex max-w-full items-center gap-1 rounded-md border border-blue-200 bg-primary/5 px-2 py-1 text-sm text-blue-800"
                   >
                     <span class="break-all">{{ entry.name }}</span>
-                    <button
+                    <UiButton variant="ghost" size="compact"
                       type="button"
-                      class="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded text-blue-600 hover:bg-blue-100"
+                      class="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded text-primary hover:bg-blue-100"
                       :aria-label="`移除 ${entry.name}`"
                       @click="removeSelectedHost('edit', entry.id)"
                     >
                       <AppIcon  name="times" />
-                    </button>
+                    </UiButton>
                   </span>
                   <Button
                     type="button"
@@ -1809,66 +1761,66 @@
                 <!-- 主机类型筛选和搜索 -->
                 <div v-if="editForm.deployChannel !== 'portainer'" class="mb-2">
                   <div class="inline-flex items-stretch text-sm mb-2" role="group">
-                    <input
+                    <UiCheckbox
                       type="radio"
                       class="choice-input"
                       id="edit-filter-all"
                       v-model="editHostFilter"
                       value="all"
                     />
-                    <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                    <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                       for="edit-filter-all"
-                      >全部</label>
+                      >全部</UiLabel>
 
-                    <input
+                    <UiCheckbox
                       type="radio"
                       class="choice-input"
                       id="edit-filter-agent"
                       v-model="editHostFilter"
                       value="agent"
                     />
-                    <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                    <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                       for="edit-filter-agent"
                     >
                       <AppIcon  name="network-wired" class="mr-1" /> Agent
-                    </label>
+                    </UiLabel>
 
-                    <input
+                    <UiCheckbox
                       type="radio"
                       class="choice-input"
                       id="edit-filter-portainer"
                       v-model="editHostFilter"
                       value="portainer"
                     />
-                    <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                    <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                       for="edit-filter-portainer"
                     >
                       <AppIcon  name="server" class="mr-1" /> Portainer
-                    </label>
+                    </UiLabel>
 
-                    <input
+                    <UiCheckbox
                       type="radio"
                       class="choice-input"
                       id="edit-filter-ssh"
                       v-model="editHostFilter"
                       value="ssh"
                     />
-                    <label class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                    <UiLabel class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                       for="edit-filter-ssh"
                     >
                       <AppIcon  name="terminal" class="mr-1" /> SSH
-                    </label>
+                    </UiLabel>
                   </div>
                   <div class="flex items-center gap-2">
                     <div class="flex items-center gap-2">
-                      <input
-                        class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      <UiCheckbox
+
                         type="checkbox"
                         id="edit-filter-online"
                         v-model="editFilterOnlineOnly"
                       />
-                      <label class="text-sm text-slate-700" for="edit-filter-online"
-                        >仅在线</label>
+                      <UiLabel class="text-sm text-foreground" for="edit-filter-online"
+                        >仅在线</UiLabel>
                     </div>
                     <Input
                       type="text"
@@ -1881,7 +1833,7 @@
                 <!-- 主机列表（按类型分组） -->
                 <div
                   v-if="loadingHosts"
-                  class="text-slate-500 text-sm text-center py-3"
+                  class="text-muted-foreground text-sm text-center py-3"
                 >
                   <AppIcon  name="spinner" class="mr-2" spin />加载中...
                 </div>
@@ -1896,7 +1848,7 @@
                     v-if="editChannelFilteredHostsByType.agent.length > 0"
                     class="mb-3"
                   >
-                    <div class="font-semibold text-blue-600 mb-2">
+                    <div class="font-semibold text-primary mb-2">
                       <AppIcon  name="network-wired" class="mr-1" /> Agent 主机 ({{
                         editChannelFilteredHostsByType.agent.length
                       }})
@@ -1906,15 +1858,15 @@
                       :key="host.host_id"
                       class="flex items-center gap-2 ml-3"
                     >
-                      <input
-                        class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      <UiCheckbox
+
                         type="checkbox"
                         :id="`edit-host-${host.host_id}`"
                         :checked="isHostSelected('edit', host.host_id)"
                         @change="onHostToggle('edit', host.host_id, $event)"
                       />
-                      <label
-                        class="text-sm text-slate-700"
+                      <UiLabel
+                        class="text-sm text-foreground"
                         :for="`edit-host-${host.host_id}`"
                       >
                         {{ host.name }}
@@ -1923,10 +1875,10 @@
                         </Badge>
                         <span
                           v-if="host.description"
-                          class="text-slate-500 text-sm ml-1"
+                          class="text-muted-foreground text-sm ml-1"
                           >({{ host.description }})</span
                         >
-                      </label>
+                      </UiLabel>
                     </div>
                   </div>
 
@@ -1945,15 +1897,15 @@
                       :key="host.host_id"
                       class="flex items-center gap-2 ml-3"
                     >
-                      <input
-                        class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      <UiCheckbox
+
                         type="checkbox"
                         :id="`edit-host-${host.host_id}`"
                         :checked="isHostSelected('edit', host.host_id)"
                         @change="onHostToggle('edit', host.host_id, $event)"
                       />
-                      <label
-                        class="text-sm text-slate-700"
+                      <UiLabel
+                        class="text-sm text-foreground"
                         :for="`edit-host-${host.host_id}`"
                       >
                         {{ host.name }}
@@ -1962,10 +1914,10 @@
                         </Badge>
                         <span
                           v-if="host.portainer_url"
-                          class="text-slate-500 text-sm ml-1"
+                          class="text-muted-foreground text-sm ml-1"
                           >({{ host.portainer_url }})</span
                         >
-                      </label>
+                      </UiLabel>
                     </div>
                   </div>
 
@@ -1984,34 +1936,34 @@
                       :key="host.host_id"
                       class="flex items-center gap-2 ml-3"
                     >
-                      <input
-                        class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      <UiCheckbox
+
                         type="checkbox"
                         :id="`edit-host-${host.host_id}`"
                         :checked="isHostSelected('edit', host.host_id)"
                         @change="onHostToggle('edit', host.host_id, $event)"
                       />
-                      <label
-                        class="text-sm text-slate-700"
+                      <UiLabel
+                        class="text-sm text-foreground"
                         :for="`edit-host-${host.host_id}`"
                       >
                         {{ host.name }}
                         <Badge v-if="host.docker_enabled" variant="info" class="ml-1">Docker</Badge>
                         <span
                           v-if="host.docker_version"
-                          class="text-slate-500 text-sm ml-1"
+                          class="text-muted-foreground text-sm ml-1"
                           >({{ host.docker_version }})</span
                         >
-                        <span v-if="host.host" class="text-slate-500 text-sm ml-1"
+                        <span v-if="host.host" class="text-muted-foreground text-sm ml-1"
                           >@{{ host.host }}:{{ host.port || 22 }}</span
                         >
-                      </label>
+                      </UiLabel>
                     </div>
                   </div>
 
                   <div
                     v-if="editFilteredHosts.length === 0"
-                    class="text-slate-500 text-sm text-center py-3"
+                    class="text-muted-foreground text-sm text-center py-3"
                   >
                     <AppIcon  name="inbox" class="mr-1" />
                     <span v-if="editHostSearchKeyword">未找到匹配的主机</span>
@@ -2023,7 +1975,7 @@
                   v-if="
                     editForm.deployChannel !== 'portainer' &&
                     selectedHostEntries('edit').length > 0"
-                  class="mt-2 text-slate-500 text-sm"
+                  class="mt-2 text-muted-foreground text-sm"
                 >
                   已选择 <strong>{{ selectedHostEntries('edit').length }}</strong> 个主机（可在上方标签移除）
                 </p>
@@ -2049,7 +2001,7 @@
                     <AppIcon  name="sync-alt" /> 重新生成
                   </Button>
                 </div>
-                <small class="text-slate-500"
+                <small class="text-muted-foreground"
                   >用于构建 Webhook URL，留空将自动生成 UUID</small
                 >
               </div>
@@ -2070,7 +2022,7 @@
                     <AppIcon  name="sync-alt" /> 重新生成
                   </Button>
                 </div>
-                <small class="text-slate-500">用于验证 Webhook 签名（可选）</small>
+                <small class="text-muted-foreground">用于验证 Webhook 签名（可选）</small>
               </div>
               <div class="mb-3">
                 <Label><strong>Webhook 分支策略</strong></Label>
@@ -2079,78 +2031,78 @@
                   role="group"
                   style="gap: 0.25rem"
                 >
-                  <input
+                  <UiCheckbox
                     type="radio"
                     class="choice-input"
                     id="edit-strategy-use-push"
                     value="use_push"
                     v-model="editForm.webhook_branch_strategy"
                   />
-                  <label
-                    class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                  <UiLabel
+                    class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                     for="edit-strategy-use-push"
                     style="white-space: normal; padding: 0.5rem"
                   >
                     <AppIcon  name="code-branch" class="block mb-1" />
                     <small class="block font-semibold">使用推送分支</small>
-                    <small class="text-slate-500 block" style="font-size: 0.7rem"
+                    <small class="text-muted-foreground block" style="font-size: 0.7rem"
                       >所有分支都触发</small
                     >
-                  </label>
-                  <input
+                  </UiLabel>
+                  <UiCheckbox
                     type="radio"
                     class="choice-input"
                     id="edit-strategy-filter-match"
                     value="filter_match"
                     v-model="editForm.webhook_branch_strategy"
                   />
-                  <label
-                    class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                  <UiLabel
+                    class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                     for="edit-strategy-filter-match"
                     style="white-space: normal; padding: 0.5rem"
                   >
                     <AppIcon  name="filter" class="block mb-1" />
                     <small class="block font-semibold">只允许匹配分支</small>
-                    <small class="text-slate-500 block" style="font-size: 0.7rem"
+                    <small class="text-muted-foreground block" style="font-size: 0.7rem"
                       >使用推送分支构建</small
                     >
-                  </label>
-                  <input
+                  </UiLabel>
+                  <UiCheckbox
                     type="radio"
                     class="choice-input"
                     id="edit-strategy-use-configured"
                     value="use_configured"
                     v-model="editForm.webhook_branch_strategy"
                   />
-                  <label
-                    class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                  <UiLabel
+                    class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                     for="edit-strategy-use-configured"
                     style="white-space: normal; padding: 0.5rem"
                   >
                     <AppIcon  name="cog" class="block mb-1" />
                     <small class="block font-semibold">使用配置分支</small>
-                    <small class="text-slate-500 block" style="font-size: 0.7rem"
+                    <small class="text-muted-foreground block" style="font-size: 0.7rem"
                       >所有分支都触发</small
                     >
-                  </label>
-                  <input
+                  </UiLabel>
+                  <UiCheckbox
                     type="radio"
                     class="choice-input"
                     id="edit-strategy-select-branches"
                     value="select_branches"
                     v-model="editForm.webhook_branch_strategy"
                   />
-                  <label
-                    class="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50"
+                  <UiLabel
+                    class="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-muted/50"
                     for="edit-strategy-select-branches"
                     style="white-space: normal; padding: 0.5rem"
                   >
                     <AppIcon  name="check-square" class="block mb-1" />
                     <small class="block font-semibold">选择分支触发</small>
-                    <small class="text-slate-500 block" style="font-size: 0.7rem"
+                    <small class="text-muted-foreground block" style="font-size: 0.7rem"
                       >仅选中的分支触发</small
                     >
-                  </label>
+                  </UiLabel>
                 </div>
               </div>
               <div
@@ -2163,7 +2115,7 @@
                   type="text"
                   placeholder="输入分支名称，多个分支用逗号分隔，如：main,dev,release"
                 />
-                <small class="text-slate-500"
+                <small class="text-muted-foreground"
                   >输入分支名称，多个分支用逗号分隔</small
                 >
               </div>
@@ -2182,12 +2134,12 @@
             <div v-if="editMode === 'yaml' && editingTask">
               <div class="mb-3">
                 <Label>YAML 配置内容</Label>
-                <textarea
+                <UiTextarea
                   v-model="editingTask.config_content"
-                  class="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-mono shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                  class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-mono shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   rows="20"
                   placeholder="请输入 deploy-config.yaml 格式的配置..."
-                ></textarea>
+                ></UiTextarea>
               </div>
               <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <div class="">
@@ -3213,7 +3165,7 @@ export default {
     getStatusBadgeClass(status) {
       const map = {
         pending:"bg-slate-500 text-white",
-        running:"bg-blue-600 text-white",
+        running:"bg-primary text-primary-foreground",
         completed:"bg-green-600 text-white",
         failed:"bg-red-600 text-white",
       };

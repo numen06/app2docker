@@ -3,7 +3,7 @@
     v-if="totalPages > 1"
     class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
   >
-    <p class="text-sm text-slate-500">
+    <p class="text-sm text-muted-foreground">
       显示第 {{ total > 0 ? (page - 1) * pageSize + 1 : 0 }} -
       {{ Math.min(page * pageSize, total) }} 条，共 {{ total }} 条
     </p>
@@ -27,7 +27,7 @@
         <AppIcon name="angle-left" class="h-4 w-4" />
       </Button>
       <template v-for="p in visiblePages" :key="'p-' + p">
-        <span v-if="p === '...'" class="px-2 text-sm text-slate-400">...</span>
+        <span v-if="p === '...'" class="px-2 text-sm text-muted-foreground">...</span>
         <Button
           v-else
           :variant="p === page ? 'default' : 'outline'"

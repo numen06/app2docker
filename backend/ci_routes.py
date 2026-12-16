@@ -44,6 +44,30 @@ def artifacts(request, pipeline_id):
         raise HTTPException(409, "制品索引损坏")
 
 
+def verify(request, pipeline_id, key):
+    p = pipeline_for(request, pipeline_id, "view")
+    store = access(p)
+    try:
+        if not owned(p, store.get(key)):
+            raise HTTPException(404, "未找到制品")
+        record = store.verify(key)
+        return JSONResponse({"id": key, "verified": True, "files": len(record["files"]),
+                             "publishable": False}, headers={"Cache-Control": "private, no-store"})
+    except FileNotFoundError:
+        raise HTTPException(404, "未找到制品或文件")
+    except (OSError, KeyError, ValueError):
+        raise HTTPException(409, "制品完整性校验失败")
+
+
+def history_fields(task):
+    # Never expose the runner plan, environment or repository credentials in history.
+    ci = (task.get("task_config") or {}).get("ci")
+    if not isinstance(ci, dict):
+        return {}
+    return {"ci": {key: ci[key] for key in ("ref", "commit", "project", "config_sha256")
+                   if isinstance(ci.get(key), str)}}
+
+
 def download(request, pipeline_id, key, file=None):
     p = pipeline_for(request, pipeline_id, "view")
     store = access(p)

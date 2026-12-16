@@ -9,7 +9,7 @@
       </template>
     </PageToolbar>
 
-    <div v-if="loading" class="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
+    <div v-if="loading" class="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
       <AppIcon  name="spinner" spin />
       加载中…
     </div>
@@ -25,30 +25,30 @@
         <div
           v-for="tpl in templates"
           :key="`mobile-${tpl.name}`"
-          class="rounded-lg border border-slate-200 bg-slate-50/50 p-3"
+          class="rounded-lg border border-border bg-slate-50/50 p-3"
         >
           <div class="min-w-0">
-            <div class="font-medium text-slate-900">
+            <div class="font-medium text-foreground">
               {{ tpl.name }}
               <AppIcon
                 v-if="tpl.type === 'builtin'"
-                
+
                 title="内置模板"
-               name="lock" class="ml-1 text-slate-400" />
+               name="lock" class="ml-1 text-muted-foreground" />
             </div>
             <div class="mt-2">
               <Badge :variant="projectTypeBadgeVariant(tpl.project_type)">
                 {{ getProjectTypeLabel(tpl.project_type) }}
               </Badge>
             </div>
-            <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-slate-600">
+            <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <dt>大小</dt>
               <dd>{{ formatBytes(tpl.size) }}</dd>
               <dt>更新</dt>
               <dd>{{ formatTime(tpl.updated_at) }}</dd>
             </dl>
           </div>
-          <div class="mt-3 flex flex-wrap gap-2 border-t border-slate-200 pt-3">
+          <div class="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
             <Button
               variant="outline"
               size="sm"
@@ -97,21 +97,21 @@
           </TableHeader>
           <TableBody>
             <TableRow v-for="tpl in templates" :key="tpl.name">
-              <TableCell class="font-medium text-slate-900">
+              <TableCell class="font-medium text-foreground">
                 {{ tpl.name }}
                 <AppIcon
                   v-if="tpl.type === 'builtin'"
-                  
+
                   title="内置模板"
-                 name="lock" class="ml-1 text-slate-400" />
+                 name="lock" class="ml-1 text-muted-foreground" />
               </TableCell>
               <TableCell>
                 <Badge :variant="projectTypeBadgeVariant(tpl.project_type)">
                   {{ getProjectTypeLabel(tpl.project_type) }}
                 </Badge>
               </TableCell>
-              <TableCell class="text-slate-600">{{ formatBytes(tpl.size) }}</TableCell>
-              <TableCell class="whitespace-nowrap text-slate-600">{{ formatTime(tpl.updated_at) }}</TableCell>
+              <TableCell class="text-muted-foreground">{{ formatBytes(tpl.size) }}</TableCell>
+              <TableCell class="whitespace-nowrap text-muted-foreground">{{ formatTime(tpl.updated_at) }}</TableCell>
               <TableCell class="text-end">
                 <div class="flex justify-end gap-1">
                   <Button
@@ -188,7 +188,7 @@
     >
       <div
         v-if="parseTemplateData?.name"
-        class="-mt-2 mb-3 flex flex-wrap items-center gap-2 text-sm text-slate-600"
+        class="-mt-2 mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
       >
         <span>{{ parseTemplateData.name }}</span>
         <Badge v-if="parseTemplateData.type === 'builtin'" variant="warning">
@@ -196,15 +196,15 @@
         </Badge>
       </div>
 
-      <div v-if="parsing" class="flex items-center justify-center gap-2 py-8 text-slate-500">
+      <div v-if="parsing" class="flex items-center justify-center gap-2 py-8 text-muted-foreground">
         <AppIcon  name="spinner" spin />
         正在解析模板…
       </div>
       <AlertBanner v-else-if="parseError" :message="parseError" variant="danger" />
       <div v-else-if="parseInfo" class="space-y-6">
         <section>
-          <h4 class="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-800">
-            <AppIcon  name="sliders-h" class="text-blue-600" />
+          <h4 class="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
+            <AppIcon  name="sliders-h" class="text-primary" />
             模板参数
             <Badge variant="default">{{ parseInfo.params?.length || 0 }} 个</Badge>
           </h4>
@@ -219,11 +219,11 @@
             </TableHeader>
             <TableBody>
               <TableRow v-for="param in parseInfo.params" :key="param.name">
-                <TableCell><code class="text-xs text-blue-600">{{ param.name }}</code></TableCell>
-                <TableCell class="text-slate-600">{{ param.description ||"—" }}</TableCell>
+                <TableCell><code class="text-xs text-primary">{{ param.name }}</code></TableCell>
+                <TableCell class="text-muted-foreground">{{ param.description ||"—" }}</TableCell>
                 <TableCell>
                   <Badge v-if="param.default" variant="default">{{ param.default }}</Badge>
-                  <span v-else class="text-slate-400">—</span>
+                  <span v-else class="text-muted-foreground">—</span>
                 </TableCell>
                 <TableCell>
                   <Badge :variant="param.required ? 'danger' : 'success'">
@@ -233,13 +233,13 @@
               </TableRow>
             </TableBody>
           </Table>
-          <p v-else class="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+          <p v-else class="rounded-md border border-border bg-muted/50 p-3 text-sm text-muted-foreground">
             该模板没有可配置参数
           </p>
         </section>
         <section>
-          <h4 class="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-800">
-            <AppIcon  name="server" class="text-blue-600" />
+          <h4 class="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
+            <AppIcon  name="server" class="text-primary" />
             服务阶段（多阶段构建）
             <Badge variant="info">{{ parseInfo.services?.length || 0 }} 个</Badge>
           </h4>
@@ -253,19 +253,19 @@
             </TableHeader>
             <TableBody>
               <TableRow v-for="service in parseInfo.services" :key="service.name">
-                <TableCell><code class="text-xs text-blue-600">{{ service.name }}</code></TableCell>
+                <TableCell><code class="text-xs text-primary">{{ service.name }}</code></TableCell>
                 <TableCell>
                   <Badge v-if="service.port" variant="default">{{ service.port }}</Badge>
-                  <span v-else class="text-slate-400">—</span>
+                  <span v-else class="text-muted-foreground">—</span>
                 </TableCell>
                 <TableCell>
                   <Badge v-if="service.user" variant="info">{{ service.user }}</Badge>
-                  <span v-else class="text-slate-400">—</span>
+                  <span v-else class="text-muted-foreground">—</span>
                 </TableCell>
               </TableRow>
             </TableBody>
           </Table>
-          <p v-else class="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+          <p v-else class="rounded-md border border-border bg-muted/50 p-3 text-sm text-muted-foreground">
             该模板不是多阶段构建，或没有服务阶段
           </p>
         </section>

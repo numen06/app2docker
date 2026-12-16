@@ -1,7 +1,7 @@
 <template>
   <FormDialog
     :model-value="modelValue"
-    :title="`任务日志 - ${task?.image || '未知'}:${task?.tag || 'latest'}`"
+    :title="logTitle"
     icon="list-alt"
     size="2xl"
     @update:model-value="onClose"
@@ -18,7 +18,7 @@
       </Badge>
     </div>
 
-    <div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
       <div class="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" size="sm" :disabled="refreshingLogs" @click="refreshLogs">
           <AppIcon name="sync-alt" /> 刷新
@@ -42,11 +42,11 @@
         </Button>
         <Button type="button" variant="outline" size="sm" @click="scrollToTop">到顶</Button>
         <Button type="button" variant="outline" size="sm" @click="scrollToBottom">到底</Button>
-        <span v-if="isTaskRunning" class="text-xs text-slate-500">
+        <span v-if="isTaskRunning" class="text-xs text-muted-foreground">
           <AppIcon  name="info-circle" /> 正在自动刷新日志...
         </span>
       </div>
-      <span class="text-xs text-slate-500">
+      <span class="text-xs text-muted-foreground">
         任务ID: <code>{{ task?.task_id?.substring(0, 8) ||"未知" }}</code>
       </span>
     </div>
@@ -70,12 +70,12 @@
           <strong>错误信息：</strong>
           <pre class="mt-1 max-h-[150px] overflow-y-auto rounded bg-slate-900 p-2 text-xs text-slate-100">{{ task.error }}</pre>
         </div>
-        <div v-if="task.status === 'completed'" class="space-y-1 text-slate-700">
+        <div v-if="task.status === 'completed'" class="space-y-1 text-foreground">
           <div><strong>创建时间：</strong>{{ formatTime(task.created_at) }}</div>
           <div v-if="task.completed_at"><strong>完成时间：</strong>{{ formatTime(task.completed_at) }}</div>
           <div v-if="task.completed_at"><strong>耗时：</strong>{{ calculateDuration(task.created_at, task.completed_at) }}</div>
         </div>
-        <div v-if="task.status === 'stopped'" class="space-y-1 text-slate-700">
+        <div v-if="task.status === 'stopped'" class="space-y-1 text-foreground">
           <div><strong>创建时间：</strong>{{ formatTime(task.created_at) }}</div>
           <div v-if="task.completed_at"><strong>停止时间：</strong>{{ formatTime(task.completed_at) }}</div>
         </div>
@@ -95,6 +95,7 @@
 </template>
 
 <script setup>
+import { fileModes } from "@/utils/fileCI";
 import { toastSuccess, toastError, toastInfo, toastApiError } from "@/utils/notify";
 
 import { ref, computed, watch, onUnmounted, nextTick } from "vue";
@@ -112,6 +113,14 @@ const props = defineProps({
 
 const emit = defineEmits(["update:modelValue","task-status-updated"]);
 
+const logTitle = computed(() => {
+  const task = props.task;
+  const ci = task?.ci || task?.task_config?.ci;
+  const mode = fileModes[ci?.project || task?.project_type || (task?.tag === "ci" ? task.image : "")];
+  const target = mode ? [mode, ci?.commit?.slice(0, 12)].filter(Boolean).join(" · ")
+    : `${task?.image || "未知"}:${task?.tag || "latest"}`;
+  return "任务日志 · " + target;
+});
 const logs = ref("");
 const logContainer = ref(null);
 const logPollingInterval = ref(null);
@@ -130,14 +139,14 @@ function headerBannerClass(status) {
   if (status ==="failed") return"border-red-200 bg-red-50 text-red-800";
   if (status ==="completed") return"border-green-200 bg-green-50 text-green-800";
   if (status ==="stopped") return"border-amber-200 bg-amber-50 text-amber-900";
-  return"border-slate-200 bg-slate-50 text-slate-700";
+  return"border-border bg-muted/50 text-foreground";
 }
 
 function summaryBoxClass(status) {
   if (status ==="failed") return"border-red-200 bg-red-50/50";
   if (status ==="completed") return"border-green-200 bg-green-50/50";
   if (status ==="stopped") return"border-amber-200 bg-amber-50/50";
-  return"border-slate-200 bg-slate-50";
+  return"border-border bg-muted/50";
 }
 
 function scrollToTop() {
