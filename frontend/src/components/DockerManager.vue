@@ -460,7 +460,7 @@
               size="sm"
               v-if="imageScope === 'all'"
               @click="pruneImages"
-              :disabled="loadingImages"
+              :disabled="loadingImages || imageStale || !!imageError"
               title="清理未使用镜像"
             >
               <AppIcon  name="broom" /> 清理
@@ -485,9 +485,11 @@
           <span class="ms-2">正在读取镜像列表<span v-if="imageWait"> · 已等待 {{ imageWait }} 秒</span></span>
         </div>
 
-        <AlertBanner v-else-if="imageError" :message="imageError" />
+        <AlertBanner v-if="imageError" :message="imageError" />
+        <p v-if="imageStale" class="px-3 py-2 text-sm text-muted-foreground">当前显示上次成功读取的镜像快照，刷新成功前不可删除或清理。</p>
+        <template v-if="imageStale || (!loadingImages && !imageError && (imageScope !== 'repository' || repositoryQuery))">
         <div
-          v-else-if="images.length === 0"
+          v-if="images.length === 0"
           class="text-center text-muted-foreground py-4"
         >
           <AppIcon  name="box-open" />
@@ -520,16 +522,17 @@
               <TableCell class="whitespace-nowrap text-sm text-muted-foreground">{{ img.created ? formatTime(img.created) : "—" }}</TableCell>
               <TableCell class="text-end">
                 <span v-if="imageScope === 'running'" class="text-xs text-muted-foreground">使用中</span>
-                <Button v-else variant="outline" size="sm" class="text-red-700" @click="deleteImage(img)" title="删除镜像">
+                <Button v-else :disabled="imageStale || loadingImages" variant="outline" size="sm" class="text-red-700" @click="deleteImage(img)" title="删除镜像">
                   <AppIcon name="trash" />
                 </Button>
               </TableCell>
             </TableRow>
           </TableBody>
         </Table>
+        </template>
         <!-- 镜像分页 -->
         <PaginationBar
-          v-if="imageTotalPages > 1"
+          v-if="imageTotalPages > 1 && (!loadingImages || imageStale)"
           :page="imagePage"
           class="border-t border-border px-3 pb-3"
           :page-size="imagePageSize"
@@ -610,7 +613,7 @@ async function forceRefreshDockerInfo() {
 const containerWait = ref(0);
 const imageWait = ref(0);
 
-async function inventory(kind, params, force, current, elapsed) {
+async function inventory(kind, params, force, current, elapsed, showSnapshot) {
   elapsed.value = 0;
   while (current()) {
     const result = await axios.get("/api/docker/" + kind, {
@@ -618,7 +621,8 @@ async function inventory(kind, params, force, current, elapsed) {
     });
     if (result.status !== 202 || !current()) return result;
     elapsed.value = result.data.elapsed;
-    if (elapsed.value > 490) throw new Error("Docker 读取超时");
+    if (showSnapshot && result.data.stale) showSnapshot(result.data);
+    if (elapsed.value > (params.scope === "all" ? 1210 : 490)) throw new Error("Docker 读取超时");
     force = false;
     await new Promise(resolve => setTimeout(resolve, 2000));
   }
@@ -752,6 +756,14 @@ const imagePage = ref(1);
 const imagePageSize = ref(10);
 const imageTotal = ref(0);
 const imageTotalPages = ref(0);
+const imageStale = ref(false);
+function displayImages(data) {
+  images.value = data.images || [];
+  imageTotal.value = data.total || 0;
+  imageTotalPages.value = data.total_pages || 0;
+  imageLastSync.value = data.snapshot_at || new Date().toISOString();
+  imageStale.value = !!data.stale;
+}
 const imageScope = ref("running");
 const repositoryQuery = ref("");
 const imageSearch = ref("");
@@ -773,6 +785,8 @@ function filterImages() {
 
 async function loadImages(force = false) {
   const request = ++imageRequest;
+  imageStale.value = false;
+  imageLastSync.value = null;
   if (imageScope.value === "repository" && !repositoryQuery.value) {
     images.value = [];
     imageTotal.value = imageTotalPages.value = 0;
@@ -794,15 +808,14 @@ async function loadImages(force = false) {
       params.tag_filter = imageTagFilter.value;
     }
 
-    const res = await inventory("images", params, force, () => request === imageRequest, imageWait);
+    const res = await inventory("images", params, force, () => request === imageRequest, imageWait, displayImages);
     if (request !== imageRequest) return;
-    images.value = res.data.images || [];
-    imageTotal.value = res.data.total || 0;
-    imageTotalPages.value = res.data.total_pages || 0;
-    imageLastSync.value = new Date().toISOString();
+    displayImages(res.data);
+    if (res.data.refresh_failed) imageError.value = "刷新失败，可稍后重试。";
   } catch (error) {
     if (request !== imageRequest) return;
     imageError.value = error.response?.data?.detail || "镜像列表请求失败，请稍后刷新重试";
+    if (imageStale.value) return;
     imageLastSync.value = null;
     images.value = [];
     imageTotal.value = 0;

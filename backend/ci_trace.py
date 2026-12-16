@@ -11,17 +11,19 @@ from backend.models import CIRun
 def queued(task, cfg):
     snap = cfg["ci"]
     data = {key: snap[key] for key in ("ref", "commit", "builder", "config_sha256",
-            "source_sha256", "project", "parent_task_id", "actor") if key in snap}
+            "source_sha256", "project", "parent_task_id", "actor", "delivery") if key in snap}
     data["jobs"] = []
     return CIRun(task_id=task, team_id=cfg["team_id"], pipeline_id=cfg["pipeline_id"],
                  trigger_source=cfg["trigger_source"], run_id=snap["run_id"],
                  attempt=snap["attempt"], evidence=data)
 
 
-def event(p, trigger, ref, commit, outcome, reason, original=None):
+def event(p, trigger, ref, commit, outcome, reason, original=None, delivery=None):
     if not p.get("team_id"):
         return
     data = dict(ref=ref[:256], commit=(commit or "")[:64], reason=reason[:240])
+    if delivery:
+        data["delivery"] = delivery
     if original:
         data["original_task_id"] = original
     with get_db_session() as db:
@@ -53,7 +55,7 @@ def history(p, tasks, status, source, search):
         data = task.get("ci", {})
         return (not status or task["status"] == status) and (not source or task["trigger_source"] == source) and (
             not search or search.lower() in " ".join(str(value or "") for value in
-            [task.get("task_id"), *(data.get(k) for k in (
+            [task.get("task_id"), data.get("delivery", {}).get("delivery_id"), *(data.get(k) for k in (
                 "commit", "ref", "run_id", "actor", "parent_task_id", "original_task_id"))]).lower())
     return [task for task in tasks if matches(task)]
 

@@ -207,6 +207,8 @@ def enqueue(manager, pipeline, request, retry_of=None, actor=None):
         else:
             snap.update(run_id=str(uuid.uuid4()), attempt=1)
         snap.update(initial_trigger=trigger, actor=actor or trigger)
+        if trigger == "webhook" and (previous or request).get("delivery"):
+            snap["delivery"] = (previous or request)["delivery"]
         cfg.update(ci=snap, source_commit=snap["commit"])
         return manager.create_task("build_from_source", **cfg)
     except Exception:

@@ -11,6 +11,10 @@ from fastapi.responses import JSONResponse
 
 _inflight = {}
 _snapshots = {}
+# One immutable full-list snapshot shared between polls. Never mix a partial
+# repository result with this view, or use stale data to authorize a write.
+_last_full = None
+FULL_TTL = 1800
 TIMEOUT = 12
 POLL_TIMEOUT = 2
 
@@ -28,9 +32,12 @@ async def read(key, fetch, *, poll=False, force=False):
         _inflight[key] = task, time.monotonic()
 
         def done(finished):
+            global _last_full
             _inflight.pop(key, None)
             if not finished.cancelled():
                 error = finished.exception()
+                if key == ("images", False) and not error:
+                    _last_full = (time.monotonic(), datetime.now(timezone.utc).isoformat(), finished.result())
                 if isinstance(key, tuple) and key[0] in ("images", "containers"):
                     _snapshots[key] = ((time.monotonic() + 5, None) if error else
                         (time.monotonic() + (300 if key[0] == "images" else 60), finished.result()))
@@ -59,7 +66,7 @@ def summaries(kind, running=False, reference=None):
     if isinstance(docker_builder, LocalDockerBuilder):
         # A dedicated read session keeps the longer timeout local to inventory.
         import docker
-        with closing(docker.from_env(timeout=480)) as client:
+        with closing(docker.from_env(timeout=1200 if kind == "images" and not reference else 480)) as client:
             return collect(client.api, kind, running, reference)
     return collect(docker_builder.client.api, kind, running, reference)
 
@@ -114,6 +121,7 @@ def running_images(containers):
 
 
 async def listing(kind, page, size, search, selection, poll=False, force=False, scope="all"):
+    meta = {}
     running = kind == "containers" and selection == "running"
     if force and kind == "containers":
         _snapshots.pop((kind, not running), None)
@@ -137,6 +145,22 @@ async def listing(kind, page, size, search, selection, poll=False, force=False, 
         rows = await read(key, lambda: summaries("images", False, repo + ":*"), poll=poll, force=force)
         if not isinstance(rows, JSONResponse):
             rows = [row for row in rows if row["repository"] == repo]
+    elif kind == "images" and poll:
+        key = ("images", False)
+        try:
+            rows = await read(key, lambda: summaries("images", False), poll=True, force=force)
+        except HTTPException:
+            if not _last_full or time.monotonic() - _last_full[0] >= FULL_TTL:
+                raise
+            rows = _last_full[2]
+            meta.update(stale=True, refresh_failed=True)
+        if _last_full:
+            if isinstance(rows, JSONResponse) and time.monotonic() - _last_full[0] < FULL_TTL:
+                rows = _last_full[2]
+                started = _inflight.get(key, (None, time.monotonic()))[1]
+                meta.update(stale=True, pending=True, elapsed=int(time.monotonic()-started))
+            if rows is _last_full[2]:
+                meta["snapshot_at"] = _last_full[1]
     else:
         rows = await read((kind, running), lambda: summaries(kind, running), poll=poll, force=force)
     if isinstance(rows, JSONResponse):
@@ -150,5 +174,8 @@ async def listing(kind, page, size, search, selection, poll=False, force=False, 
                and (not query or any(query in row[key].lower() for key in names))]
     matches.sort(key=lambda row: row["created"] or "", reverse=True)
     total = len(matches)
-    return {kind: matches[(page-1)*size:page*size], "total": total, "page": page,
-            "page_size": size, "total_pages": (total + size - 1) // size}
+    result = {kind: matches[(page-1)*size:page*size], "total": total, "page": page,
+            "page_size": size, "total_pages": (total + size - 1) // size, **meta}
+    if meta.get("pending"):
+        return JSONResponse(result, status_code=202, headers={"Retry-After": "2", "Cache-Control": "no-store"})
+    return result

@@ -127,7 +127,8 @@ def test_webhook_auth_and_dedupe(monkeypatch):
         def complete_webhook_delivery(self, key, task):
             assert task == "queued"
 
-    async def dispatch(*args):
+    async def dispatch(*args, delivery=None):
+        assert not delivery
         calls.append(args)
         return JSONResponse({"task_id": "queued"})
 
@@ -190,3 +191,47 @@ def test_trace_failed_and_skipped_steps(monkeypatch):
     assert [j["status"] for j in trace.jobs] == ["failure", "success", "skipped"]
     assert [step["status"] for step in trace.jobs[0]["steps"]] == [
         "success", "failure", "skipped", "skipped"]
+
+
+@pytest.mark.parametrize("project", [ci_runner.APK, ci_runner.GATEWAY])
+def test_codeup_delivery_registration_and_replay(monkeypatch, project):
+    from backend import handlers
+
+    p = dict(webhook_secret="token", pipeline_id="p", team_id="t", project_type=project,
+             name=project, enabled=True)
+    body = json.dumps({"ref": "refs/heads/dev", "after": "b" * 40}).encode()
+    headers = {"x-codeup-event": "Push Hook", "x-codeup-token": "token",
+               "x-codeup-delivery": "delivery-123"}
+    jobs, events, saved = [], [], {}
+
+    class Deliveries:
+        def reserve_webhook_delivery(self, key, pipeline_id, **kwargs):
+            if saved:
+                assert key == saved["key"]
+                return {"duplicate": True, "task_id": saved["task_id"]}
+            saved.update(key=key, **kwargs)
+            return {"reserved": True}
+
+        def complete_webhook_delivery(self, key, task_id):
+            saved["task_id"] = task_id
+
+    class Queue:
+        def _trigger_task_from_config(self, cfg, **kwargs):
+            jobs.append(cfg)
+            return "task-1"
+
+    monkeypatch.setattr(handlers, "BuildManager", Queue)
+    monkeypatch.setattr(ci_routes.ci_trace, "event", lambda *args: events.append(args))
+    first = asyncio.run(ci_routes.webhook(p, body, headers, Deliveries()))
+    assert json.loads(first.body)["task_id"] == "task-1"
+    assert saved["platform"] == "Codeup" and saved["delivery_id"] == "delivery-123"
+    assert jobs[0]["source_commit"] == "b" * 40 and not jobs[0]["should_push"]
+    assert jobs[0]["delivery"] == {"platform": "Codeup", "delivery_id": "delivery-123"}
+    headers["x-codeup-delivery"] = "delivery-456"
+    second = asyncio.run(ci_routes.webhook(p, body, headers, Deliveries()))
+    assert len(jobs) == 1 and json.loads(second.body)["status"] == "duplicate"
+    assert events[-1][-1]["delivery_id"] == "delivery-456"
+    monkeypatch.setattr(Deliveries, "reserve_webhook_delivery", lambda *a, **kw: {"error": "db"})
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(ci_routes.webhook(p, body, headers, Deliveries()))
+    assert e.value.status_code == 503 and len(jobs) == 1

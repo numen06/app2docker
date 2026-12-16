@@ -48,6 +48,7 @@ const emit = defineEmits(["close", "attempts"]);
 const ci = computed(() => props.task?.ci);
 const fields = computed(() => [
   [props.task.task_id ? "运行 ID" : "事件 ID", ci.value.run_id],
+  ["触发平台", ci.value.delivery?.platform], ["投递 ID", ci.value.delivery?.delivery_id],
   ["任务 ID", props.task.task_id], ["上次任务", ci.value.parent_task_id],
   ["原任务", ci.value.original_task_id], ["构建节点", ci.value.builder],
   ["源码 SHA256", ci.value.source_sha256], ["配置 SHA256", ci.value.config_sha256],

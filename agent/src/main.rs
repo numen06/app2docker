@@ -223,6 +223,24 @@ async fn main() -> Result<()> {
         println!("app2docker-agent {VERSION}");
         return Ok(());
     }
+    if env::args().nth(1).as_deref() == Some("--check-config") {
+        use std::io::{self, BufRead};
+        let mut failed = false;
+        let mut any = false;
+        for line in io::stdin().lock().lines() {
+            any = true;
+            let parsed = serde_json::from_str::<Value>(&line?).ok();
+            match parsed.as_ref().and_then(|msg| deploy::validate(msg).ok()) {
+                Some(steps) => println!("{}", json!({"valid":true,"steps":steps})),
+                None => {
+                    failed = true;
+                    println!("{}", json!({"valid":false}));
+                }
+            }
+        }
+        ensure!(any && !failed, "存在不支持的配置");
+        return Ok(());
+    }
     let cfg = Config::load().await?;
     eprintln!("App2Docker Rust Agent {VERSION} · deploy={}", cfg.deploy);
     let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;

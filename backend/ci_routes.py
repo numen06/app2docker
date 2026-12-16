@@ -111,22 +111,24 @@ def preview(request, pipeline_id):
         raise HTTPException(422, str(exc))
 
 
-async def dispatch(p, branch, kind, trigger, commit=None, actor=None):
+async def dispatch(p, branch, kind, trigger, commit=None, actor=None, delivery=None):
     from backend.handlers import BuildManager
     ref = ("refs/tags/" if kind == "tag" else "refs/heads/") + (branch or "")
     try:
         cfg = ci_runner.config(p, trigger, branch, kind, commit)
+        if delivery:
+            cfg["delivery"] = delivery
         task = await asyncio.to_thread(BuildManager()._trigger_task_from_config, cfg, actor=actor)
         return JSONResponse(dict(task_id=task, pipeline=p["name"], branch=branch, status="queued",
                                  message="文件构建已提交"))
     except NotTriggered as exc:
-        await asyncio.to_thread(ci_trace.event, p, trigger, ref, commit, "skipped", str(exc))
+        await asyncio.to_thread(ci_trace.event, p, trigger, ref, commit, "skipped", str(exc), None, delivery)
         if trigger == "webhook":
             return JSONResponse(dict(ignored=True, message=str(exc)))
         raise HTTPException(422, str(exc))
     except (ValueError, OSError) as exc:
         await asyncio.to_thread(ci_trace.event, p, trigger, ref, commit, "rejected",
-                                "提交、仓库授权或配置预检失败")
+                                "提交、仓库授权或配置预检失败", None, delivery)
         raise HTTPException(422, str(exc))
 
 
@@ -146,24 +148,33 @@ async def webhook(p, body, headers, manager):
             raise ValueError()
     except (KeyError, TypeError, ValueError):
         raise HTTPException(400, "需要 Push 的 ref 和 after")
+    codeup = headers.get("x-codeup-event") or headers.get("codeup-event")
     event = (headers.get("x-github-event") or headers.get("x-gitlab-event")
-             or headers.get("codeup-event") or payload.get("object_kind"))
+             or codeup or payload.get("object_kind"))
+    delivery = {}
+    if codeup:
+        delivery["platform"] = "Codeup"
+        delivery_id = headers.get("x-codeup-delivery", "")
+        if re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", delivery_id):
+            delivery["delivery_id"] = delivery_id
     if (event not in ("push", "Push Hook", "Tag Push Hook", "tag_push") or commit == "0"*40
             or not re.fullmatch("refs/(heads|tags)/.+", ref)):
         return JSONResponse(dict(ignored=True))
     kind = "tag" if ref.startswith("refs/tags/") else "branch"
     if kind == "tag" and not p.get("tag_build_enabled"):
-        await asyncio.to_thread(ci_trace.event, p, "webhook", ref, commit, "skipped", "未启用标签构建")
+        await asyncio.to_thread(ci_trace.event, p, "webhook", ref, commit, "skipped", "未启用标签构建", None, delivery)
         return JSONResponse(dict(ignored=True))
     key = hashlib.sha256(json.dumps([p["pipeline_id"], ref, commit]).encode()).hexdigest()
     result = manager.reserve_webhook_delivery(key, p["pipeline_id"], event="push", ref=ref,
-                                              commit_sha=commit, keep_completed=True)
+                                              commit_sha=commit, keep_completed=True, **delivery)
+    if result.get("error"):
+        raise HTTPException(503, "无法登记推送，请稍后重试")
     if result.get("duplicate"):
         await asyncio.to_thread(ci_trace.event, p, "webhook", ref, commit, "duplicate",
-                                "同一引用和提交已接收", result.get("task_id"))
+                                "同一引用和提交已接收", result.get("task_id"), delivery)
         return JSONResponse(dict(status="duplicate", task_id=result.get("task_id")))
     try:
-        response = await dispatch(p, ref.split("/", 2)[2], kind, "webhook", commit)
+        response = await dispatch(p, ref.split("/", 2)[2], kind, "webhook", commit, delivery=delivery)
     except Exception:
         manager.release_webhook_delivery(key)
         raise

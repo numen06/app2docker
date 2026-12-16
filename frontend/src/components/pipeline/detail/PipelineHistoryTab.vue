@@ -4,7 +4,7 @@
     <div class="mb-3 grid grid-cols-1 gap-3" :class="fileCI ? 'md:grid-cols-4' : 'md:grid-cols-3'">
       <div v-if="fileCI">
         <UiLabel class="mb-1 block text-xs font-medium">追踪记录</UiLabel>
-        <UiInput v-model="search" type="search" maxlength="128" placeholder="提交、分支、运行或任务 ID" @keyup.enter="resetAndLoad" />
+        <UiInput v-model="search" type="search" maxlength="128" placeholder="提交、分支、运行、任务或投递 ID" @keyup.enter="resetAndLoad" />
       </div>
       <div>
         <UiLabel class="mb-1 block text-xs font-medium text-muted-foreground">触发来源</UiLabel>

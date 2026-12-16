@@ -8,6 +8,9 @@ use tokio::{io::AsyncWriteExt, time::timeout};
 pub fn status(msg: &Value, status: &str, reason: &str) -> Value {
     let mut result = json!({"type":"deploy_result","task_id":msg["task_id"],"target_name":msg["target_name"],
         "status":status,"message":reason,"result":{"success":status=="completed","message":reason}});
+    if let Some(id) = msg["deploy_task_id"].as_str() {
+        result["deploy_task_id"] = json!(id);
+    }
     if status == "failed" {
         result["error"] = json!(reason)
     }
@@ -20,21 +23,37 @@ pub fn check_failure(msg: &Value, reason: &str) -> Value {
 }
 
 fn render(s: &str, ctx: &Value) -> Result<String> {
-    let mut out = s.to_owned();
-    if let Some(obj) = ctx.as_object() {
-        for (key, value) in obj {
-            if value.is_string() || value.is_number() || value.is_boolean() {
-                let replacement = value
-                    .as_str()
-                    .map(str::to_string)
-                    .unwrap_or_else(|| value.to_string());
-                out = out
-                    .replace(&format!("{{{{ {key} }}}}"), &replacement)
-                    .replace(&format!("{{{{{key}}}}}"), &replacement);
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some((prefix, body)) = rest.split_once("{{") {
+        out.push_str(prefix);
+        let (raw, tail) = body.split_once("}}").context("模板变量缺失")?;
+        let key = raw.trim();
+        // Docker --format uses Go templates. Leave these expressions for Docker.
+        if key.starts_with('.')
+            || matches!(key, "else" | "end")
+            || ["if .", "with .", "range .", "json .", "println ."]
+                .iter()
+                .any(|p| key.starts_with(p))
+        {
+            out.push_str("{{");
+            out.push_str(raw);
+            out.push_str("}}");
+        } else {
+            let value = ctx
+                .get(key)
+                .or_else(|| key.split('.').try_fold(ctx, |v, k| v.get(k)))
+                .context("模板变量缺失")?;
+            match value {
+                Value::String(v) => out.push_str(v),
+                Value::Number(_) | Value::Bool(_) => out.push_str(&value.to_string()),
+                _ => anyhow::bail!("模板变量无效"),
             }
         }
+        rest = tail;
     }
-    ensure!(!out.contains("{{") && !out.contains('\0'), "模板变量缺失");
+    out.push_str(rest);
+    ensure!(!out.contains('\0'), "模板变量无效");
     Ok(out)
 }
 
@@ -54,18 +73,26 @@ fn valid_name(name: &str) -> bool {
 }
 fn split_command(s: &str) -> Result<Vec<String>> {
     let args = shell_words::split(&s.replace("\\\n", " "))?;
-    ensure!(
-        args.first().map(String::as_str) == Some("docker")
-            && args.get(1).map(String::as_str) == Some("run"),
-        "仅支持 docker run"
-    );
+    let args = match args.as_slice() {
+        [docker, run, tail @ ..] if docker == "docker" && run == "run" && !tail.is_empty() => {
+            &args[1..]
+        }
+        // The server's CommandAdapter strips the docker run prefix.
+        [first, ..] if first.starts_with('-') => &args[..],
+        _ => anyhow::bail!("仅支持 docker run"),
+    };
     ensure!(
         !args
             .iter()
             .any(|s| matches!(s.as_str(), ";" | "&&" | "||" | "|" | ">" | "<")),
         "不支持复合命令"
     );
-    Ok(args.into_iter().skip(1).collect())
+    let mut result = Vec::new();
+    if args[0] != "run" {
+        result.push("run".to_owned());
+    }
+    result.extend_from_slice(args);
+    Ok(result)
 }
 fn target(c: &Value, ctx: &Value) -> Result<String> {
     let name = if compose(c) {
@@ -81,14 +108,19 @@ fn target(c: &Value, ctx: &Value) -> Result<String> {
                     .map(|x| if x.is_ascii_alphanumeric() { x } else { '-' })
                     .collect()
             }
+        } else if let Some(project) = c["project_name"].as_str().or(c["compose_project"].as_str()) {
+            render(project, ctx)?
+        } else if let Some(app) = c["app_name"]
+            .as_str()
+            .or(ctx["app"]["name"].as_str())
+            .filter(|s| !s.is_empty())
+        {
+            app.to_ascii_lowercase()
+                .chars()
+                .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' })
+                .collect()
         } else {
-            render(
-                c["project_name"]
-                    .as_str()
-                    .or(c["compose_project"].as_str())
-                    .unwrap_or("app2docker-deploy"),
-                ctx,
-            )?
+            "app2docker-deploy".into()
         }
     } else if let Some(s) = c["container_name"].as_str().filter(|s| !s.is_empty()) {
         render(s, ctx)?
@@ -190,7 +222,9 @@ fn run_args(c: &Value, ctx: &Value) -> Result<Vec<String>> {
     ensure!(!image.is_empty() && !image.starts_with('-'), "镜像无效");
     args.push(image);
     if let Some(cmd) = c["command"].as_str() {
-        args.extend(shell_words::split(cmd)?);
+        for value in shell_words::split(cmd)? {
+            args.push(render(&value, ctx)?);
+        }
     }
     if let Some(cmd) = c["command"].as_array() {
         for arg in cmd {
@@ -205,9 +239,15 @@ struct Operation {
     stdin: Option<String>,
 }
 fn plan(c: &Value, ctx: &Value) -> Result<Operation> {
+    let strategy = c["redeploy_strategy"].as_str().unwrap_or("update_existing");
+    let recreate = c["redeploy"] == true && strategy == "remove_and_redeploy";
     ensure!(
-        c["redeploy_strategy"] != "delete_recreate",
-        "不支持强制删除"
+        matches!(strategy, "update_existing" | "remove_and_redeploy"),
+        "未知重新发布策略"
+    );
+    ensure!(
+        !recreate || (compose(c) && c["compose_mode"] != "docker-stack"),
+        "仅支持 Compose 强制重建"
     );
     if !compose(c) {
         ensure!(
@@ -229,10 +269,26 @@ fn plan(c: &Value, ctx: &Value) -> Result<Operation> {
         ctx,
     )?;
     ensure!(!input.trim().is_empty(), "Compose 为空");
+    ensure!(
+        matches!(
+            c["compose_mode"].as_str(),
+            None | Some("docker-compose" | "docker-stack")
+        ),
+        "未知 Compose 模式"
+    );
     let args = if c["compose_mode"] == "docker-stack" {
         vec!["stack", "deploy", "-c", "-", &name]
     } else {
-        vec!["compose", "-p", &name, "-f", "-", "up", "-d"]
+        let command = c["command"].as_str().unwrap_or("").trim();
+        ensure!(
+            matches!(command, "" | "-d" | "up" | "up -d" | "up --detach"),
+            "不支持的 Compose 命令"
+        );
+        let mut args = vec!["compose", "-p", &name, "-f", "-", "up", "-d"];
+        if recreate {
+            args.push("--force-recreate");
+        }
+        args
     }
     .into_iter()
     .map(str::to_string)
@@ -309,18 +365,38 @@ async fn login(auth: &Value) -> Result<Option<CredDir>> {
     .await?;
     Ok(Some(temp))
 }
-async fn perform(msg: &Value) -> Result<()> {
+fn operations(msg: &Value) -> Result<Vec<Operation>> {
     let c = config(msg);
     let ctx = &msg["context"];
     let operations = if let Some(steps) = c["steps"].as_array() {
         ensure!(!steps.is_empty(), "缺少步骤");
         steps
             .iter()
-            .map(|s| plan(s, ctx))
+            .map(|step| {
+                let mut cfg = step.clone();
+                ensure!(cfg.is_object(), "步骤格式无效");
+                for key in ["redeploy", "redeploy_strategy"] {
+                    if cfg.get(key).is_none() && c.get(key).is_some() {
+                        cfg[key] = c[key].clone();
+                    }
+                }
+                plan(&cfg, ctx)
+            })
             .collect::<Result<Vec<_>>>()?
     } else {
         vec![plan(c, ctx)?]
     };
+    Ok(operations)
+}
+
+/// Parse only. Never log arguments, sign in to a registry or invoke Docker.
+pub fn validate(msg: &Value) -> Result<usize> {
+    Ok(operations(msg)?.len())
+}
+
+async fn perform(msg: &Value) -> Result<()> {
+    let operations = operations(msg)?;
+    let ctx = &msg["context"];
     let credentials = login(msg.get("registry_auth").unwrap_or(&ctx["registry_auth"])).await?;
     for op in operations {
         apply(op, credentials.as_ref().map(|d| d.0.as_path())).await?;
@@ -358,5 +434,55 @@ mod tests {
         let op=plan(&json!({"type":"docker_compose","compose_content":"services: {}","project_name":"demo"}),&json!({})).unwrap();
         assert_eq!(op.args, ["compose", "-p", "demo", "-f", "-", "up", "-d"]);
         assert_eq!(op.stdin.as_deref(), Some("services: {}"));
+    }
+
+    #[test]
+    fn adapter_argv_and_go_templates() {
+        let ctx = json!({"app":{"name":"service"}});
+        let c = json!({"deploy_mode":"docker_run","command":"-d --name api -e KEY='a b' app:v2 --format '{{.Name}} {{if .Active}}yes{{else}}no{{end}}'"});
+        let args = run_args(&c, &ctx).unwrap();
+        let go = "{{range .Spec.Items}}{{println .}}{{end}}";
+        assert_eq!(render(go, &ctx).unwrap(), go);
+        assert_eq!(args[0], "run");
+        assert_eq!(args[5], "KEY=a b");
+        assert_eq!(args[8], "{{.Name}} {{if .Active}}yes{{else}}no{{end}}");
+        assert_eq!(render("{{ app.name }}", &ctx).unwrap(), "service");
+        assert_eq!(target(&c, &ctx).unwrap(), "api");
+        assert!(render("{{unknown}}", &ctx).is_err());
+        assert!(split_command("-d app && echo second").is_err());
+        assert!(split_command("docker run").is_err());
+        let msg = json!({"deploy_task_id":"one:two","task_id":"one","target_name":"two"});
+        assert_eq!(
+            status(&msg, "failed", "disabled")["deploy_task_id"],
+            "one:two"
+        );
+    }
+
+    #[test]
+    fn preview_validates_all_steps_before_execution() {
+        let mut msg = json!({"deploy_config":{"redeploy":true, "steps":[
+            {"type":"docker_compose","compose_content":"services: {}","command":"up -d","redeploy_strategy":"remove_and_redeploy"},
+            {"command":"docker run --rm image"}
+        ]},"context":{"app":{"name":"API_Test"}}});
+        let ops = operations(&msg).unwrap();
+        assert_eq!(ops.len(), 2);
+        assert_eq!(
+            ops[0].args,
+            [
+                "compose",
+                "-p",
+                "api-test",
+                "-f",
+                "-",
+                "up",
+                "-d",
+                "--force-recreate"
+            ]
+        );
+        msg["deploy_config"]["steps"][1]["redeploy_strategy"] = json!("remove_and_redeploy");
+        assert!(validate(&msg).is_err());
+        msg["deploy_config"]["steps"][0]["command"] = json!("down");
+        assert!(validate(&msg).is_err());
+        assert!(validate(&json!({"deploy_config":{"steps":[]}})).is_err());
     }
 }

@@ -73,7 +73,7 @@ def test_trace_scope_and_restart(sessions):
             with trace.span("qa", "verify"):
                 raise RuntimeError("PRIVATE")
     for outcome in ("skipped", "duplicate", "rejected"):
-        ci_trace.event(p, "webhook", "refs/heads/dev", "a"*40, outcome, "message")
+        ci_trace.event(p, "webhook", "refs/heads/dev", "a"*40, outcome, "message", delivery={"delivery_id": "qa-"+outcome})
     ci_trace.event(dict(p, team_id="other"), "webhook", "ref", None, "skipped", "PRIVATE")
     history = ci_trace.history(p, [dict(task_id="t", status="failed", trigger_source="manual")], None, None, None)
     assert len(history) == 4 and "PRIVATE" not in json.dumps(history)
@@ -81,6 +81,7 @@ def test_trace_scope_and_restart(sessions):
     assert job["duration_ms"] >= 0 and job["status"] == "failure"
     assert [s["status"] for s in job["steps"]] == ["success", "failure"]
     assert len(ci_trace.history(p, [], "duplicate", "webhook", "aaaa")) == 1
+    assert len(ci_trace.history(p, [], None, None, "qa-duplicate")) == 1
     assert not ci_trace.history(p, [], None, None, "absent")
 
 
@@ -88,6 +89,7 @@ def test_retry_rechecks_snapshot(monkeypatch, tmp_path):
     monkeypatch.setattr(ci_runner, "ROOT", tmp_path)
     p = dict(team_id="team", pipeline_id="p", project_type=ci_runner.GATEWAY, enabled=True)
     cfg = ci_runner.config(p, "webhook", "dev", "branch", "a"*40)
+    cfg["delivery"] = {"platform": "Codeup", "delivery_id": "qa-001"}
     snap = dict(commit="a"*40, source_sha256="hash", source_id="a"*32, config_sha256="script")
     monkeypatch.setattr(ci_runner, "prepare", lambda cfg: dict(snap))
     manager = SimpleNamespace(create_task=lambda task_type, **kw: kw)
@@ -96,6 +98,7 @@ def test_retry_rechecks_snapshot(monkeypatch, tmp_path):
     assert second["ci"]["run_id"] == first["ci"]["run_id"]
     assert second["ci"]["attempt"] == 2 and second["ci"]["parent_task_id"] == "task1"
     assert second["ci"]["initial_trigger"] == "webhook" and second["trigger_source"] == "retry"
+    assert second["ci"]["delivery"] == cfg["delivery"]
     assert second["ci"]["actor"] == "admin" and not second["should_push"]
     snap["source_sha256"] = "changed"
     with pytest.raises(ValueError, match="已变化"):
@@ -185,3 +188,34 @@ async def test_fast_image_scopes(monkeypatch):
             await inventory.listing("images", 1, 10, bad, None, scope="repository")
         assert exc.value.status_code == 422
     assert calls == [("containers", True, None), ("images", False, "app:*")]
+
+
+async def test_full_inventory_keeps_filtered_snapshot_during_refresh(monkeypatch):
+    monkeypatch.setattr(inventory, "_last_full", None)
+    monkeypatch.setattr(inventory, "_snapshots", {})
+    monkeypatch.setattr(inventory, "POLL_TIMEOUT", 0.1)
+    gate = threading.Event()
+    original = [{"repository": "api", "tag": "stable", "created": "now"},
+                {"repository": "web", "tag": "test", "created": "then"}]
+    monkeypatch.setattr(inventory, "summaries", lambda *args: original)
+    first = await inventory.listing("images", 1, 10, None, None, poll=True)
+    assert first["total"] == 2 and first["snapshot_at"]
+
+    def broken(*args):
+        gate.wait(3)
+        raise RuntimeError("daemon timeout")
+
+    monkeypatch.setattr(inventory, "summaries", broken)
+    try:
+        pending = await inventory.listing("images", 1, 10, "api", None, poll=True, force=True)
+        assert pending.status_code == 202
+        page = json.loads(pending.body)
+        assert page["stale"] and page["images"] == original[:1]
+    finally:
+        gate.set()
+    failed = await inventory.listing("images", 1, 10, None, "test", poll=True)
+    assert failed["stale"] and failed["refresh_failed"] and failed["images"] == original[1:]
+    assert failed["snapshot_at"] == first["snapshot_at"]
+    monkeypatch.setattr(inventory, "FULL_TTL", 0)
+    with pytest.raises(HTTPException):
+        await inventory.listing("images", 1, 10, None, None, poll=True)
