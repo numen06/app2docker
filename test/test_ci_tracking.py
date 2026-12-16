@@ -157,33 +157,3 @@ async def test_inventory_poll_cache_and_refresh(monkeypatch):
     finally:
         gate.set()
         inventory._snapshots.clear()
-
-
-async def test_heartbeat_never_blocks_event_loop():
-    from backend.agent.websocket_client import WebSocketClient
-    gate = threading.Event()
-    entered = threading.Event()
-    sent = []
-
-    def collect():
-        entered.set()
-        return {"worker": threading.get_ident(), "released": gate.wait(1)}
-
-    client = WebSocketClient("http://127.0.0.1:8000", token="test",
-                             heartbeat_interval=0, heartbeat_data_callback=collect)
-    client.running = client.connected = True
-
-    async def capture(message):
-        sent.append(message)
-        client.running = False
-
-    client.send_message = capture
-    task = asyncio.create_task(client._heartbeat_loop())
-    try:
-        assert await asyncio.to_thread(entered.wait, 2)
-        gate.set()
-        await asyncio.wait_for(task, 3)
-        assert sent[0]["released"] and sent[0]["worker"] != threading.get_ident()
-    finally:
-        gate.set()
-        task.cancel()

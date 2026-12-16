@@ -596,7 +596,7 @@ class AgentHostManager:
         self,
         host_id: str,
         deploy_type: str = "run",
-        agent_image: str = "registry.cn-shanghai.aliyuncs.com/51jbm/app2docker-agent:latest",
+        agent_image: str = "local/app2docker-agent:3.1.0",
         server_url: Optional[str] = None,
     ) -> Dict:
         """生成部署命令
@@ -647,7 +647,7 @@ class AgentHostManager:
             command = f"""docker run -d \\
   --name app2docker-agent \\
   --restart=always \\
-  -e AGENT_TOKEN={token} \\
+  -e AGENT_AUTH_HEADERS=1 -e AGENT_ALLOW_DEPLOY=0 -e AGENT_TOKEN={token} \\
   -e SERVER_URL={server_url} \\
   -v /var/run/docker.sock:/var/run/docker.sock \\
   -v /proc:/host/proc:ro \\
@@ -668,6 +668,8 @@ class AgentHostManager:
     container_name: app2docker-agent
     restart: always
     environment:
+      - AGENT_AUTH_HEADERS=1
+      - AGENT_ALLOW_DEPLOY=0
       - AGENT_TOKEN={token}
       - SERVER_URL={server_url}
     volumes:

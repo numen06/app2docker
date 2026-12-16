@@ -160,6 +160,8 @@
                     <div v-if="host.host_info && host.host_info.os" class="flex items-start gap-2 text-muted-foreground">
                       <AppIcon  name="desktop" class="mt-0.5 w-4 shrink-0 text-muted-foreground" />
                       <span class="line-clamp-2">{{ host.host_info.os }}</span>
+                      <Badge v-if="host.host_info.agent_runtime === 'rust'" variant="secondary">Rust {{ host.host_info.agent_version }}</Badge>
+                      <span v-if="host.host_info.deploy_enabled === false" class="text-xs">业务发布关闭</span>
                     </div>
                     <span v-else class="host-card__placeholder"><AppIcon  name="exclamation-circle" class="me-1" />未连接</span>
                   </div>
@@ -238,15 +240,19 @@
                     <div class="host-card__info-row">
                       <template v-if="host.host_info && Object.keys(host.host_info).length > 0">
                         <div v-if="host.host_info.ip" class="font-medium text-foreground truncate">{{ host.host_info.ip }}</div>
+                        <div v-if="host.host_info.agent_runtime === 'rust'" class="flex flex-wrap gap-1 items-center text-xs">
+                          <Badge variant="secondary">Rust {{ host.host_info.agent_version }}</Badge>
+                          <span>{{ host.host_info.deploy_enabled ? '允许部署' : '业务发布关闭' }}</span>
+                        </div>
                         <div v-if="host.host_info.os" class="mt-1 text-muted-foreground line-clamp-2">
                           <AppIcon  name="desktop" class="me-1" />{{ host.host_info.os }}
                         </div>
-                        <div v-if="host.host_info.cpu_usage !== undefined" class="mt-2 text-muted-foreground">
+                        <div v-if="host.host_info.cpu_usage !== undefined || host.host_info.cpu_percent !== undefined" class="mt-2 text-muted-foreground">
                           <div class="flex justify-between gap-2">
-                            <span>CPU: {{ host.host_info.cpu_usage }}%</span>
-                            <span>内存: {{ host.host_info.memory_usage }}%</span>
+                            <span>CPU: {{ Math.round(host.host_info.cpu_usage ?? host.host_info.cpu_percent ?? 0) }}%</span>
+                            <span>内存: {{ Math.round(host.host_info.memory_usage ?? host.host_info.memory_percent ?? 0) }}%</span>
                           </div>
-                          <div>磁盘: {{ host.host_info.disk_usage }}%</div>
+                          <div>磁盘: {{ Math.round(host.host_info.disk_usage ?? host.host_info.disk_percent ?? 0) }}%</div>
                         </div>
                       </template>
                       <span v-else class="host-card__placeholder"><AppIcon  name="exclamation-circle" class="me-1" />未连接</span>
@@ -918,7 +924,7 @@
 
                 v-model="agentImage"
                 @change="loadDeployCommand"
-                placeholder="registry.cn-shanghai.aliyuncs.com/51jbm/app2docker-agent:latest"
+                placeholder="local/app2docker-agent:3.1.0"
               />
             </div>
             <div v-if="deployCommand" class="mb-3">
@@ -1112,7 +1118,7 @@
 
                 v-model="agentImage"
                 @change="loadSecretDeployCommand"
-                placeholder="registry.cn-shanghai.aliyuncs.com/51jbm/app2docker-agent:latest"
+                placeholder="local/app2docker-agent:3.1.0"
               />
             </div>
             <div class="mb-3">
@@ -1156,6 +1162,7 @@
 </template>
 
 <script>
+import Badge from "@/components/ui/badge/Badge.vue";
 import { toastSuccess, toastError, toastInfo, toastApiError } from "@/utils/notify";
 import { showConfirm } from "@/composables/useConfirm";
 
@@ -1167,7 +1174,7 @@ import { copyToClipboard as doCopy } from '../utils/clipboard.js';
 
 export default {
   name: 'AgentHostManager',
-  components: {
+  components: { Badge,
     HostManager,
     Button,
     FormDialog,
@@ -1188,7 +1195,7 @@ export default {
       selectedHost: null,
       saving: false,
       deployType: 'compose',
-      agentImage: 'registry.cn-shanghai.aliyuncs.com/51jbm/app2docker-agent:latest',
+      agentImage: 'local/app2docker-agent:3.1.0',
       deployCommand: null,
       deployComposeContent: null,
       loadingDeployCommand: false,
@@ -2059,7 +2066,7 @@ docker stack deploy -c docker-compose.yml app2docker-agent`
           this.secretDeployCommand = `docker run -d \\
   --name app2docker-agent \\
   --restart=always \\
-  -e AGENT_SECRET_KEY=${secretKey} \\
+  -e AGENT_AUTH_HEADERS=1 -e AGENT_ALLOW_DEPLOY=0 -e AGENT_SECRET_KEY=${secretKey} \\
   -e SERVER_URL=${serverUrl} \\
   -v /var/run/docker.sock:/var/run/docker.sock \\
   -v /proc:/host/proc:ro \\
@@ -2076,6 +2083,8 @@ services:
     container_name: app2docker-agent
     restart: always
     environment:
+      - AGENT_AUTH_HEADERS=1
+      - AGENT_ALLOW_DEPLOY=0
       - AGENT_SECRET_KEY=${secretKey}
       - SERVER_URL=${serverUrl}
     volumes:
@@ -2109,6 +2118,8 @@ services:
       restart_policy:
         condition: any
     environment:
+      - AGENT_AUTH_HEADERS=1
+      - AGENT_ALLOW_DEPLOY=0
       - AGENT_SECRET_KEY=${secretKey}
       - SERVER_URL=${serverUrl}
     volumes:

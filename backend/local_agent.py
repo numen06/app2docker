@@ -1,0 +1,56 @@
+"""Lifecycle of the Rust client bundled with the server."""
+import asyncio
+import logging
+import os
+import shutil
+
+log = logging.getLogger(__name__)
+
+
+def child_env(token, port):
+    # Never inherit repository credentials, registry secrets or CI configuration.
+    allowed = ("PATH", "HOME", "TZ", "DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_TLS_VERIFY",
+               "DOCKER_CERT_PATH", "SSL_CERT_FILE", "SSL_CERT_DIR")
+    return {**{k: os.environ[k] for k in allowed if k in os.environ},
+            "SERVER_URL": f"http://127.0.0.1:{int(port)}",
+            "AGENT_TOKEN": token, "AGENT_AUTH_HEADERS": "1",
+            "AGENT_ALLOW_DEPLOY": "1" if os.getenv("A2D_LOCAL_AGENT_ALLOW_DEPLOY") == "1" else "0"}
+
+
+async def supervise(binary, env):
+    while True:
+        try:
+            process = await asyncio.create_subprocess_exec(binary, env=env,
+                                                            stdin=asyncio.subprocess.DEVNULL)
+            try:
+                code = await process.wait()
+                log.warning("Rust Agent exited (%s), restarting in 5 seconds", code)
+            except asyncio.CancelledError:
+                if process.returncode is None:
+                    process.terminate()
+                    try:
+                        await asyncio.wait_for(process.wait(), 5)
+                    except asyncio.TimeoutError:
+                        process.kill()
+                        await process.wait()
+                raise
+        except OSError as exc:
+            log.warning("Unable to start Rust Agent: %s", exc)
+        await asyncio.sleep(5)
+
+
+def start(manager, port):
+    if os.environ.get("A2D_LOCAL_AGENT_ENABLED") == "0":
+        return None
+    binary = shutil.which(os.environ.get("A2D_AGENT_BIN", "app2docker-agent"))
+    if not binary:
+        log.error("Rust Agent binary missing. Local host is unavailable.")
+        return None
+    agent = next((host for host in manager.list_agent_hosts() if host.get("name") == "本地主机"), None)
+    if not agent:
+        agent = manager.add_agent_host(name="本地主机", description="主程序自动注册的本地 Agent")
+    token = agent.get("token")
+    if not token:
+        log.error("Local host has no Agent token")
+        return None
+    return asyncio.create_task(supervise(binary, child_env(token, port)), name="local-rust-agent")

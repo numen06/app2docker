@@ -12544,7 +12544,7 @@ async def get_deploy_command(
     host_id: str,
     type: str = Query("run", description="部署类型: run 或 stack"),
     agent_image: str = Query(
-        "registry.cn-hangzhou.aliyuncs.com/51jbm/app2docker-agent:latest",
+        "local/app2docker-agent:3.1.0",
         description="Agent镜像",
     ),
     server_url: Optional[str] = Query(None, description="服务器URL（可选）"),
@@ -12719,7 +12719,10 @@ async def websocket_agent_endpoint(
     旧方式（向后兼容）：通过查询参数传递 token
     """
     await handle_agent_websocket(
-        websocket, secret_key=secret_key, agent_token=agent_token, token=token
+        websocket,
+        secret_key=websocket.headers.get("x-app2docker-secret") or secret_key,
+        agent_token=websocket.headers.get("x-app2docker-agent") or agent_token,
+        token=websocket.headers.get("x-app2docker-token") or token,
     )
 
 

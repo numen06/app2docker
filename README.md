@@ -133,26 +133,19 @@ docker run -d \
 2. **部署管理** 中新建部署配置（镜像、`docker_run` 或 `docker_compose`）
 3. 选择目标主机执行，在任务管理跟踪状态与日志
 
-#### Agent 部署示例
+#### Rust 主机客户端
 
-在平台生成 `AGENT_SECRET_KEY` 后，于目标主机执行：
+内置和独立客户端共用 `agent/` 下的 Rust 程序。独立镜像包含 Docker CLI 与 Compose，不依赖 Python。目标主机须先构建或离线导入镜像，再使用主机管理页生成的参数。默认只允许状态检查，业务发布关闭。
 
 ```bash
-docker run -d \
-  --name app2docker-agent \
-  --restart=always \
-  -e AGENT_SECRET_KEY=<你的密钥> \
-  -e SERVER_URL=ws://<平台IP或域名>:8000 \
+docker build -f agent.Dockerfile -t local/app2docker-agent:3.1.0 .
+docker run -d --name app2docker-agent --restart=unless-stopped \
+  --env-file /etc/app2docker/agent.env \
   -v /var/run/docker.sock:/var/run/docker.sock \
-  -v /proc:/host/proc:ro \
-  -v /sys:/host/sys:ro \
-  registry.cn-shanghai.aliyuncs.com/51jbm/app2docker-agent:latest
+  local/app2docker-agent:3.1.0
 ```
 
-说明：
-
-- `SERVER_URL` 须为目标主机可访问的地址，容器内勿用 `localhost`
-- 平台启用 HTTPS 时改为 `wss://<域名>`
+连接配置、验收和迁移步骤见 [主机客户端](docs/rust-agent.md)。
 
 ### 部署执行链路
 

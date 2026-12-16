@@ -61,6 +61,7 @@ Thumbs.db
 /scripts/e2e-pkg
 /test-artifacts
 /scripts/test-artifacts
+agent/target/
 # Local credentials, generated accounts and private operations
 .env
 .env.*

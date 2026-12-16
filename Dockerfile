@@ -104,43 +104,23 @@ ENV PATH="/app/.venv/bin:$PATH"
 # 复制后端代码（含 backend/VERSION，供运行时版本号与更新检查）
 COPY backend/ ./backend/
 
-# ============ 阶段 3: Agent 镜像 ============
-FROM backend-base AS app2docker-agent
+# Build the same static Linux binary for embedded and standalone use.
+FROM rust:1.96-alpine AS agent-builder
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories && apk add --no-cache build-base
+WORKDIR /agent
+COPY agent/Cargo.toml agent/Cargo.lock ./
+COPY agent/src ./src
+RUN cargo --config 'source.crates-io.replace-with="aliyun"' --config 'source.aliyun.registry="sparse+https://mirrors.aliyun.com/crates.io-index/"' build --release --locked || cargo build --release --locked
 
-# Agent 不需要前端和模板，只需要后端代码（已在 backend-base 阶段复制）
-
-# ✅ 设置 Python 无缓冲输出，确保日志立即输出到控制台
-ENV PYTHONUNBUFFERED=1
-# ✅ 设置 PYTHONPATH，确保可以正确导入 backend 模块
-ENV PYTHONPATH="/app"
-
-# 说明：
-# - Agent 需要访问 Docker daemon（通过 /var/run/docker.sock 卷映射）
-# - Agent 需要访问主机信息（通过 /proc 和 /sys 卷映射）
-# 
-# 构建 Agent 镜像：
-# docker build --target app2docker-agent -t app2docker-agent:latest .
-#
-# 运行 Agent 容器：
-# docker run -d \
-#   --name app2docker-agent \
-#   --restart=always \
-#   -e AGENT_TOKEN=<token> \
-#   -e SERVER_URL=http://<server_host>:<port> \
-#   -v /var/run/docker.sock:/var/run/docker.sock \
-#   -v /proc:/host/proc:ro \
-#   -v /sys:/host/sys:ro \
-#   app2docker-agent:latest
-
-# 复制启动脚本
-COPY backend/agent/start.sh /app/backend/agent/start.sh
-RUN chmod +x /app/backend/agent/start.sh
-
-# 启动 Agent 程序（使用启动脚本捕获错误）
-CMD ["/app/backend/agent/start.sh"]
+FROM registry.cn-shanghai.aliyuncs.com/51jbm/docker:27.2.0-cli AS app2docker-agent
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories && apk add --no-cache ca-certificates docker-compose tzdata
+COPY --from=agent-builder /agent/target/release/app2docker-agent /usr/local/bin/app2docker-agent
+ENV TZ=Asia/Shanghai AGENT_ALLOW_DEPLOY=0
+ENTRYPOINT ["/usr/local/bin/app2docker-agent"]
 
 # ============ 阶段 4: 主程序镜像（默认） ============
 FROM backend-base AS app2docker
+COPY --from=agent-builder /agent/target/release/app2docker-agent /usr/local/bin/app2docker-agent
 
 # 从第一阶段复制构建好的前端文件（vite.config.js 中 outDir 设置为 '../dist'）
 COPY --from=frontend-builder /app/dist ./dist

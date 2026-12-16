@@ -36,3 +36,4 @@ docker_build/
 # 其他
 *.log
 .DS_Store
+agent/target/
