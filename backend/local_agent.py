@@ -39,6 +39,26 @@ async def supervise(binary, env):
         await asyncio.sleep(5)
 
 
+def admin_summary(hosts, *, is_admin):
+    """Read-only status of the unassigned built-in agent, separate from team resources."""
+    if not is_admin:
+        return None
+    for host in hosts:
+        if (host.get("name") != "本地主机" or host.get("host_type") != "agent"
+                or host.get("team_id") or host.get("created_by")):
+            continue
+        info = host.get("host_info") or {}
+        if info.get("agent_runtime") != "rust":
+            continue
+        return {
+            "status": host.get("status"),
+            "last_heartbeat": host.get("last_heartbeat"),
+            "version": info.get("agent_version"),
+            "deploy_enabled": info.get("deploy_enabled"),
+        }
+    return None
+
+
 def start(manager, port):
     if os.environ.get("A2D_LOCAL_AGENT_ENABLED") == "0":
         return None

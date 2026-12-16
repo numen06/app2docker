@@ -90,3 +90,15 @@ def test_upgraded_agent_persists_metrics(monkeypatch, tmp_path):
         assert row["docker_info"] == {"connected": True}
     finally:
         engine.dispose()
+
+
+def test_admin_local_summary_has_no_credentials_or_team_hosts():
+    host = {"name": "本地主机", "host_type": "agent", "status": "online",
+            "token": "private", "host_info": {"agent_runtime": "rust", "agent_version": "3.1.0",
+                                              "deploy_enabled": False, "ip": "private"}}
+    assert local_agent.admin_summary([host], is_admin=False) is None
+    for field in ("team_id", "created_by"):
+        assert local_agent.admin_summary([{**host, field: "other"}], is_admin=True) is None
+    assert local_agent.admin_summary([host], is_admin=True) == {
+        "status": "online", "last_heartbeat": None, "version": "3.1.0", "deploy_enabled": False,
+    }

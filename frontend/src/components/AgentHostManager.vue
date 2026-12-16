@@ -56,6 +56,15 @@
 
     <!-- 主机列表标签页 -->
     <div v-show="activeTab === 'hosts'">
+      <section v-if="localAgent && ['all', 'agent'].includes(filterType)"
+        aria-label="内置主机客户端" class="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-background p-4 text-sm">
+        <span class="font-medium">本地主机 · 内置客户端</span>
+        <Badge variant="secondary">Rust {{ localAgent.version }}</Badge>
+        <Badge :variant="localAgent.status === 'online' ? 'success' : 'secondary'">{{ getStatusText(localAgent.status) }}</Badge>
+        <span v-if="localAgent.deploy_enabled === false">业务发布关闭</span>
+        <span v-else-if="localAgent.deploy_enabled === true">允许部署</span>
+        <span v-if="localAgent.last_heartbeat" class="text-xs text-muted-foreground">最后心跳 {{ formatTime(localAgent.last_heartbeat) }}</span>
+      </section>
       <!-- 统一显示所有主机（当filterType为all时） -->
       <template v-if="filterType === 'all'">
         <div v-if="allHostsLoading" class="host-manager-empty">
@@ -63,7 +72,7 @@
         </div>
         <div v-else-if="allHosts.length === 0" class="host-manager-panel__section host-manager-empty">
           <AppIcon  name="server" class="host-manager-empty__icon" />
-          <p class="mb-0">暂无主机</p>
+          <p class="mb-0">当前团队暂无主机</p>
         </div>
         <div v-else class="host-cards-grid">
           <div
@@ -163,7 +172,7 @@
                       <Badge v-if="host.host_info.agent_runtime === 'rust'" variant="secondary">Rust {{ host.host_info.agent_version }}</Badge>
                       <span v-if="host.host_info.deploy_enabled === false" class="text-xs">业务发布关闭</span>
                     </div>
-                    <span v-else class="host-card__placeholder"><AppIcon  name="exclamation-circle" class="me-1" />未连接</span>
+                    <span v-else class="host-card__placeholder"><AppIcon  name="exclamation-circle" class="me-1" />{{ host.host_type === 'portainer' ? '未上报系统信息' : '未连接' }}</span>
                   </div>
                   <div class="host-card__docker-row">
                     <span v-if="host.docker_info && host.docker_info.version" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-500 text-white">
@@ -192,7 +201,7 @@
           </div>
           <div v-else-if="filteredHosts.length === 0" class="host-manager-panel__section host-manager-empty">
             <AppIcon :name="filterType === 'portainer' ? 'docker' : 'network-wired'" class="host-manager-empty__icon" />
-            <p class="mb-0">暂无 {{ filterType === 'portainer' ? 'Portainer' : 'Agent' }} 主机</p>
+            <p class="mb-0">当前团队暂无 {{ filterType === 'portainer' ? 'Portainer' : 'Agent' }} 主机</p>
           </div>
           <div v-else class="host-cards-grid">
             <div v-for="host in filteredHosts" :key="host.host_id">
@@ -255,7 +264,7 @@
                           <div>磁盘: {{ Math.round(host.host_info.disk_usage ?? host.host_info.disk_percent ?? 0) }}%</div>
                         </div>
                       </template>
-                      <span v-else class="host-card__placeholder"><AppIcon  name="exclamation-circle" class="me-1" />未连接</span>
+                      <span v-else class="host-card__placeholder"><AppIcon  name="exclamation-circle" class="me-1" />{{ host.host_type === 'portainer' ? '未上报系统信息' : '未连接' }}</span>
                     </div>
                     <div class="host-card__docker-row">
                       <template v-if="host.docker_info && Object.keys(host.docker_info).length > 0">
@@ -1183,6 +1192,7 @@ export default {
     return {
       activeTab: 'hosts', // 当前标签页: hosts, secrets, pending
       filterType: 'all', // 主机类型筛选: all, ssh, agent
+      localAgent: null,
       hosts: [], // Agent主机列表
       sshHosts: [], // SSH主机列表
       allHostsLoading: false, // 加载所有主机时的loading状态
@@ -1366,6 +1376,7 @@ export default {
       }
       try {
         const res = await axios.get('/api/agent-hosts')
+        this.localAgent = res.data.local_agent ?? null
         if (res.data.hosts) {
           this.hosts = res.data.hosts || []
         }
@@ -1374,6 +1385,7 @@ export default {
           await this.loadSshHosts()
         }
       } catch (error) {
+        this.localAgent = null
         console.error('加载Agent主机列表失败:', error)
         toastError('加载Agent主机列表失败: ' + (error.response?.data?.detail || error.message))
       } finally {

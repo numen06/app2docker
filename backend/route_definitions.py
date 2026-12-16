@@ -12218,6 +12218,12 @@ async def list_agent_hosts(
         user_id = _resolve_user_id(request)
         manager = AgentHostManager()
         hosts = manager.list_agent_hosts()
+        from backend.local_agent import admin_summary
+        from backend.auth import check_role
+
+        local_status = admin_summary(
+            hosts, is_admin=bool(team_id) and check_role(get_current_username(request), "admin")
+        )
         from backend.database import get_db_session
         from backend.models import AgentHost
 
@@ -12239,7 +12245,10 @@ async def list_agent_hosts(
             hosts = filtered
         finally:
             db.close()
-        return JSONResponse({"hosts": hosts})
+        result = {"hosts": hosts}
+        if local_status is not None:
+            result["local_agent"] = local_status
+        return JSONResponse(result)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取Agent主机列表失败: {str(e)}")
 
