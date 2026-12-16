@@ -34,13 +34,14 @@ async def test_rust_agent_wire_protocol():
             headers = request.headers if request else ws.request_headers
             assert path == "/api/ws/agent"
             assert headers.get("x-app2docker-token") == "qa-local"
-            await ws.send(json.dumps({"type": "welcome", "host_id": "local"}))
+            await ws.send(json.dumps({"type": "pending" if connections == 1 else "welcome", "host_id": "local"}))
             data = json.loads(await ws.recv())
             assert data["type"] == "host_info"
             assert data["host_info"]["agent_runtime"] == "rust"
             assert not data["host_info"]["deploy_enabled"]
             if connections == 1:
-                await ws.close()
+                await ws.send(json.dumps({"type": "approved", "host_id": "local"}))
+                await asyncio.wait_for(ws.wait_closed(), timeout=4)
                 return
             await ws.send(json.dumps({"type": "check_deploy", "check_id": "read-only", "deploy_config": {}}))
             result = json.loads(await ws.recv())

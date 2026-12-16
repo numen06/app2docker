@@ -153,6 +153,12 @@ async fn session(
                 match msg["type"].as_str().unwrap_or_default(){
                     "welcome"=>{approved=true;eprintln!("主机已连接");continue},
                     "pending"=>{approved=false;eprintln!("等待主机审批");continue},
+                    // The server attaches permissions at handshake time. Reconnect as
+                    // a known host instead of executing work over a pending session.
+                    "approved" if !approved => {
+                        tx.close().await?;
+                        break;
+                    },
                     "check_deploy" if approved=>{
                         let reply=reply.clone();
                         if jobs.len()>=8{deploy::check_failure(&msg,"主机忙")}else{

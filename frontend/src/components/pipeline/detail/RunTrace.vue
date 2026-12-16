@@ -8,6 +8,7 @@
           <span class="text-muted-foreground">{{ formatDateTime(task.triggered_at) }}</span>
         </div>
         <p>{{ ci.ref }} · <code>{{ ci.commit || '无提交' }}</code></p>
+        <p v-if="task.status === 'running' && ci.jobs?.length === 0" class="text-muted-foreground">等待 NUC 执行器或准备构建环境</p>
         <p v-if="ci.reason">{{ ci.reason }}</p>
         <p v-if="task.error" class="text-destructive">{{ task.error }}</p>
       </div>
