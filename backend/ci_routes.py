@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.background import BackgroundTask
 
-from backend import ci_runner
+from backend import ci_runner, ci_trace
 from backend.ci_workflow import NotTriggered
 from backend.file_artifacts import FileArtifacts
 from backend.pipeline_manager import PipelineManager
@@ -111,18 +111,22 @@ def preview(request, pipeline_id):
         raise HTTPException(422, str(exc))
 
 
-async def dispatch(p, branch, kind, trigger, commit=None):
+async def dispatch(p, branch, kind, trigger, commit=None, actor=None):
     from backend.handlers import BuildManager
+    ref = ("refs/tags/" if kind == "tag" else "refs/heads/") + (branch or "")
     try:
         cfg = ci_runner.config(p, trigger, branch, kind, commit)
-        task = await asyncio.to_thread(BuildManager()._trigger_task_from_config, cfg)
+        task = await asyncio.to_thread(BuildManager()._trigger_task_from_config, cfg, actor=actor)
         return JSONResponse(dict(task_id=task, pipeline=p["name"], branch=branch, status="queued",
                                  message="文件构建已提交"))
     except NotTriggered as exc:
+        await asyncio.to_thread(ci_trace.event, p, trigger, ref, commit, "skipped", str(exc))
         if trigger == "webhook":
             return JSONResponse(dict(ignored=True, message=str(exc)))
         raise HTTPException(422, str(exc))
     except (ValueError, OSError) as exc:
+        await asyncio.to_thread(ci_trace.event, p, trigger, ref, commit, "rejected",
+                                "提交、仓库授权或配置预检失败")
         raise HTTPException(422, str(exc))
 
 
@@ -149,11 +153,14 @@ async def webhook(p, body, headers, manager):
         return JSONResponse(dict(ignored=True))
     kind = "tag" if ref.startswith("refs/tags/") else "branch"
     if kind == "tag" and not p.get("tag_build_enabled"):
+        await asyncio.to_thread(ci_trace.event, p, "webhook", ref, commit, "skipped", "未启用标签构建")
         return JSONResponse(dict(ignored=True))
     key = hashlib.sha256(json.dumps([p["pipeline_id"], ref, commit]).encode()).hexdigest()
     result = manager.reserve_webhook_delivery(key, p["pipeline_id"], event="push", ref=ref,
                                               commit_sha=commit, keep_completed=True)
     if result.get("duplicate"):
+        await asyncio.to_thread(ci_trace.event, p, "webhook", ref, commit, "duplicate",
+                                "同一引用和提交已接收", result.get("task_id"))
         return JSONResponse(dict(status="duplicate", task_id=result.get("task_id")))
     try:
         response = await dispatch(p, ref.split("/", 2)[2], kind, "webhook", commit)

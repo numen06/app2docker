@@ -1,6 +1,11 @@
 <template>
   <div class="pipeline-history-tab">
-    <div class="mb-3 grid grid-cols-1 gap-3 md:grid-cols-3">
+    <RunTrace :task="selected" @close="selectedId = null" @attempts="attempts" />
+    <div class="mb-3 grid grid-cols-1 gap-3" :class="fileCI ? 'md:grid-cols-4' : 'md:grid-cols-3'">
+      <div v-if="fileCI">
+        <UiLabel class="mb-1 block text-xs font-medium">追踪记录</UiLabel>
+        <UiInput v-model="search" type="search" maxlength="128" placeholder="提交、分支、运行或任务 ID" @keyup.enter="resetAndLoad" />
+      </div>
       <div>
         <UiLabel class="mb-1 block text-xs font-medium text-muted-foreground">触发来源</UiLabel>
         <UiNativeSelect
@@ -12,6 +17,7 @@
           <option value="webhook">Webhook</option>
           <option value="manual">手动</option>
           <option value="cli">CLI</option>
+          <option v-if="fileCI" value="retry">重试</option>
           <option v-if="!fileCI" value="cron">定时</option>
         </UiNativeSelect>
       </div>
@@ -28,10 +34,15 @@
           <option value="completed">已完成</option>
           <option value="failed">失败</option>
           <option value="stopped">已停止</option>
+          <template v-if="fileCI">
+            <option value="skipped">已跳过</option>
+            <option value="duplicate">重复触发</option>
+            <option value="rejected">预检拒绝</option>
+          </template>
         </UiNativeSelect>
       </div>
       <div class="flex items-end">
-        <Button variant="outline" size="sm" @click="loadHistory()">
+        <Button variant="outline" size="sm" @click="resetAndLoad">
           <AppIcon  name="sync-alt" /> 刷新
         </Button>
       </div>
@@ -56,8 +67,8 @@
           </UiTableRow>
         </UiTableHeader>
         <UiTableBody>
-          <UiTableRow v-for="task in historyTasks" :key="task.task_id">
-            <UiTableCell><code>{{ task.task_id?.substring(0, 8) }}</code></UiTableCell>
+          <UiTableRow v-for="task in historyTasks" :key="task.task_id || task.ci?.run_id">
+            <UiTableCell><code>{{ task.task_id?.substring(0, 8) || '—' }}</code></UiTableCell>
             <UiTableCell>{{ sources[task.trigger_source] || task.trigger_source || "—" }}</UiTableCell>
             <UiTableCell>
               <Badge :variant="statuses[task.status]?.[1]">{{ statuses[task.status]?.[0] || task.status }}</Badge>
@@ -72,6 +83,10 @@
             </UiTableCell>
             <UiTableCell class="text-xs text-muted-foreground">{{ formatDateTime(task.triggered_at) }}</UiTableCell>
             <UiTableCell>
+              <Button v-if="task.ci?.run_id" variant="outline" size="sm" class="mr-1"
+                @click="selectedId = task.task_id || task.ci.run_id">追踪</Button>
+              <Button v-if="task.ci?.jobs && ['failed', 'stopped'].includes(task.status)"
+                :disabled="retrying" variant="outline" size="sm" class="mr-1" @click="retry(task)">重试</Button>
               <Button
                 v-if="task.task_id && task.status !== 'deleted'"
                 variant="outline"
@@ -117,6 +132,8 @@
 </template>
 
 <script setup>
+import RunTrace from "./RunTrace.vue";
+import { showConfirm } from "@/composables/useConfirm";
 import { toastApiError } from "@/utils/notify";
 
 import { isFileCI } from "@/utils/fileCI";
@@ -132,16 +149,41 @@ const emit = defineEmits(["finished", "trace"]);
 const props = defineProps({ items: { type: Array, default: () => [] } });
 const artifactsByTask = computed(() => new Set(props.items.map(item => item.task_id).filter(Boolean)));
 const fileCI = computed(() => isFileCI(detail.pipeline.value));
-const sources = { manual: "手动", webhook: "Webhook", cron: "定时", cli: "CLI" };
+const sources = { retry: "重试", manual: "手动", webhook: "Webhook", cron: "定时", cli: "CLI" };
 const statuses = {
+  skipped: ["已跳过", "default"], rejected: ["预检拒绝", "danger"], duplicate: ["重复触发", "warning"],
   pending: ["等待中", "warning"], running: ["进行中", "info"], completed: ["已完成", "success"],
   failed: ["失败", "danger"], stopped: ["已停止", "default"], deleted: ["已删除", "default"],
 };
 const historyTasks = ref([]);
+const selectedId = ref(null);
+const selected = computed(() => selectedId.value ? historyTasks.value.find(t =>
+  (t.task_id || t.ci?.run_id) === selectedId.value) : undefined);
+const search = ref("");
+const retrying = ref(false);
+function attempts(runId) {
+  selectedId.value = null;
+  search.value = runId;
+  historyFilter.value = { trigger_source: "", status: "" };
+  resetAndLoad();
+}
+async function retry(task) {
+  if (retrying.value || !await showConfirm({ message: "按原提交与配置重新构建？将生成新任务，保留原记录。" })) return;
+  retrying.value = true;
+  try {
+    await axios.post(`/api/build-tasks/${task.task_id}/retry`, {}, { timeout: 180000 });
+    attempts(task.ci.run_id);
+  } catch (e) {
+    toastApiError(e, "重试失败");
+  } finally {
+    retrying.value = false;
+  }
+}
 const active = task => ["pending", "running", "queued"].includes(task.status);
 let timer, requestId = 0;
 onBeforeUnmount(() => { clearTimeout(timer); requestId++; });
 defineExpose({ submitted() {
+  search.value = "";
   historyFilter.value = { trigger_source: "", status: "" };
   resetAndLoad();
 } });
@@ -170,6 +212,7 @@ async function loadHistory(page = null, silent = false) {
   historyLoading.value = !silent;
   try {
     const params = new URLSearchParams();
+    if (fileCI.value && search.value.trim()) params.set("search", search.value.trim());
     if (historyFilter.value.trigger_source) {
       params.append("trigger_source", historyFilter.value.trigger_source);
     }
@@ -207,6 +250,8 @@ onMounted(() => loadHistory(1));
 watch(
   () => detail.pipeline.value?.pipeline_id,
   () => {
+    selectedId.value = null;
+    search.value = "";
     historyPagination.value.currentPage = 1;
     loadHistory();
   }

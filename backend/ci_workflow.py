@@ -1,4 +1,5 @@
 """Strict, side-effect-free Actions subset. No dynamic action downloads."""
+from contextlib import nullcontext
 import hashlib
 import re
 
@@ -236,7 +237,7 @@ def compile_workflow(source, path, images, event, ref):
                 ref=ref, sha256=hashlib.sha256(source.encode()).hexdigest(), parser=1)
 
 
-def execute(plan, sha, runner, log):
+def execute(plan, sha, runner, log, trace=None):
     """One NUC slot, deterministic order. The host never interprets run scripts."""
     results, failures = {}, set()
     github = {"github.ref": plan["ref"], "github.sha": sha, "github.event_name": plan["event"]}
@@ -251,35 +252,43 @@ def execute(plan, sha, runner, log):
         if failed:
             failures.add(name)
         if not enabled(job.get("if", "true"), ctx, needs):
+            if trace:
+                trace.mark(name, "skipped")
             results[name] = "skipped"
             log(f"{name} 已跳过")
             continue
         env = {**common, **environment(job, ctx, needs)}
         broken = False
-        try:
-            with runner.job(job["image"]) as worker:
-                for i, step in enumerate(job["steps"]):
-                    ctx.update({"success()": not broken, "failure()": broken or failed})
-                    ctx.update({"env." + k: v for k, v in env.items()})
-                    if not enabled(step.get("if", "true"), ctx, needs, True):
-                        continue
-                    label = step.get("name") or step.get("uses") or "run"
-                    log(f"{name} · {i+1} {label}")
-                    try:
-                        if "run" in step:
-                            worker.run(expand(step["run"], ctx, needs, True),
-                                       environment(step, ctx, needs, env))
-                        elif step["uses"] == "actions/checkout@v4":
-                            worker.checkout()
-                        else:
-                            action = worker.upload if "upload-" in step["uses"] else worker.download
-                            action(**step["with"])
-                    except Exception as exc:
-                        broken = True
-                        log(f"{name} · {i+1} 失败 {exc}")
-        except Exception as exc:
-            broken = True
-            log(f"{name} 执行失败 {exc}")
+        with trace.span(name) if trace else nullcontext() as job_entry:
+            try:
+                with runner.job(job["image"]) as worker:
+                    for i, step in enumerate(job["steps"]):
+                        ctx.update({"success()": not broken, "failure()": broken or failed})
+                        ctx.update({"env." + k: v for k, v in env.items()})
+                        label = str(step.get("name") or step.get("uses") or "run")
+                        if not enabled(step.get("if", "true"), ctx, needs, True):
+                            if trace:
+                                trace.mark(name, "skipped", label)
+                            continue
+                        log(f"{name} · {i+1} {label}")
+                        try:
+                            with trace.span(name, label) if trace else nullcontext():
+                                if "run" in step:
+                                    worker.run(expand(step["run"], ctx, needs, True),
+                                               environment(step, ctx, needs, env))
+                                elif step["uses"] == "actions/checkout@v4":
+                                    worker.checkout()
+                                else:
+                                    action = worker.upload if "upload-" in step["uses"] else worker.download
+                                    action(**step["with"])
+                        except Exception as exc:
+                            broken = True
+                            log(f"{name} · {i+1} 失败 {exc}")
+            except Exception as exc:
+                broken = True
+                log(f"{name} 执行失败 {exc}")
+            if broken and job_entry is not None:
+                job_entry["status"] = "failure"
         if broken:
             failures.add(name)
         results[name] = "failure" if broken else "success"

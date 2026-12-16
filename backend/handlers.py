@@ -2608,7 +2608,7 @@ class BuildManager:
         with self.lock:
             return list(self.logs[build_id])
 
-    def _trigger_task_from_config(self, task_config: dict) -> str:
+    def _trigger_task_from_config(self, task_config: dict, *, retry_of=None, actor=None) -> str:
         """
         统一的任务触发函数，从任务配置JSON触发任务
 
@@ -2624,11 +2624,7 @@ class BuildManager:
             p = PipelineManager().get_pipeline(task_config["pipeline_id"])
             if not p or task_config.get("team_id") != p.get("team_id"):
                 raise ValueError("流水线或团队不匹配")
-            cfg = ci_runner.config(p, task_config["trigger_source"], task_config["branch"],
-                                   task_config["git_ref_type"], task_config.get("source_commit"))
-            cfg["ci"] = ci_runner.prepare(cfg)
-            cfg["source_commit"] = cfg["ci"]["commit"]
-            task_id = self.task_manager.create_task("build_from_source", **cfg)
+            task_id = ci_runner.enqueue(self.task_manager, p, task_config, retry_of, actor)
             _process_global_queued_tasks()
             return task_id
 
@@ -5749,12 +5745,20 @@ class BuildTaskManager:
                     trigger_source=serializable_kwargs.get("trigger_source", "manual"),
                 )
 
+                if serializable_kwargs.get("ci"):
+                    from backend.ci_trace import queued
+                    db.add(queued(task_id, task_config))
                 db.add(task_obj)
                 db.commit()
                 print(f"✅ 任务创建成功: task_id={task_id}, type={task_type}")
                 return task_id
             except Exception as save_error:
                 db.rollback()
+                if serializable_kwargs.get("ci"):
+                    from sqlalchemy.exc import IntegrityError
+                    if isinstance(save_error, IntegrityError) and "ci_runs.run_id" in str(save_error):
+                        raise ValueError("已提交后续尝试，请刷新后从最新任务重试") from save_error
+                    raise
                 print(f"⚠️ 保存任务失败，但任务已创建 (task_id={task_id}): {save_error}")
                 # 即使保存失败，也继续返回 task_id
                 return task_id

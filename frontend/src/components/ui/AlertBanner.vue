@@ -5,7 +5,7 @@
         'mt-3 rounded-md border px-3 py-2 text-sm',
         variants[variant] ?? variants.danger
       )"
-    role="rounded-md border px-3 py-2 text-sm"
+    role="alert"
   >
     <AppIcon v-if="showIcon" :name="icons[variant] || icons.danger" class="mr-1 inline h-4 w-4" />
     <span>{{ message }}</span>

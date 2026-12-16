@@ -143,7 +143,9 @@ def test_webhook_auth_and_dedupe(monkeypatch):
     assert calls == [(pipeline, "dev", "branch", "webhook", "b"*40)]
 
 
-def test_codeup_filters_master_without_scheduling():
+def test_codeup_filters_master_without_scheduling(monkeypatch):
+    captured = []
+    monkeypatch.setattr(ci_routes.ci_trace, "event", lambda *args: captured.append(args))
     headers = {"codeup-event": "Push Hook", "x-codeup-token": "token"}
     pipeline = dict(webhook_secret="token", pipeline_id="id", team_id="team", project_type=ci_runner.GATEWAY,
                     enabled=True)
@@ -162,6 +164,7 @@ def test_codeup_filters_master_without_scheduling():
     manager = Deliveries()
     response = asyncio.run(ci_routes.webhook(pipeline, body, headers, manager))
     assert json.loads(response.body)["ignored"] and manager.released
+    assert captured[0][4] == "skipped"
 
 
 def test_snapshot_cannot_escape(tmp_path):
@@ -177,3 +180,13 @@ def test_file_ci_cannot_publish_or_switch_team(monkeypatch):
     monkeypatch.setenv("A2D_CI_REPOSITORIES", json.dumps({"team": {p["git_url"]: ci_runner.GATEWAY}}))
     with pytest.raises(ValueError, match="授权"):
         ci_runner.git_access(ci_runner.config(p, "manual", "dev", "branch"))
+
+
+def test_trace_failed_and_skipped_steps(monkeypatch):
+    from backend.ci_trace import Trace
+    trace = Trace("test")
+    monkeypatch.setattr(trace, "save", lambda: None)
+    execute(compile_sample(), "a"*40, FakeWorker(True), lambda _: None, trace)
+    assert [j["status"] for j in trace.jobs] == ["failure", "success", "skipped"]
+    assert [step["status"] for step in trace.jobs[0]["steps"]] == [
+        "success", "failure", "skipped", "skipped"]

@@ -51,10 +51,10 @@ class DockerInfoCache:
             "api_version": None,
             "remote_host": None,
             "images_count": 0,
-            "images_size": 0,
+            "images_size": None,
             "containers_total": 0,
             "containers_running": 0,
-            "containers_size": 0,
+            "containers_size": None,
             "storage_driver": None,
             "os_type": None,
             "arch": None,
@@ -139,99 +139,79 @@ class DockerInfoCache:
             info["builder_type"] = "mock"
 
         # 获取 Docker 详细信息
-        try:
-            if (
-                docker_builder
-                and hasattr(docker_builder, "client")
-                and docker_builder.client
-            ):
-                try:
-                    # 获取版本信息
-                    version_info = docker_builder.client.version()
-                    info["version"] = version_info.get("Version", "Unknown")
-                    info["api_version"] = version_info.get("ApiVersion", "Unknown")
-                    info["os_type"] = version_info.get("Os", "Unknown")
-                    info["arch"] = version_info.get("Arch", "Unknown")
-                    info["kernel_version"] = version_info.get("KernelVersion", "")
-                except Exception as version_error:
-                    print(f"⚠️ 获取 Docker 版本信息失败: {version_error}")
+        if (
+            docker_builder
+            and hasattr(docker_builder, "client")
+            and docker_builder.client
+        ):
+            try:
+                # 获取版本信息
+                version_info = docker_builder.client.version()
+                info["version"] = version_info.get("Version", "Unknown")
+                info["api_version"] = version_info.get("ApiVersion", "Unknown")
+                info["os_type"] = version_info.get("Os", "Unknown")
+                info["arch"] = version_info.get("Arch", "Unknown")
+                info["kernel_version"] = version_info.get("KernelVersion", "")
+            except Exception as version_error:
+                print(f"⚠️ 获取 Docker 版本信息失败: {version_error}")
 
-                # 获取系统信息
-                try:
-                    system_info = docker_builder.client.info()
-                    info["images_count"] = system_info.get("Images", 0)
-                    info["containers_total"] = system_info.get("Containers", 0)
-                    info["containers_running"] = system_info.get("ContainersRunning", 0)
-                    info["storage_driver"] = system_info.get("Driver", "Unknown")
-                    info["docker_root"] = system_info.get("DockerRootDir", "")
-                    info["ncpu"] = system_info.get("NCPU", 0)
-                    info["mem_total"] = system_info.get("MemTotal", 0)
-                    info["runtime"] = system_info.get("DefaultRuntime", "runc")
-                except Exception as system_error:
-                    print(f"⚠️ 获取 Docker 系统信息失败: {system_error}")
+            # 获取系统信息
+            try:
+                system_info = docker_builder.client.info()
+                info["images_count"] = system_info.get("Images", 0)
+                info["containers_total"] = system_info.get("Containers", 0)
+                info["containers_running"] = system_info.get("ContainersRunning", 0)
+                info["storage_driver"] = system_info.get("Driver", "Unknown")
+                info["docker_root"] = system_info.get("DockerRootDir", "")
+                info["ncpu"] = system_info.get("NCPU", 0)
+                info["mem_total"] = system_info.get("MemTotal", 0)
+                info["runtime"] = system_info.get("DefaultRuntime", "runc")
+            except Exception as system_error:
+                raise RuntimeError("Docker 信息读取失败") from system_error
 
-                # 获取卷和网络数量
-                try:
-                    volumes_data = docker_builder.client.volumes.list()
-                    # volumes.list() 返回字典，包含 "Volumes" 键
-                    if isinstance(volumes_data, dict):
-                        info["volumes_count"] = len(volumes_data.get("Volumes", []))
-                    else:
-                        info["volumes_count"] = len(volumes_data) if volumes_data else 0
-                except Exception as volumes_error:
-                    print(f"⚠️ 获取卷数量失败: {volumes_error}")
+            # 获取卷和网络数量
+            try:
+                volumes_data = docker_builder.client.api.volumes()
+                # volumes.list() 返回字典，包含 "Volumes" 键
+                if isinstance(volumes_data, dict):
+                    info["volumes_count"] = len(volumes_data.get("Volumes") or [])
+                else:
+                    info["volumes_count"] = len(volumes_data) if volumes_data else 0
+            except Exception as volumes_error:
+                print(f"⚠️ 获取卷数量失败: {volumes_error}")
 
-                try:
-                    networks = docker_builder.client.networks.list()
-                    info["networks_count"] = len(networks) if networks else 0
-                except Exception as networks_error:
-                    print(f"⚠️ 获取网络数量失败: {networks_error}")
+            try:
+                networks = docker_builder.client.api.networks()
+                info["networks_count"] = len(networks) if networks else 0
+            except Exception as networks_error:
+                print(f"⚠️ 获取网络数量失败: {networks_error}")
 
-                # 获取镜像大小
-                try:
-                    images = docker_builder.client.images.list()
-                    total_size = 0
-                    for img in images:
-                        total_size += img.attrs.get("Size", 0)
-                    info["images_size"] = total_size
-                except Exception as images_error:
-                    print(f"⚠️ 获取镜像大小失败: {images_error}")
+            # /info already reports counts. Never enumerate images or poll per-container
+            # stats on the dashboard. Memory usage is not disk usage.
+            info["containers_stopped"] = system_info.get("ContainersStopped") if info["connected"] else None
+            info["containers_paused"] = system_info.get("ContainersPaused") if info["connected"] else None
 
-                # 获取容器大小
-                try:
-                    containers = docker_builder.client.containers.list(all=True)
-                    total_size = 0
-                    for container in containers:
-                        stats = container.stats(stream=False)
-                        total_size += stats.get("memory_stats", {}).get("usage", 0)
-                    info["containers_size"] = total_size
-                except Exception as containers_error:
-                    print(f"⚠️ 获取容器大小失败: {containers_error}")
-
-                # 检查 buildx 是否可用
-                try:
-                    docker_path = shutil.which("docker")
-                    if docker_path:
-                        result = subprocess.run(
-                            [docker_path, "buildx", "version"],
-                            capture_output=True,
-                            text=True,
-                            timeout=5,
-                        )
-                        if result.returncode == 0:
-                            info["buildx_available"] = True
-                            # 提取版本号
-                            version_line = result.stdout.split("\n")[0]
-                            match = re.search(r"v?(\d+\.\d+\.\d+)", version_line)
-                            if match:
-                                info["buildx_version"] = match.group(1)
-                            else:
-                                info["buildx_version"] = "unknown"
-                except Exception as buildx_error:
-                    print(f"⚠️ 检查 buildx 失败: {buildx_error}")
-
-        except Exception as e:
-            print(f"⚠️ 获取 Docker 信息失败: {e}")
+            # 检查 buildx 是否可用
+            try:
+                docker_path = shutil.which("docker")
+                if docker_path:
+                    result = subprocess.run(
+                        [docker_path, "buildx", "version"],
+                        capture_output=True,
+                        text=True,
+                        timeout=5,
+                    )
+                    if result.returncode == 0:
+                        info["buildx_available"] = True
+                        # 提取版本号
+                        version_line = result.stdout.split("\n")[0]
+                        match = re.search(r"v?(\d+\.\d+\.\d+)", version_line)
+                        if match:
+                            info["buildx_version"] = match.group(1)
+                        else:
+                            info["buildx_version"] = "unknown"
+            except Exception as buildx_error:
+                print(f"⚠️ 检查 buildx 失败: {buildx_error}")
 
         # 添加缓存时间戳
         info["cached_at"] = datetime.now().isoformat()

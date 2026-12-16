@@ -73,6 +73,10 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/app/build-config-editor',
+      redirect: '/app/pipeline',
+    },
+    {
       path: '/app/:tab',
       name: 'admin',
       component: WorkspaceLayout,

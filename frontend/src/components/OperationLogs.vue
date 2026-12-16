@@ -4,7 +4,7 @@
       class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
     >
       <p class="shrink-0 text-xs text-muted-foreground sm:max-w-md">
-        系统自动保留最近 90 天，过期日志每小时自动清理
+        {{ authEvents ? "全局认证日志 · 仅系统管理员可见" : "当前团队日志 · 保留最近 90 天" }}
       </p>
       <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
         <Input
@@ -16,7 +16,7 @@
         <NativeSelect v-model="filterOperation" class="w-full min-w-0 sm:w-40">
           <option value="">全部操作</option>
           <option
-            v-for="opt in OPERATION_LOG_FILTER_OPTIONS"
+            v-for="opt in OPERATION_LOG_FILTER_OPTIONS.filter(o => auth.isGlobalAdmin || !isAuthEvent(o.value))"
             :key="opt.value"
             :value="opt.value"
           >
@@ -27,7 +27,7 @@
           <AppIcon name="sync-alt" />
           刷新
         </Button>
-        <DropdownMenu>
+        <DropdownMenu v-if="!authEvents">
           <template #trigger>
             <Button variant="outline" size="sm" class="text-red-600 hover:text-red-700">
               <AppIcon  name="trash-alt" />
@@ -141,6 +141,7 @@ import { toastSuccess, toastError, toastInfo, toastApiError } from "@/utils/noti
 import { showConfirm } from "@/composables/useConfirm";
 
 import axios from "axios";
+import { useAuthStore } from "@/stores/auth";
 import { computed, onMounted, ref, watch } from "vue";
 import EmptyState from "@/components/ui/EmptyState.vue";
 import PaginationBar from "@/components/ui/PaginationBar.vue";
@@ -167,6 +168,9 @@ const loading = ref(false);
 const error = ref(null);
 const filterUsername = ref("");
 const filterOperation = ref("");
+const auth = useAuthStore();
+const isAuthEvent = op => ["login", "logout"].includes(op);
+const authEvents = computed(() => auth.isGlobalAdmin && isAuthEvent(filterOperation.value));
 const currentPage = ref(1);
 const pageSize = ref(10);
 const totalLogs = ref(0);
@@ -216,6 +220,7 @@ async function loadLogs() {
   try {
     const params = { page: currentPage.value, page_size: pageSize.value };
     if (filterUsername.value?.trim()) params.username = filterUsername.value.trim();
+    if (authEvents.value) params.auth_events = true;
     if (filterOperation.value) params.operation = filterOperation.value;
 
     const res = await axios.get("/api/operation-logs", { params });

@@ -35,7 +35,7 @@
         <DropdownMenu>
           <template #trigger><Button variant="ghost" size="sm" aria-label="账户菜单"><CircleUserRound/><span class="hidden max-w-28 truncate md:inline">{{username}}</span></Button></template>
           <DropdownMenuItem @select="openUserCenter('password')">修改密码</DropdownMenuItem>
-          <DropdownMenuItem @select="openUserCenter('appkeys')">应用密钥</DropdownMenuItem>
+          <DropdownMenuItem @select="openUserCenter('appkeys')">CLI 认证</DropdownMenuItem>
           <DropdownMenuItem @select="goTab('logs')">操作日志</DropdownMenuItem>
           <DropdownMenuItem @select="showConfig=true">系统配置</DropdownMenuItem>
           <DropdownMenuItem class="border-t text-destructive" @select="handleLogout">退出登录</DropdownMenuItem>
@@ -112,12 +112,6 @@
           v-if="activeTab === 'roles' && hasPermission('menu.users')"
         />
         <ApiDocsPanel v-if="activeTab === 'api-docs'" />
-        <BuildConfigEditor
-          v-if="activeTab === 'build-config-editor'"
-          :initial-config="buildConfigToEdit"
-          @save="handleBuildConfigSave"
-          @cancel="handleBuildConfigCancel"
-        />
         <TeamSettings v-if="activeTab === 'team'" />
       </main>
     </div>
@@ -276,7 +270,6 @@ import UserCenterModal from "@/components/UserCenterModal.vue";
 import { clearPermissionsCache, getUserPermissions } from "@/utils/permissions";
 
 const ApiDocsPanel = defineAsyncComponent(() => import("@/components/ApiDocsPanel.vue"));
-const BuildConfigEditor = defineAsyncComponent(() => import("@/components/BuildConfigEditor.vue"));
 const DashboardPanel = defineAsyncComponent(() => import("@/components/DashboardPanel.vue"));
 const DataSourcePanel = defineAsyncComponent(() => import("@/components/DataSourcePanel.vue"));
 const DeployTaskManager = defineAsyncComponent(() => import("@/components/DeployTaskManager.vue"));
@@ -440,7 +433,7 @@ const PAGE_TITLES = {
   users:"用户管理",
   teams:"团队管理",
   roles:"角色管理",
-  logs:"操作日志","api-docs":"接口说明","build-config-editor":"构建配置",
+  logs:"操作日志","api-docs":"接口说明",
   team:"我的团队",
 };
 
@@ -528,7 +521,6 @@ const showUserCenter = ref(false);
 const userCenterInitialTab = ref("password");
 const runningTasksCount = ref(0);
 const runningTasksList = ref([]);
-const buildConfigToEdit = ref({});
 const permissionsLoaded = ref(false);
 const userPermissions = ref(new Set());
 const globalPermissions = ref(new Set());
@@ -946,16 +938,6 @@ async function handleLogout() {
   router.push("/login");
 }
 
-
-function handleBuildConfigSave(config) {
-  localStorage.setItem("buildConfigEdited", JSON.stringify(config));
-  window.dispatchEvent(new CustomEvent("buildConfigSaved"));
-  router.push("/app/pipeline");
-}
-
-function handleBuildConfigCancel() {
-  router.push("/app/pipeline");
-}
 
 watch(
   () => teamStore.activeTeamId,

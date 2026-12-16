@@ -116,7 +116,7 @@ class FileArtifacts:
             details = (dict(channel="workflow", platform="linux", artifact_name=name)
                        if generic else check_outputs(folder, spec, names))
             meta = {key: spec[key] for key in ("project", "commit", "version", "builder", "toolchain")}
-            for key in ("task_id", "team_id", "pipeline_id", "config_sha256", "workflow_path", "origin_id", "origin_task_id", "origin_time"):
+            for key in ("run_id", "attempt", "parent_task_id", "source_sha256", "task_id", "team_id", "pipeline_id", "config_sha256", "workflow_path", "origin_id", "origin_task_id", "origin_time"):
                 if key in spec:
                     meta[key] = spec[key]
             meta.update(details, created_at=datetime.now(timezone.utc).isoformat(), ref=spec.get("ref", "dev"),

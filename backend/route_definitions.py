@@ -48,7 +48,7 @@ from backend.handlers import (
     validate_and_clean_image_name,
 )
 from backend.stats_cache import StatsCacheManager
-from backend import ci_runner, ci_routes
+from backend import ci_runner, ci_routes, ci_trace, docker_inventory
 from backend.dashboard_cache import dashboard_cache
 from backend.resource_package_manager import ResourcePackageManager
 from backend.host_manager import HostManager
@@ -1785,6 +1785,7 @@ async def get_operation_logs(
     page_size: int = Query(10, ge=1, le=1000, description="每页数量"),
     username: Optional[str] = Query(None, description="过滤用户名"),
     operation: Optional[str] = Query(None, description="过滤操作类型"),
+    auth_events: bool = Query(False, description="仅系统管理员可查看登录和登出"),
     team_id: Optional[str] = Query(None, description="按团队过滤"),
 ):
     """获取操作日志（支持分页）"""
@@ -1795,13 +1796,16 @@ async def get_operation_logs(
         auth_username = require_auth(request)
         db = get_db_session()
         try:
-            scoped_team_id = resolve_team_scope_from_request(
-                db, auth_username, team_id
-            )
-            # 构建查询
-            query = db.query(OperationLog).filter(
-                OperationLog.team_id == scoped_team_id
-            )
+            if auth_events:
+                from backend.auth import check_role
+                if not check_role(auth_username, "admin"):
+                    raise HTTPException(403, "仅系统管理员可查看认证日志")
+                query = db.query(OperationLog).filter(
+                    OperationLog.team_id.is_(None), OperationLog.action.in_(("login", "logout"))
+                )
+            else:
+                scoped_team_id = resolve_team_scope_from_request(db, auth_username, team_id)
+                query = db.query(OperationLog).filter(OperationLog.team_id == scoped_team_id)
 
             if username:
                 query = query.filter(OperationLog.username == username)
@@ -1844,6 +1848,8 @@ async def get_operation_logs(
             )
         finally:
             db.close()
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取操作日志失败: {str(e)}")
 
@@ -5164,7 +5170,12 @@ async def retry_build_task(
                 trigger_source="retry",  # 标记为重试
             )
 
-        if isinstance(task_config, dict):
+        file_ci = task.get("project_type") in ci_runner.TYPES
+        if file_ci:
+            if not task_config.get("ci") or task_config.get("pipeline_id") != task.get("pipeline_id"):
+                raise HTTPException(409, "缺少原流水线快照")
+            ci_routes.pipeline_for(request, task["pipeline_id"], "run")
+        elif isinstance(task_config, dict):
             if not task_config.get("team_id"):
                 task_config = {
                     **task_config,
@@ -5175,7 +5186,11 @@ async def retry_build_task(
 
         # 使用统一触发函数重新触发任务
         build_manager = BuildManager()
-        new_task_id = build_manager._trigger_task_from_config(task_config)
+        try:
+            kwargs = {"retry_of": task_id, "actor": username} if file_ci else {}
+            new_task_id = await asyncio.to_thread(build_manager._trigger_task_from_config, task_config, **kwargs)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
 
         # 记录操作日志
         OperationLogger.log(
@@ -7631,7 +7646,8 @@ async def get_docker_info(
         from backend.docker_info_cache import docker_info_cache
 
         # 使用缓存获取Docker信息
-        info = docker_info_cache.get_docker_info(force_refresh=force_refresh)
+        info = await docker_inventory.read(("info", force_refresh),
+            lambda: docker_info_cache.get_docker_info(force_refresh=force_refresh))
 
         # 添加缓存年龄信息
         cache_age = docker_info_cache.get_cache_age()
@@ -7640,6 +7656,8 @@ async def get_docker_info(
             info["cache_age_minutes"] = round(cache_age / 60, 1)
 
         return JSONResponse(info)
+    except HTTPException:
+        raise
     except Exception as e:
         import traceback
 
@@ -7655,7 +7673,7 @@ async def refresh_docker_info(request: Request):
         from backend.docker_info_cache import docker_info_cache
 
         # 强制刷新缓存
-        info = docker_info_cache.refresh_cache()
+        info = await docker_inventory.read(("info", True), docker_info_cache.refresh_cache)
 
         # 记录操作日志
         OperationLogger.log(
@@ -7672,6 +7690,8 @@ async def refresh_docker_info(request: Request):
         return JSONResponse(
             {"success": True, "message": "Docker信息已刷新", "info": info}
         )
+    except HTTPException:
+        raise
     except Exception as e:
         import traceback
 
@@ -7685,131 +7705,10 @@ async def get_docker_images(
     page_size: int = Query(10, ge=1, le=1000),
     search: Optional[str] = Query(None, description="搜索镜像名称或标签"),
     tag_filter: Optional[str] = Query(None, description="过滤标签: latest, none"),
+    poll: bool = False,
+    force: bool = False,
 ):
-    """获取 Docker 镜像列表（支持后台分页和过滤）"""
-    try:
-        from backend.handlers import docker_builder, DOCKER_AVAILABLE
-
-        if not DOCKER_AVAILABLE or not docker_builder:
-            return JSONResponse(
-                {
-                    "images": [],
-                    "total": 0,
-                    "page": page,
-                    "page_size": page_size,
-                    "total_pages": 0,
-                }
-            )
-
-        if not hasattr(docker_builder, "client") or not docker_builder.client:
-            return JSONResponse(
-                {
-                    "images": [],
-                    "total": 0,
-                    "page": page,
-                    "page_size": page_size,
-                    "total_pages": 0,
-                }
-            )
-
-        # 获取镜像列表
-        images_data = []
-        try:
-            images = docker_builder.client.images.list()
-            for img in images:
-                tags = img.tags
-                if not tags:
-                    repository = "<none>"
-                    tag_name = "<none>"
-
-                    # 应用搜索过滤
-                    if search:
-                        search_lower = search.lower()
-                        if not (
-                            search_lower in repository.lower()
-                            or search_lower in tag_name.lower()
-                        ):
-                            continue
-
-                    # 应用标签过滤
-                    if tag_filter == "latest":
-                        continue  # <none> 标签不匹配 latest
-                    elif tag_filter == "none":
-                        pass  # <none> 标签匹配 none
-                    elif tag_filter:
-                        continue  # 其他过滤条件不匹配
-
-                    images_data.append(
-                        {
-                            "id": img.id,
-                            "repository": repository,
-                            "tag": tag_name,
-                            "size": img.attrs.get("Size", 0),
-                            "created": img.attrs.get("Created", ""),
-                        }
-                    )
-                else:
-                    for tag in tags:
-                        if ":" in tag:
-                            repo, tag_name = tag.rsplit(":", 1)
-                        else:
-                            repo, tag_name = tag, "latest"
-
-                        # 应用搜索过滤
-                        if search:
-                            search_lower = search.lower()
-                            if not (
-                                search_lower in repo.lower()
-                                or search_lower in tag_name.lower()
-                            ):
-                                continue
-
-                        # 应用标签过滤
-                        if tag_filter == "latest":
-                            if tag_name != "latest":
-                                continue
-                        elif tag_filter == "none":
-                            if tag_name != "<none>" and tag_name:
-                                continue
-                        elif tag_filter:
-                            continue  # 其他过滤条件不匹配
-
-                        images_data.append(
-                            {
-                                "id": img.id,
-                                "repository": repo,
-                                "tag": tag_name,
-                                "size": img.attrs.get("Size", 0),
-                                "created": img.attrs.get("Created", ""),
-                            }
-                        )
-        except Exception as e:
-            print(f"⚠️ 获取镜像列表失败: {e}")
-
-        # 按创建时间倒序排列
-        images_data.sort(key=lambda x: x.get("created", ""), reverse=True)
-
-        # 后台分页
-        total = len(images_data)
-        start = (page - 1) * page_size
-        end = start + page_size
-        paginated_images = images_data[start:end]
-        total_pages = (total + page_size - 1) // page_size if total > 0 else 0
-
-        return JSONResponse(
-            {
-                "images": paginated_images,
-                "total": total,
-                "page": page,
-                "page_size": page_size,
-                "total_pages": total_pages,
-            }
-        )
-    except Exception as e:
-        import traceback
-
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"获取镜像列表失败: {str(e)}")
+    return await docker_inventory.listing("images", page, page_size, search, tag_filter, poll, force)
 
 
 class DeleteImageRequest(BaseModel):
@@ -7872,108 +7771,10 @@ async def get_docker_containers(
     state: Optional[str] = Query(
         None, description="过滤容器状态: running, exited, paused"
     ),
+    poll: bool = False,
+    force: bool = False,
 ):
-    """获取容器列表（支持后台分页和过滤）"""
-    try:
-        from backend.handlers import docker_builder, DOCKER_AVAILABLE
-
-        if not DOCKER_AVAILABLE or not docker_builder:
-            return JSONResponse(
-                {
-                    "containers": [],
-                    "total": 0,
-                    "page": page,
-                    "page_size": page_size,
-                    "total_pages": 0,
-                }
-            )
-
-        if not hasattr(docker_builder, "client") or not docker_builder.client:
-            return JSONResponse(
-                {
-                    "containers": [],
-                    "total": 0,
-                    "page": page,
-                    "page_size": page_size,
-                    "total_pages": 0,
-                }
-            )
-
-        containers_data = []
-        try:
-            containers = docker_builder.client.containers.list(all=True)
-            for c in containers:
-                # 解析端口映射
-                ports_str = ""
-                try:
-                    ports = c.attrs.get("NetworkSettings", {}).get("Ports", {}) or {}
-                    port_list = []
-                    for container_port, host_bindings in ports.items():
-                        if host_bindings:
-                            for binding in host_bindings:
-                                host_port = binding.get("HostPort", "")
-                                if host_port:
-                                    port_list.append(f"{host_port}->{container_port}")
-                        else:
-                            port_list.append(container_port)
-                    ports_str = ", ".join(port_list[:3])  # 最多显示3个
-                    if len(port_list) > 3:
-                        ports_str += f" (+{len(port_list)-3})"
-                except:
-                    pass
-
-                container_name = c.name
-                container_image = c.image.tags[0] if c.image.tags else c.image.id[:12]
-                container_state = c.attrs.get("State", {}).get("Status", "unknown")
-
-                # 应用搜索过滤
-                if search:
-                    search_lower = search.lower()
-                    if not (
-                        search_lower in container_name.lower()
-                        or search_lower in container_image.lower()
-                    ):
-                        continue
-
-                # 应用状态过滤
-                if state and container_state != state:
-                    continue
-
-                containers_data.append(
-                    {
-                        "id": c.id,
-                        "name": container_name,
-                        "image": container_image,
-                        "status": c.status,
-                        "state": container_state,
-                        "created": c.attrs.get("Created", ""),
-                        "ports": ports_str,
-                    }
-                )
-        except Exception as e:
-            print(f"⚠️ 获取容器列表失败: {e}")
-
-        # 按创建时间倒序排列
-        containers_data.sort(key=lambda x: x.get("created", ""), reverse=True)
-
-        # 后台分页
-        total = len(containers_data)
-        start = (page - 1) * page_size
-        end = start + page_size
-        paginated_containers = containers_data[start:end]
-        total_pages = (total + page_size - 1) // page_size if total > 0 else 0
-
-        return JSONResponse(
-            {
-                "containers": paginated_containers,
-                "total": total,
-                "page": page,
-                "page_size": page_size,
-                "total_pages": total_pages,
-            }
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"获取容器列表失败: {str(e)}")
+    return await docker_inventory.listing("containers", page, page_size, search, state, poll, force)
 
 
 @router.post("/docker/containers/{container_id}/start")
@@ -8698,6 +8499,7 @@ def preview_ci(pipeline_id: str, http_request: Request):
 async def get_pipeline_tasks(
     pipeline_id: str,
     http_request: Request,
+    search: Optional[str] = Query(None, max_length=128),
     status: Optional[str] = Query(None, description="过滤任务状态"),
     page: int = Query(1, ge=1, description="页码，从1开始"),
     page_size: int = Query(10, ge=1, le=200, description="每页数量"),
@@ -8759,6 +8561,14 @@ async def get_pipeline_tasks(
         tasks_with_details = []
         task_ids_from_history = set()  # 用于去重
 
+        # Load only this pipeline, without task logs or unrelated teams.
+        from backend.models import Task
+        with get_db_session() as db:
+            query = db.query(Task).filter(Task.pipeline_id == pipeline_id)
+            if pipeline.get("team_id") and pipeline.get("project_type") in ci_runner.TYPES:
+                query = query.filter(Task.team_id == pipeline["team_id"])
+            by_id = {row.task_id: build_manager.task_manager._to_dict(row) for row in query}
+
         # 处理历史记录中的任务
         for history_entry in task_history:
             task_id = history_entry.get("task_id")
@@ -8772,7 +8582,7 @@ async def get_pipeline_tasks(
             task_ids_from_history.add(task_id)
 
             # 获取任务详情
-            task = build_manager.task_manager.get_task(task_id)
+            task = by_id.get(task_id)
             if not task:
                 # 任务不存在，但保留历史记录
                 task_info = {
@@ -8810,7 +8620,7 @@ async def get_pipeline_tasks(
             tasks_with_details.append(task_info)
 
         # 从任务表中查询所有关联该流水线的任务（补充历史记录中没有的任务）
-        all_tasks = build_manager.task_manager.list_tasks(task_type="build_from_source")
+        all_tasks = (t for t in by_id.values() if t["task_type"] == "build_from_source")
         for task in all_tasks:
             task_pipeline_id = task.get("pipeline_id")
             if task_pipeline_id == pipeline_id:
@@ -8842,6 +8652,9 @@ async def get_pipeline_tasks(
                         "trigger_info": task.get("trigger_info", {}),
                     }
                     tasks_with_details.append(task_info)
+
+        if pipeline.get("project_type") in ci_runner.TYPES:
+            tasks_with_details = ci_trace.history(pipeline, tasks_with_details, status, trigger_source, search)
 
         # 按触发时间倒序排列
         tasks_with_details.sort(key=lambda x: x.get("triggered_at", ""), reverse=True)
@@ -9110,7 +8923,7 @@ async def run_pipeline(
         )
         final_ref_name = final_ref_name or final_branch
         if pipeline.get("project_type") in ci_runner.TYPES:
-            return await ci_routes.dispatch(pipeline, final_ref_name, final_ref_type, trigger_source)
+            return await ci_routes.dispatch(pipeline, final_ref_name, final_ref_type, trigger_source, actor=username)
 
         # 调试日志 - 详细输出
         print(f"🔍 {trigger_source} 触发流水线 {pipeline_id}:")
@@ -10374,6 +10187,8 @@ async def list_git_sources(
         finally:
             db.close()
         return JSONResponse({"sources": sources, "total": len(sources)})
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取数据源列表失败: {str(e)}")
 
@@ -11286,6 +11101,8 @@ async def list_resource_packages(
                 "packages": packages,
             }
         )
+    except HTTPException:
+        raise
     except Exception as e:
         import traceback
 

@@ -159,17 +159,17 @@
           </div>
           <div class="col-span-6 md:col-span-2">
             <div class="info-item">
-              <div class="info-label">镜像占用</div>
+              <div class="info-label">已停止容器</div>
               <div class="info-value">
-                {{ formatBytes(dockerInfo.images_size) }}
+                {{ dockerInfo.containers_stopped ?? "—" }}
               </div>
             </div>
           </div>
           <div class="col-span-6 md:col-span-2">
             <div class="info-item">
-              <div class="info-label">容器占用</div>
+              <div class="info-label">已暂停容器</div>
               <div class="info-value">
-                {{ formatBytes(dockerInfo.containers_size) }}
+                {{ dockerInfo.containers_paused ?? "—" }}
               </div>
             </div>
           </div>
@@ -285,8 +285,8 @@
     <div class="rounded-lg border border-border bg-background shadow-sm">
       <div class="border-b border-border bg-muted/50 px-4 py-3 bg-background py-0">
         <UiTabs class="mb-4" v-model="activeTab" :items="[
-        { value: 'containers', label: '容器管理', icon: 'cubes', count: containerTotal },
-        { value: 'images', label: '镜像管理', icon: 'images', count: imageTotal }
+        { value: 'containers', label: '容器管理', icon: 'cubes', count: containerLastSync ? containerTotal : undefined },
+        { value: 'images', label: '镜像管理', icon: 'images', count: imageLastSync ? imageTotal : undefined }
       ]" />
       </div>
 
@@ -304,13 +304,11 @@
                 class="h-9 w-full rounded-md border border-border bg-background py-1 pl-9 pr-3 text-sm text-foreground shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                 v-model="containerSearch"
                 placeholder="搜索容器名称/镜像..."
-                @input="filterContainers"
               />
             </div>
             <UiNativeSelect
               class="h-9 w-full rounded-md border border-border bg-background px-3 py-1 text-sm text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               v-model="containerStatusFilter"
-              @change="filterContainers"
             >
               <option value="">全部状态</option>
               <option value="running">运行中</option>
@@ -333,6 +331,7 @@
             </Button>
             <Button
               size="sm"
+              aria-label="刷新容器列表"
               @click="loadContainers(true)"
               :disabled="loadingContainers"
             >
@@ -344,9 +343,10 @@
 
         <div v-if="loadingContainers" class="text-center py-4">
           <AppIcon name="spinner" spin />
-          <span class="ms-2">加载容器列表...</span>
+          <span class="ms-2">正在读取容器列表<span v-if="containerWait"> · 已等待 {{ containerWait }} 秒</span></span>
         </div>
 
+        <AlertBanner v-else-if="containerError" :message="containerError" />
         <div
           v-else-if="containers.length === 0"
           class="text-center text-muted-foreground py-4"
@@ -433,13 +433,11 @@
                 class="h-9 w-full rounded-md border border-border bg-background py-1 pl-9 pr-3 text-sm text-foreground shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                 v-model="imageSearch"
                 placeholder="搜索镜像名称/标签..."
-                @input="filterImages"
               />
             </div>
             <UiNativeSelect
               class="h-9 w-full rounded-md border border-border bg-background px-3 py-1 text-sm text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               v-model="imageTagFilter"
-              @change="filterImages"
             >
               <option value="">全部标签</option>
               <option value="latest">latest</option>
@@ -461,6 +459,7 @@
             </Button>
             <Button
               size="sm"
+              aria-label="刷新镜像列表"
               @click="loadImages(true)"
               :disabled="loadingImages"
             >
@@ -472,9 +471,10 @@
 
         <div v-if="loadingImages" class="text-center py-4">
           <AppIcon name="spinner" spin />
-          <span class="ms-2">加载镜像列表...</span>
+          <span class="ms-2">正在读取镜像列表<span v-if="imageWait"> · 已等待 {{ imageWait }} 秒</span></span>
         </div>
 
+        <AlertBanner v-else-if="imageError" :message="imageError" />
         <div
           v-else-if="images.length === 0"
           class="text-center text-muted-foreground py-4"
@@ -546,7 +546,9 @@ import {
 } from "@/components/ui/table";
 
 import axios from "axios";
-import { onMounted, ref, watch } from "vue";
+import AlertBanner from "@/components/ui/AlertBanner.vue";
+import { watchDebounced } from "@vueuse/core";
+import { onMounted, onBeforeUnmount, ref, watch } from "vue";
 
 // === Tab 控制 ===
 const activeTab = ref("containers");
@@ -593,16 +595,37 @@ async function forceRefreshDockerInfo() {
   }
 }
 
+const containerWait = ref(0);
+const imageWait = ref(0);
+
+async function inventory(kind, params, force, current, elapsed) {
+  elapsed.value = 0;
+  while (current()) {
+    const result = await axios.get("/api/docker/" + kind, {
+      params: { ...params, poll: true, force }, timeout: 16000,
+    });
+    if (result.status !== 202 || !current()) return result;
+    elapsed.value = result.data.elapsed;
+    if (elapsed.value > 490) throw new Error("Docker 读取超时");
+    force = false;
+    await new Promise(resolve => setTimeout(resolve, 2000));
+  }
+}
+
+onBeforeUnmount(() => { containerRequest++; imageRequest++; });
+
 // === 容器管理 ===
 const containers = ref([]);
 const loadingContainers = ref(false);
+const containerError = ref("");
+let containerRequest = 0;
 const containerLastSync = ref(null);
 const containerPage = ref(1);
 const containerPageSize = ref(10);
 const containerTotal = ref(0);
 const containerTotalPages = ref(0);
 const containerSearch = ref("");
-const containerStatusFilter = ref("");
+const containerStatusFilter = ref("running");
 
 // 切换容器页码
 function changeContainerPage(page) {
@@ -622,6 +645,8 @@ function filterContainers() {
 }
 
 async function loadContainers(force = false) {
+  const request = ++containerRequest;
+  containerError.value = "";
   loadingContainers.value = true;
   try {
     // 使用后台分页，传递搜索和状态过滤参数
@@ -636,18 +661,21 @@ async function loadContainers(force = false) {
       params.state = containerStatusFilter.value;
     }
 
-    const res = await axios.get("/api/docker/containers", { params });
+    const res = await inventory("containers", params, force, () => request === containerRequest, containerWait);
+    if (request !== containerRequest) return;
     containers.value = res.data.containers || [];
     containerTotal.value = res.data.total || 0;
     containerTotalPages.value = res.data.total_pages || 0;
     containerLastSync.value = new Date().toISOString();
   } catch (error) {
-    console.error("加载容器列表失败:", error);
+    if (request !== containerRequest) return;
+    containerError.value = error.response?.data?.detail || "容器列表请求失败，请稍后刷新重试";
+    containerLastSync.value = null;
     containers.value = [];
     containerTotal.value = 0;
     containerTotalPages.value = 0;
   } finally {
-    loadingContainers.value = false;
+    if (request === containerRequest) loadingContainers.value = false;
   }
 }
 
@@ -705,6 +733,8 @@ async function pruneContainers() {
 // === 镜像管理 ===
 const images = ref([]);
 const loadingImages = ref(false);
+const imageError = ref("");
+let imageRequest = 0;
 const imageLastSync = ref(null);
 const imagePage = ref(1);
 const imagePageSize = ref(10);
@@ -727,6 +757,8 @@ function filterImages() {
 }
 
 async function loadImages(force = false) {
+  const request = ++imageRequest;
+  imageError.value = "";
   loadingImages.value = true;
   try {
     // 使用后台分页，传递搜索和标签过滤参数
@@ -741,18 +773,21 @@ async function loadImages(force = false) {
       params.tag_filter = imageTagFilter.value;
     }
 
-    const res = await axios.get("/api/docker/images", { params });
+    const res = await inventory("images", params, force, () => request === imageRequest, imageWait);
+    if (request !== imageRequest) return;
     images.value = res.data.images || [];
     imageTotal.value = res.data.total || 0;
     imageTotalPages.value = res.data.total_pages || 0;
     imageLastSync.value = new Date().toISOString();
   } catch (error) {
-    console.error("加载镜像列表失败:", error);
+    if (request !== imageRequest) return;
+    imageError.value = error.response?.data?.detail || "镜像列表请求失败，请稍后刷新重试";
+    imageLastSync.value = null;
     images.value = [];
     imageTotal.value = 0;
     imageTotalPages.value = 0;
   } finally {
-    loadingImages.value = false;
+    if (request === imageRequest) loadingImages.value = false;
   }
 }
 
@@ -860,21 +895,16 @@ function getCurrentBuildMode() {
   }
 }
 
-// 监听过滤条件变化，更新分页信息
-watch([containerSearch, containerStatusFilter], () => {
-  containerPage.value = 1;
-  updateContainerPagination();
+watchDebounced(containerSearch, filterContainers, { debounce: 300 });
+watchDebounced(imageSearch, filterImages, { debounce: 300 });
+watch(containerStatusFilter, filterContainers);
+watch(imageTagFilter, filterImages);
+watch(activeTab, tab => {
+  if (tab === "images" && !imageLastSync.value && !loadingImages.value) loadImages();
 });
-
-watch([imageSearch, imageTagFilter], () => {
-  imagePage.value = 1;
-  updateImagePagination();
-});
-
 onMounted(() => {
   refreshDockerInfo();
   loadContainers();
-  loadImages();
 });
 </script>
 

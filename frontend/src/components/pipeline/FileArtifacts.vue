@@ -10,7 +10,7 @@
     <p class="my-2 text-muted-foreground" role="status">{{ busy ? '处理中…' : message || '按提交、任务或文件名查找归档，下载前可校验全部文件。' }}</p>
     <p v-if="error" role="alert" class="text-red-700">{{ error }}</p>
     <p v-else-if="!busy && !items.length" class="py-3 text-muted-foreground">暂无归档。构建完成后可在此下载。</p>
-    <UiInput ref="searchInput" v-if="items.length" v-model="query" type="search" class="mb-2" aria-label="搜索制品" placeholder="搜索制品、提交号或任务 ID" />
+    <UiInput ref="searchInput" v-if="items.length" v-model="query" type="search" class="mb-2" aria-label="搜索制品" placeholder="搜索制品、版本码、渠道、提交号或任务 ID" />
     <p v-if="items.length && !filtered.length" class="py-3 text-muted-foreground">没有符合条件的制品</p>
     <AccordionRoot v-model="expanded" type="single" collapsible class="max-h-[28rem] overflow-auto">
       <AccordionItem v-for="item in filtered" :key="item.id" :value="item.id" class="border-t">
@@ -24,6 +24,7 @@
         <div class="my-2 break-all text-xs text-muted-foreground">
           {{ item.ref }} · {{ item.commit }}
           <p>制品 ID {{ item.id }}</p>
+          <p v-if="item.run_id">运行 {{ item.run_id }} · 第 {{ item.attempt }} 次执行</p>
           <p v-if="item.task_id">构建任务 {{ item.task_id }}</p>
           <p v-if="item.origin_id || item.origin_task_id">历史导入 {{ item.origin_id }} · 原任务 {{ item.origin_task_id || '未知' }}</p>
           <p v-if="item.config_sha256">配置 SHA256 {{ item.config_sha256 }}</p>
@@ -56,8 +57,8 @@ const emit = defineEmits(["submitted"]);
 const query = ref("");
 const filtered = computed(() => {
   const search = query.value.trim().toLowerCase();
-  return items.value.filter(item => [item.id, item.artifact_name, item.version, item.commit,
-    item.task_id, item.origin_task_id, ...Object.keys(item.files)].join(" ").toLowerCase().includes(search));
+  return items.value.filter(item => [item.id, item.artifact_name, item.version, item.version_code, item.channel, item.commit,
+    item.run_id, item.task_id, item.origin_task_id, ...Object.keys(item.files)].join(" ").toLowerCase().includes(search));
 });
 const items = ref([]), busy = ref(false), error = ref(""), message = ref("");
 const base = () => "/api/pipelines/" + props.pipeline.pipeline_id;

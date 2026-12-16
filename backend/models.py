@@ -485,6 +485,25 @@ class TeamApprovalRequest(Base):
     )
 
 
+class CIRun(Base):
+    """Public execution evidence only. Never copy a workflow plan or secrets here."""
+    __tablename__ = "ci_runs"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    run_id = Column(String(36), nullable=False)
+    attempt = Column(Integer, nullable=False, default=1)
+    task_id = Column(String(36), nullable=True, unique=True)
+    team_id = Column(String(36), nullable=False)
+    pipeline_id = Column(String(36), nullable=False)
+    trigger_source = Column(String(20), nullable=False)
+    triggered_at = Column(DateTime, default=datetime.now, nullable=False)
+    outcome = Column(String(20))  # only for events that did not produce a task
+    evidence = Column(JSON, nullable=False)
+    __table_args__ = (
+        Index("idx_ci_attempt", "run_id", "attempt", unique=True),
+        Index("idx_ci_scope", "team_id", "pipeline_id", "triggered_at"),
+    )
+
+
 class PipelineTaskHistory(Base):
     """流水线任务历史表"""
 

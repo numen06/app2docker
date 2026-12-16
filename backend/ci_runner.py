@@ -13,6 +13,7 @@ import threading
 import uuid
 from urllib.parse import urlsplit
 
+from backend.ci_trace import Trace
 from backend.ci_presets import ANDROID_BUILD, GATEWAY_BUILD, REHEARSAL_KEY
 from backend.ci_workflow import compile_workflow, execute, check, safe_path, NotTriggered
 from backend.file_artifacts import APK, GATEWAY, FileArtifacts, digest, expected_files, MAX_BYTES
@@ -137,7 +138,17 @@ def prepare(cfg, preview=False):
         git("init", "--bare", "-q")
         git("fetch", "--no-tags", "--depth=1", url, ref)
         sha = git("rev-parse", "FETCH_HEAD^{commit}").decode().strip()
-        check(not cfg.get("source_commit") or cfg["source_commit"] == sha, "事件 SHA 与远端提交不符")
+        expected = cfg.get("source_commit")
+        if expected and sha != expected:
+            check(re.fullmatch("[a-f0-9]{40}", expected) and cfg["git_ref_type"] == "branch",
+                  "提交与远端引用不一致")
+            # Fetch only the authorized ref. Never accept a detached, unrelated SHA.
+            git("fetch", "--no-tags", "--depth=100", url, ref)
+            try:
+                git("merge-base", "--is-ancestor", expected, "FETCH_HEAD")
+            except ValueError:
+                raise ValueError("指定提交不在分支最近 100 层历史中") from None
+            sha = expected
         def read(revision, path):
             obj = revision + ":" + path
             check(int(git("cat-file", "-s", obj)) <= 131072, "配置文件过大")
@@ -175,16 +186,47 @@ def prepare(cfg, preview=False):
         return snapshot
 
 
+def enqueue(manager, pipeline, request, retry_of=None, actor=None):
+    """Revalidate the source and execution policy before each attempt."""
+    previous = request.get("ci") if retry_of else None
+    if retry_of:
+        check(previous and previous.get("run_id"), "原任务缺少可重试的运行记录")
+        check(all(request.get(key) == pipeline.get(key) for key in
+                  ("git_url", "source_id", "workflow_path", "project_type")), "流水线来源已变化")
+    trigger = (previous.get("initial_trigger") if previous else request["trigger_source"])
+    cfg = config(pipeline, trigger, request["branch"], request["git_ref_type"],
+                 previous["commit"] if previous else request.get("source_commit"))
+    snap = prepare(cfg)
+    try:
+        if previous:
+            check(all(snap.get(k) == previous.get(k) for k in
+                      ("builder", "commit", "config_sha256", "source_sha256", "plan", "image", "ref")),
+                  "原任务的源码、配置或执行环境已变化，无法重试")
+            snap.update(run_id=previous["run_id"], attempt=previous["attempt"] + 1, parent_task_id=retry_of)
+            cfg["trigger_source"] = "retry"
+        else:
+            snap.update(run_id=str(uuid.uuid4()), attempt=1)
+        snap.update(initial_trigger=trigger, actor=actor or trigger)
+        cfg.update(ci=snap, source_commit=snap["commit"])
+        return manager.create_task("build_from_source", **cfg)
+    except Exception:
+        snapshot_path(scope(cfg["team_id"], cfg["pipeline_id"]), snap).unlink(missing_ok=True)
+        raise
+
+
 class Worker:
     def __init__(self, task, cfg, log, directory):
         self.task, self.cfg, self.log = task, cfg, log
         self.directory, self.transfers = Path(directory), {}
+        self.trace = Trace(task)
         self.snapshot = cfg["ci"]
         self.base = scope(cfg["team_id"], cfg["pipeline_id"])
         self.source = snapshot_path(self.base, self.snapshot)
         self.name = "a2d-ci-" + task
         self.exec = ["docker", "exec", "-w", "/work", self.name]
-        self.meta = dict(team_id=cfg["team_id"], pipeline_id=cfg["pipeline_id"], task_id=task,
+        self.meta = {k: self.snapshot[k] for k in ("run_id", "attempt", "parent_task_id", "source_sha256")
+                     if k in self.snapshot}
+        self.meta.update(team_id=cfg["team_id"], pipeline_id=cfg["pipeline_id"], task_id=task,
                          commit=self.snapshot["commit"], ref=self.snapshot["ref"], project=cfg["project_type"],
                          builder=self.snapshot["builder"], config_sha256=self.snapshot["config_sha256"])
 
@@ -277,56 +319,66 @@ class Worker:
 
     def workflow(self, store):
         plan = self.snapshot["plan"]
-        results = execute(plan, self.meta["commit"], self, self.log)
+        results = execute(plan, self.meta["commit"], self, self.log, self.trace)
         check("failure" not in results.values(), "工作流有任务失败")
-        for name, (dest, sha) in self.transfers.items():
-            with tempfile.TemporaryFile() as stream:
-                with tarfile.open(fileobj=stream, mode="w") as out:
-                    out.add(dest, arcname=dest.name)
-                stream.seek(0)
-                spec = dict(self.meta, workflow_path=self.cfg["workflow_path"], version=self.meta["commit"][:12],
-                            artifact_name=name, sha256=sha, toolchain={k: v["image"] for k, v in plan["jobs"].items()})
-                self.log("归档 " + store.archive(spec, stream)["id"])
+        if self.transfers:
+            with self.trace.span("制品归档"):
+                for name, (dest, sha) in self.transfers.items():
+                    with self.trace.span("制品归档", name):
+                        self.archive_transfer(store, name, dest, sha)
         return results
+
+    def archive_transfer(self, store, name, dest, sha):
+        with tempfile.TemporaryFile() as stream:
+            with tarfile.open(fileobj=stream, mode="w") as out:
+                out.add(dest, arcname=dest.name)
+            stream.seek(0)
+            spec = dict(self.meta, workflow_path=self.cfg["workflow_path"], version=self.meta["commit"][:12],
+                        artifact_name=name, sha256=sha, toolchain={k: v["image"] for k, v in self.snapshot["plan"]["jobs"].items()})
+            self.log("归档 " + store.archive(spec, stream)["id"])
 
     def native(self, store):
         project = self.meta["project"]
         script = ANDROID_BUILD if project == APK else GATEWAY_BUILD
         check(hashlib.sha256(script.encode()).hexdigest() == self.meta["config_sha256"], "构建脚本已变更，请重新运行")
         image = self.snapshot["image"]
-        with self.job(image):
-            self.checkout()
-            spec = dict(self.meta, toolchain={"image": image})
-            if project == APK:
-                code = allocate_code()
-                self.log(f"Android QA · 临时签名 · versionCode {code}")
-                cert = command(self.exec + ["sh", "-ec", REHEARSAL_KEY]).decode().strip()
-                version = command(self.exec + ["awk", '/^version:/ {split($2,v,"+");print v[1]}', "pubspec.yaml"]).decode().strip()
-                spec.update(version_code=code, certificate_sha256=cert)
-                spec["toolchain"].update(signing="isolated-validation", flutter="3.44.4")
-                folder = "build/releases/test"
-                steps = ["bash", "-ec", script, "qa", str(code - 2000)]
-            else:
-                self.log("Gateway · linux-arm · snapshot")
-                version = command(self.exec + ["cat", "VERSION"]).decode().strip()
-                spec["toolchain"].update(go=command(self.exec + ["go", "version"]).decode().strip(),
-                                         node=command(self.exec + ["node", "-v"]).decode().strip())
-                folder = f"dist/build/{version}-snapshot"
-                steps = ["sh", "-ec", script]
-            names = expected_files(project, version)
-            self.shell(steps)
-            if project == APK:
-                command(self.exec + ["sh", "-ec", """
-                    cp build/symbols/test/app.android-arm64.symbols build/releases/test/
-                    cd build/releases/test
-                    "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$1" >apk-metadata.txt
-                    "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$1" >signing-certificate.txt
-                """, "qa", names[0]])
-            spec.update(version=version, sha256=command(self.exec + [
-                "sha256sum", folder + "/" + names[0]]).decode().split()[0])
-            with tempfile.TemporaryFile() as stream:
-                write_tar(self.exec + ["tar", "-C", folder, "-cf", "-", *names], stream)
-                self.log("归档 " + store.archive(spec, stream)["id"])
+        with self.trace.span(project), self.job(image):
+            with self.trace.span(project, "检出源码"):
+                self.checkout()
+            with self.trace.span(project, "准备版本与工具链"):
+                spec = dict(self.meta, toolchain={"image": image})
+                if project == APK:
+                    code = allocate_code()
+                    self.log(f"Android QA · 临时签名 · versionCode {code}")
+                    cert = command(self.exec + ["sh", "-ec", REHEARSAL_KEY]).decode().strip()
+                    version = command(self.exec + ["awk", '/^version:/ {split($2,v,"+");print v[1]}', "pubspec.yaml"]).decode().strip()
+                    spec.update(version_code=code, certificate_sha256=cert)
+                    spec["toolchain"].update(signing="isolated-validation", flutter="3.44.4")
+                    folder = "build/releases/test"
+                    steps = ["bash", "-ec", script, "qa", str(code - 2000)]
+                else:
+                    self.log("Gateway · linux-arm · snapshot")
+                    version = command(self.exec + ["cat", "VERSION"]).decode().strip()
+                    spec["toolchain"].update(go=command(self.exec + ["go", "version"]).decode().strip(),
+                                             node=command(self.exec + ["node", "-v"]).decode().strip())
+                    folder = f"dist/build/{version}-snapshot"
+                    steps = ["sh", "-ec", script]
+                names = expected_files(project, version)
+            with self.trace.span(project, "测试与打包"):
+                self.shell(steps)
+            with self.trace.span(project, "校验与归档"):
+                if project == APK:
+                    command(self.exec + ["sh", "-ec", """
+                        cp build/symbols/test/app.android-arm64.symbols build/releases/test/
+                        cd build/releases/test
+                        "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$1" >apk-metadata.txt
+                        "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$1" >signing-certificate.txt
+                    """, "qa", names[0]])
+                spec.update(version=version, sha256=command(self.exec + [
+                    "sha256sum", folder + "/" + names[0]]).decode().split()[0])
+                with tempfile.TemporaryFile() as stream:
+                    write_tar(self.exec + ["tar", "-C", folder, "-cf", "-", *names], stream)
+                    self.log("归档 " + store.archive(spec, stream)["id"])
 
 
 def write_tar(cmd, output):
