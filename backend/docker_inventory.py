@@ -1,5 +1,6 @@
 """Docker summary reads. Never inspect individual containers, stats or images here."""
 import asyncio
+import re
 import time
 from contextlib import closing
 from datetime import datetime, timezone
@@ -49,7 +50,7 @@ async def read(key, fetch, *, poll=False, force=False):
         raise HTTPException(503, "Docker 服务暂不可用，请检查连接后重试") from exc
 
 
-def summaries(kind, running=False):
+def summaries(kind, running=False, reference=None):
     from backend.handlers import DOCKER_AVAILABLE, docker_builder
 
     if not DOCKER_AVAILABLE or not getattr(docker_builder, "client", None):
@@ -59,14 +60,15 @@ def summaries(kind, running=False):
         # A dedicated read session keeps the longer timeout local to inventory.
         import docker
         with closing(docker.from_env(timeout=480)) as client:
-            return collect(client.api, kind, running)
-    return collect(docker_builder.client.api, kind, running)
+            return collect(client.api, kind, running, reference)
+    return collect(docker_builder.client.api, kind, running, reference)
 
 
-def collect(api, kind, running):
+def collect(api, kind, running, reference=None):
     if kind == "containers":
         return [container(row) for row in api.containers(all=not running)]
-    return [item for row in api.images() for item in images(row)]
+    source = api.images(filters={"reference": reference}) if reference else api.images()
+    return [item for row in source for item in images(row)]
 
 
 def created(row):
@@ -81,7 +83,7 @@ def container(row):
         ports.append(f"{prefix}{port['PrivatePort']}/{port['Type']}")
     state = row.get("State", "unknown")
     return dict(id=row["Id"], name=(row.get("Names") or [row["Id"][:12]])[0].lstrip("/"),
-                image=row["Image"], status=state, state=state, created=created(row),
+                image=row["Image"], image_id=row.get("ImageID"), status=state, state=state, created=created(row),
                 ports=", ".join(ports[:3]) + (f" (+{len(ports)-3})" if len(ports) > 3 else ""))
 
 
@@ -91,11 +93,52 @@ def images(row):
         yield dict(id=row["Id"], repository=repo, tag=tag, size=row.get("Size", 0), created=created(row))
 
 
-async def listing(kind, page, size, search, selection, poll=False, force=False):
+def running_images(containers):
+    # A container records its original reference, even if the tag has moved.
+    # Never offer deletion or infer image size/creation date from that reference.
+    seen = set()
+    for row in containers:
+        name, ident = row["image"], row.get("image_id")
+        if (ident, name) in seen:
+            continue
+        seen.add((ident, name))
+        if name.startswith("sha256:") or name == ident:
+            repo, tag = "<none>", "<none>"
+        elif "@" in name:
+            repo, tag = name.split("@", 1)
+        elif ":" in name.rsplit("/", 1)[-1]:
+            repo, _, tag = name.rpartition(":")
+        else:
+            repo, tag = name, "latest"
+        yield dict(id=ident, repository=repo, tag=tag, size=None, created=None)
+
+
+async def listing(kind, page, size, search, selection, poll=False, force=False, scope="all"):
     running = kind == "containers" and selection == "running"
     if force and kind == "containers":
         _snapshots.pop((kind, not running), None)
-    rows = await read((kind, running), lambda: summaries(kind, running), poll=poll, force=force)
+    if kind == "images" and scope == "running":
+        rows = await read(("containers", True), lambda: summaries("containers", True),
+                          poll=poll, force=force)
+        if not isinstance(rows, JSONResponse):
+            rows = list(running_images(rows))
+    elif kind == "images" and scope == "repository":
+        repo = (search or "").strip()
+        if not re.fullmatch(r"[a-z0-9][a-z0-9._:/-]{0,254}", repo) or ":" in repo.rsplit("/", 1)[-1]:
+            raise HTTPException(422, "请输入完整仓库名，不含标签或通配符")
+        key = ("images", "repository", repo)
+        # Bound per-query state and concurrent requests to the Docker daemon.
+        if key not in _inflight and sum(len(k) == 3 for k in _inflight if isinstance(k, tuple)) >= 3:
+            raise HTTPException(429, "镜像查询繁忙，请稍后重试")
+        if key not in _snapshots and len(_snapshots) >= 40:
+            oldest = next((k for k in _snapshots if len(k) == 3), None)
+            if oldest:
+                _snapshots.pop(oldest)
+        rows = await read(key, lambda: summaries("images", False, repo + ":*"), poll=poll, force=force)
+        if not isinstance(rows, JSONResponse):
+            rows = [row for row in rows if row["repository"] == repo]
+    else:
+        rows = await read((kind, running), lambda: summaries(kind, running), poll=poll, force=force)
     if isinstance(rows, JSONResponse):
         return rows
     names = ("name", "image") if kind == "containers" else ("repository", "tag")
@@ -105,7 +148,7 @@ async def listing(kind, page, size, search, selection, poll=False, force=False):
         selection = "<none>"
     matches = [row for row in rows if (not selection or row[field] == selection)
                and (not query or any(query in row[key].lower() for key in names))]
-    matches.sort(key=lambda row: row["created"], reverse=True)
+    matches.sort(key=lambda row: row["created"] or "", reverse=True)
     total = len(matches)
     return {kind: matches[(page-1)*size:page*size], "total": total, "page": page,
             "page_size": size, "total_pages": (total + size - 1) // size}

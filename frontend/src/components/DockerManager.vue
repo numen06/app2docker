@@ -410,7 +410,7 @@
         <!-- 容器分页 -->
         <PaginationBar
           v-if="containerTotalPages > 1"
-          v-model:page="containerPage"
+          :page="containerPage"
           class="border-t border-border px-3 pb-3"
           :page-size="containerPageSize"
           :total="containerTotal"
@@ -426,15 +426,22 @@
           class="flex flex-col gap-2 border-b border-border bg-slate-50/70 p-3 lg:flex-row lg:items-center lg:justify-between"
         >
           <div class="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+            <UiNativeSelect v-model="imageScope" aria-label="镜像范围" class="h-9 w-auto">
+              <option value="running">运行中容器引用</option>
+              <option value="repository">按仓库查询</option>
+              <option value="all">全部镜像</option>
+            </UiNativeSelect>
             <div class="relative w-full sm:max-w-xs">
               <AppIcon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <UiInput
                 type="text"
                 class="h-9 w-full rounded-md border border-border bg-background py-1 pl-9 pr-3 text-sm text-foreground shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                 v-model="imageSearch"
-                placeholder="搜索镜像名称/标签..."
+                :placeholder="imageScope === 'repository' ? '完整仓库名，不含标签' : '搜索镜像名称或标签'"
+                @keydown.enter.prevent="filterImages"
               />
             </div>
+            <Button v-if="imageScope === 'repository'" size="sm" @click="filterImages" :disabled="!imageSearch.trim()">查询</Button>
             <UiNativeSelect
               class="h-9 w-full rounded-md border border-border bg-background px-3 py-1 text-sm text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               v-model="imageTagFilter"
@@ -451,6 +458,7 @@
             <Button
               variant="outline"
               size="sm"
+              v-if="imageScope === 'all'"
               @click="pruneImages"
               :disabled="loadingImages"
               title="清理未使用镜像"
@@ -469,7 +477,10 @@
           </div>
         </div>
 
-        <div v-if="loadingImages" class="text-center py-4">
+        <p v-if="imageScope === 'running'" class="px-3 py-2 text-xs text-muted-foreground">显示容器启动时使用的镜像引用。查询当前标签、大小和创建时间，请切换到按仓库查询。</p>
+        <p v-if="imageScope === 'all'" class="px-3 py-2 text-xs text-muted-foreground">镜像较多时，全量读取可能需要数分钟。可切换到按仓库查询。</p>
+        <div v-if="imageScope === 'repository' && !repositoryQuery" class="py-4 text-center text-muted-foreground">输入完整仓库名，按回车或点击查询。</div>
+        <div v-else-if="loadingImages" class="text-center py-4">
           <AppIcon name="spinner" spin />
           <span class="ms-2">正在读取镜像列表<span v-if="imageWait"> · 已等待 {{ imageWait }} 秒</span></span>
         </div>
@@ -495,7 +506,7 @@
             </TableRow>
           </TableHeader>
           <TableBody>
-            <TableRow v-for="img in images" :key="img.id + img.tag">
+            <TableRow v-for="img in images" :key="JSON.stringify([img.id, img.repository, img.tag])">
               <TableCell>
                 <code class="text-sm text-foreground">{{ img.repository ||"&lt;none&gt;" }}</code>
               </TableCell>
@@ -505,10 +516,11 @@
               <TableCell>
                 <code class="text-xs text-muted-foreground">{{ img.id ? img.id.substring(7, 19) :"-" }}</code>
               </TableCell>
-              <TableCell class="whitespace-nowrap text-sm text-muted-foreground">{{ formatBytes(img.size) }}</TableCell>
-              <TableCell class="whitespace-nowrap text-sm text-muted-foreground">{{ formatTime(img.created) }}</TableCell>
+              <TableCell class="whitespace-nowrap text-sm text-muted-foreground">{{ img.size == null ? "—" : formatBytes(img.size) }}</TableCell>
+              <TableCell class="whitespace-nowrap text-sm text-muted-foreground">{{ img.created ? formatTime(img.created) : "—" }}</TableCell>
               <TableCell class="text-end">
-                <Button variant="outline" size="sm" class="text-red-700" @click="deleteImage(img)" title="删除镜像">
+                <span v-if="imageScope === 'running'" class="text-xs text-muted-foreground">使用中</span>
+                <Button v-else variant="outline" size="sm" class="text-red-700" @click="deleteImage(img)" title="删除镜像">
                   <AppIcon name="trash" />
                 </Button>
               </TableCell>
@@ -518,7 +530,7 @@
         <!-- 镜像分页 -->
         <PaginationBar
           v-if="imageTotalPages > 1"
-          v-model:page="imagePage"
+          :page="imagePage"
           class="border-t border-border px-3 pb-3"
           :page-size="imagePageSize"
           :total="imageTotal"
@@ -740,6 +752,8 @@ const imagePage = ref(1);
 const imagePageSize = ref(10);
 const imageTotal = ref(0);
 const imageTotalPages = ref(0);
+const imageScope = ref("running");
+const repositoryQuery = ref("");
 const imageSearch = ref("");
 const imageTagFilter = ref("");
 
@@ -752,12 +766,20 @@ function changeImagePage(page) {
 }
 
 function filterImages() {
+  repositoryQuery.value = imageScope.value === "repository" ? imageSearch.value.trim() : "";
   imagePage.value = 1;
   loadImages();
 }
 
 async function loadImages(force = false) {
   const request = ++imageRequest;
+  if (imageScope.value === "repository" && !repositoryQuery.value) {
+    images.value = [];
+    imageTotal.value = imageTotalPages.value = 0;
+    imageLastSync.value = null;
+    loadingImages.value = false;
+    return;
+  }
   imageError.value = "";
   loadingImages.value = true;
   try {
@@ -766,9 +788,8 @@ async function loadImages(force = false) {
       page: imagePage.value,
       page_size: imagePageSize.value,
     };
-    if (imageSearch.value) {
-      params.search = imageSearch.value;
-    }
+    params.scope = imageScope.value;
+    params.search = repositoryQuery.value || imageSearch.value || undefined;
     if (imageTagFilter.value) {
       params.tag_filter = imageTagFilter.value;
     }
@@ -896,9 +917,22 @@ function getCurrentBuildMode() {
 }
 
 watchDebounced(containerSearch, filterContainers, { debounce: 300 });
-watchDebounced(imageSearch, filterImages, { debounce: 300 });
+watch(imageSearch, value => {
+  if (imageScope.value === "repository" && repositoryQuery.value !== value.trim()) {
+    repositoryQuery.value = "";
+    loadImages();
+  }
+});
+watchDebounced(imageSearch, () => {
+  if (imageScope.value !== "repository") filterImages();
+}, { debounce: 300 });
+watch(imageScope, () => {
+  imageSearch.value = "";
+  imageTagFilter.value = "";
+  filterImages();
+});
 watch(containerStatusFilter, filterContainers);
-watch(imageTagFilter, filterImages);
+watch(imageTagFilter, () => { imagePage.value = 1; loadImages(); });
 watch(activeTab, tab => {
   if (tab === "images" && !imageLastSync.value && !loadingImages.value) loadImages();
 });

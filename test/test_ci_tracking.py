@@ -157,3 +157,31 @@ async def test_inventory_poll_cache_and_refresh(monkeypatch):
     finally:
         gate.set()
         inventory._snapshots.clear()
+
+
+async def test_fast_image_scopes(monkeypatch):
+    calls = []
+
+    def fetch(kind, running, reference=None):
+        calls.append((kind, running, reference))
+        if kind == "containers":
+            return [{"image": "host:5000/web:v2", "image_id": "abc"}] * 2 + [
+                {"image": "sha256:123", "image_id": "sha256:123"},
+                {"image": "app@sha256:123", "image_id": "abc"},
+            ]
+        return list(inventory.images(dict(Id="abc", Created=1, RepoTags=["app:v2", "app-other:v3"])))
+
+    monkeypatch.setattr(inventory, "summaries", fetch)
+    monkeypatch.setattr(inventory, "_snapshots", {})
+    page = await inventory.listing("images", 1, 10, None, None, scope="running")
+    assert page["total"] == 3
+    assert page["images"][0] == dict(id="abc", repository="host:5000/web", tag="v2", created=None, size=None)
+    assert page["images"][1]["tag"] == "<none>"
+    assert page["images"][2]["tag"] == "sha256:123"
+    page = await inventory.listing("images", 1, 10, "app", None, scope="repository")
+    assert page["total"] == 1 and page["images"][0]["tag"] == "v2"
+    for bad in ("", "*", "app:1"):
+        with pytest.raises(HTTPException) as exc:
+            await inventory.listing("images", 1, 10, bad, None, scope="repository")
+        assert exc.value.status_code == 422
+    assert calls == [("containers", True, None), ("images", False, "app:*")]

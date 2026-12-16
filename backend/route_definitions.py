@@ -7707,8 +7707,9 @@ async def get_docker_images(
     tag_filter: Optional[str] = Query(None, description="过滤标签: latest, none"),
     poll: bool = False,
     force: bool = False,
+    scope: str = Query("all", pattern="^(all|running|repository)$"),
 ):
-    return await docker_inventory.listing("images", page, page_size, search, tag_filter, poll, force)
+    return await docker_inventory.listing("images", page, page_size, search, tag_filter, poll, force, scope)
 
 
 class DeleteImageRequest(BaseModel):
