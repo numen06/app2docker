@@ -128,6 +128,8 @@ class FileArtifactTests(unittest.TestCase):
         self.assertIn("maven.aliyun.com/repository/google", ANDROID_BUILD)
         self.assertIn("project.buildscript.repositories", ANDROID_BUILD)
         self.assertIn("PREFER_PROJECT", ANDROID_BUILD)
+        self.assertIn("gradle.projectsLoaded { loaded ->", ANDROID_BUILD)
+        self.assertIn("loaded.rootProject.allprojects { project ->", ANDROID_BUILD)
         self.assertIn("platforms/android-35/android.jar", ANDROID_BUILD)
         self.assertIn("distributionSha256Sum=", ANDROID_BUILD)
         self.assertLess(ANDROID_BUILD.index("pub.flutter-io.cn\"|g"),

@@ -71,11 +71,15 @@ gradle.beforeProject { project ->
 }
 gradle.settingsEvaluated { settings ->
     if (settings.dependencyResolutionManagement.repositoriesMode.get().name() == 'PREFER_PROJECT') {
-        gradle.beforeProject { project ->
-            project.repositories {
-                if (new File('/opt/maven').isDirectory()) { maven { url = 'file:///opt/maven' } }
-                maven { url = 'https://maven.aliyun.com/repository/google' }
-                maven { url = 'https://maven.aliyun.com/repository/public' }
+        // Root allprojects {} adds Maven Central to children before their
+        // beforeProject hooks. Register mirrors before the root script runs.
+        gradle.projectsLoaded { loaded ->
+            loaded.rootProject.allprojects { project ->
+                project.repositories {
+                    if (new File('/opt/maven').isDirectory()) { maven { url = 'file:///opt/maven' } }
+                    maven { url = 'https://maven.aliyun.com/repository/google' }
+                    maven { url = 'https://maven.aliyun.com/repository/public' }
+                }
             }
         }
     }
