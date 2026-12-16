@@ -183,27 +183,21 @@ def get_local_docker_info():
     except:
         pass
 
+    # Only read summary counts. Listing every object can take minutes on a busy host.
+    import json
     try:
-        # 容器数量
         result = subprocess.run(
-            ["docker", "ps", "-q"], capture_output=True, text=True, timeout=5
+            ["docker", "info", "--format", "{{json .}}"], capture_output=True,
+            text=True, check=True, timeout=5,
         )
-        if result.returncode == 0:
-            containers = [c for c in result.stdout.strip().split("\n") if c]
-            info["containers"] = len(containers)
-    except:
-        pass
-
-    try:
-        # 镜像数量
-        result = subprocess.run(
-            ["docker", "images", "-q"], capture_output=True, text=True, timeout=5
-        )
-        if result.returncode == 0:
-            images = [i for i in result.stdout.strip().split("\n") if i]
-            info["images"] = len(images)
-    except:
-        pass
+        summary = json.loads(result.stdout)
+        info["containers"] = summary["ContainersRunning"]
+        info["images"] = summary["Images"]
+        swarm = summary.get("Swarm") or {}
+        info["swarm_mode"] = swarm.get("LocalNodeState", "unknown")
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        info["swarm_mode"] = "unknown"
+    info["stack_supported"] = info["swarm_mode"] == "active"
 
     # 检测 docker-compose 支持
     try:
@@ -217,25 +211,6 @@ def get_local_docker_info():
             info["compose_supported"] = False
     except:
         info["compose_supported"] = False
-
-    # 检测 docker stack 支持（需要 Swarm 模式）
-    try:
-        result = subprocess.run(
-            ["docker", "info", "--format", "{{.Swarm.LocalNodeState}}"],
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        if result.returncode == 0:
-            swarm_state = result.stdout.strip()
-            info["swarm_mode"] = swarm_state
-            info["stack_supported"] = swarm_state == "active"
-        else:
-            info["stack_supported"] = False
-            info["swarm_mode"] = "unknown"
-    except:
-        info["stack_supported"] = False
-        info["swarm_mode"] = "unknown"
 
     return info
 
@@ -302,8 +277,9 @@ async def startup_event():
 
         # 立即获取并更新本地主机的host_info和docker_info
         try:
-            host_info = get_local_host_info()
-            docker_info = get_local_docker_info()
+            host_info, docker_info = await asyncio.gather(
+                asyncio.to_thread(get_local_host_info), asyncio.to_thread(get_local_docker_info)
+            )
 
             # 更新主机状态和信息（设置为online，因为本地agent是直接连接的）
             agent_manager.update_host_status(
@@ -352,42 +328,18 @@ async def startup_event():
                         f"   当前 active_connections keys: {list(active_connections.keys())}"
                     )
 
-                # 连接成功后，立即发送主机信息
                 if _local_agent_client:
-                    # 获取最新的主机信息
-                    try:
-                        host_info = get_local_host_info()
-                        docker_info = get_local_docker_info()
+                    asyncio.create_task(send_host_info(_local_agent_client))
 
-                        # 发送host_info消息
-                        asyncio.create_task(
-                            _local_agent_client.send_message(
-                                {
-                                    "type": "host_info",
-                                    "host_info": host_info,
-                                    "docker_info": docker_info,
-                                }
-                            )
-                        )
-                        print("✅ 已发送本地 Agent 主机信息")
-
-                        # 同时更新数据库中的主机信息
-                        try:
-                            agent_manager.update_host_status(
-                                local_agent.get("host_id"),
-                                "online",
-                                host_info=host_info,
-                                docker_info=docker_info,
-                            )
-                            print("✅ 已更新本地 Agent 主机状态为 online")
-                        except Exception as update_error:
-                            print(f"⚠️ 更新本地 Agent 主机状态失败: {update_error}")
-                    except Exception as e:
-                        print(f"⚠️ 发送本地 Agent 主机信息失败: {e}")
-                        print(f"   错误类型: {type(e).__name__}")
-                        import traceback
-
-                        traceback.print_exc()
+            async def send_host_info(client):
+                try:
+                    data = await asyncio.to_thread(get_heartbeat_data)
+                    if not client.connected or not data:
+                        return
+                    await client.send_message({"type": "host_info", **data})
+                    agent_manager.update_host_status(local_agent["host_id"], "online", **data)
+                except Exception as exc:
+                    print(f"⚠️ 发送本地 Agent 主机信息失败: {exc}")
 
             def on_disconnect():
                 """断开连接回调"""
@@ -613,8 +565,9 @@ async def startup_event():
             # 如果WebSocket连接失败，至少确保主机信息已更新
             try:
                 # 再次尝试更新主机信息（即使连接失败，信息也应该可用）
-                host_info = get_local_host_info()
-                docker_info = get_local_docker_info()
+                host_info, docker_info = await asyncio.gather(
+                    asyncio.to_thread(get_local_host_info), asyncio.to_thread(get_local_docker_info)
+                )
                 agent_manager.update_host_status(
                     local_agent.get("host_id"),
                     "offline",  # 连接失败，状态为offline

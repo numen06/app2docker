@@ -284,7 +284,7 @@ class WebSocketClient:
                     # 如果提供了心跳数据回调，获取额外数据并添加到心跳消息中
                     if self.heartbeat_data_callback:
                         try:
-                            extra_data = self.heartbeat_data_callback()
+                            extra_data = await asyncio.to_thread(self.heartbeat_data_callback)
                             if extra_data:
                                 heartbeat_message.update(extra_data)
                         except Exception as e:
