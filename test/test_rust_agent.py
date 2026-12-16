@@ -70,3 +70,23 @@ async def test_rust_agent_wire_protocol():
             if process.returncode is None:
                 process.terminate()
             await asyncio.wait_for(process.wait(), 5)
+
+
+def test_upgraded_agent_persists_metrics(monkeypatch, tmp_path):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from backend import agent_host_manager as hosts
+
+    engine = create_engine(f"sqlite:///{tmp_path}/agent.sqlite")
+    hosts.AgentHost.__table__.create(engine)
+    monkeypatch.setattr(hosts, "get_db_session", sessionmaker(bind=engine))
+    manager = hosts.AgentHostManager()
+    try:
+        key = manager.add_agent_host(name="test")["host_id"]
+        manager.update_host_status(key, "online", {"cpu_percent": 12}, {"connected": False})
+        manager.update_host_status(key, "online", {"agent_runtime": "rust"}, {"connected": True})
+        row = manager.get_agent_host(key)
+        assert row["host_info"] == {"cpu_percent": 12, "agent_runtime": "rust"}
+        assert row["docker_info"] == {"connected": True}
+    finally:
+        engine.dispose()

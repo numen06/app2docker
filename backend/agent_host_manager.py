@@ -263,16 +263,11 @@ class AgentHostManager:
                 host_obj.last_heartbeat = datetime.now()
 
                 if host_info is not None:
-                    # 合并更新host_info
-                    current_info = host_obj.host_info or {}
-                    current_info.update(host_info)
-                    host_obj.host_info = current_info
+                    # Assign a new object so SQLAlchemy detects updates to JSON columns.
+                    host_obj.host_info = {**(host_obj.host_info or {}), **host_info}
 
                 if docker_info is not None:
-                    # 合并更新docker_info
-                    current_docker = host_obj.docker_info or {}
-                    current_docker.update(docker_info)
-                    host_obj.docker_info = current_docker
+                    host_obj.docker_info = {**(host_obj.docker_info or {}), **docker_info}
 
                 host_obj.updated_at = datetime.now()
                 db.commit()
