@@ -23,6 +23,37 @@ docker run --rm --network none local/app2docker-agent:3.1.0 --version
 
 凭据文件仅允许运行用户读取。Docker socket 具有主机管理权限，应限定客户端和服务端的访问范围。不要将入网密钥、令牌或仓库凭据提交到版本库。
 
+## 离线镜像安装
+
+交付包适用于 Linux x86_64。在目标主机的交付目录执行摘要校验和镜像导入。可直接使用离线镜像，无需再次编译。首次接入请在主机管理页获取入网密钥，使用原有身份迁移时请先阅读下方回滚步骤。
+
+```sh
+sha256sum -c SHA256SUMS
+docker load --input agent-3.1.0-linux-amd64.tar.gz
+docker run --rm --network none local/app2docker-agent:3.1.0 --version
+```
+
+用受限权限的 `/etc/app2docker/agent.env` 配置服务地址、认证和开关。以下示例中的地址和密钥需替换为实际值。保留旧主机身份时，按表格填写原来的 `AGENT_TOKEN`。
+
+```dotenv
+SERVER_URL=https://app2docker.example.com
+AGENT_SECRET_KEY=REPLACE_WITH_ENROLLMENT_KEY
+AGENT_AUTH_HEADERS=1
+AGENT_ALLOW_DEPLOY=0
+```
+
+确认旧客户端已停止，且待运行的容器名未被占用。
+
+```sh
+chmod 600 /etc/app2docker/agent.env
+docker run -d --name app2docker-agent-rust --restart=unless-stopped \
+  --env-file /etc/app2docker/agent.env \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  local/app2docker-agent:3.1.0
+```
+
+新主机审批后会自动重连。主机管理应显示 Rust 版本和业务发布关闭，约 30 秒后心跳时间应更新。内置客户端由主程序启动，同一主机身份无需再运行上述独立容器。
+
 ## 升级和回滚
 
 1. 检查目标主机没有正在执行的操作，保留现有镜像和配置。确认服务器地址、主机标识、架构与现有 Docker 目标。

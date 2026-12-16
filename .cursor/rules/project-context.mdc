@@ -27,8 +27,8 @@ App2Docker：可视化 Docker 镜像构建平台。FastAPI 后端 + Vue3 前端�
 | PyYAML | 6.0.3 | 配置/部署 YAML |
 | paramiko | 3.4.0 | SSH 部署 |
 | httpx | 0.27.0 | Webhook 触发 |
-| websockets | 14.1 | Agent WebSocket 客户端 |
-| psutil | 6.1.0 | Agent 主机信息采集 |
+| websockets | 14.1 | WebSocket 服务与协议测试 |
+| psutil | 6.1.0 | 构建缓存磁盘占用检测 |
 | croniter | 5.0.1 | 流水线定时调度 |
 | watchdog | 5.0.3 | 文件监听 |
 
@@ -51,7 +51,7 @@ App2Docker：可视化 Docker 镜像构建平台。FastAPI 后端 + Vue3 前端�
 - 数据库：SQLite `data/app2docker.db`（WAL 模式，`backend/database.py:12-14`）
 - 运行时数据：`data/`（config.yml、uploads、docker_build、exports、templates、logs、secret_key.txt）
 - 内置模板：`templates/{jar,nodejs,python,go,web}/`
-- Docker 镜像：`Dockerfile` 多阶段（frontend-builder → backend-base → app2docker / app2docker-agent）
+- Docker 镜像：`Dockerfile` 多阶段（frontend-builder、backend-base、agent-builder → app2docker / app2docker-agent）
 
 ---
 
@@ -99,9 +99,11 @@ backend/                         # Python 后端（非 src/）
 ├── websocket_handler.py         # Agent WS 连接管理
 ├── deploy_executors/            # agent / ssh / portainer 部署执行器
 │   └── factory.py
-└── agent/                       # 远程 Agent 进程
-    ├── main.py
-    └── websocket_client.py
+└── local_agent.py               # 管理本地 Rust 子进程
+agent/src/                       # 内置与独立主机客户端
+├── main.rs                      # WebSocket、审批、心跳
+├── host.rs                      # Linux 与 Docker 指标
+└── deploy.rs                    # 只读检查和受控部署
 
 # 省略：node_modules/、dist/、.git/、data/（运行时）、docs/、test/、scripts/
 templates/                       # 内置 Dockerfile 模板（只读）
@@ -120,13 +122,16 @@ templates/                       # 内置 Dockerfile 模板（只读）
 
 ```
 Dockerfile
-├── 阶段1 frontend-builder (L5-35)
+├── frontend-builder
 │   COPY frontend/ → npm install → npm run build → /app/dist
-├── 阶段2 backend-base (L39-113)
+├── backend-base
 │   Alpine + Python venv + requirements.txt + COPY backend/
-├── 阶段3 app2docker-agent (L116-148, --target app2docker-agent)
-│   CMD backend/agent/start.sh
-└── 阶段4 app2docker 默认 (L151-194)
+├── agent-builder
+│   cargo build --release --locked
+├── app2docker-agent (--target app2docker-agent)
+│   ENTRYPOINT /usr/local/bin/app2docker-agent
+└── app2docker 默认
+    COPY --from=agent-builder → /usr/local/bin/app2docker-agent
     COPY --from=frontend-builder /app/dist → ./dist
     COPY templates/ → ./templates/
     ENV APP_PORT=8000
@@ -221,7 +226,7 @@ handlers.py 模块加载                      handlers.py:54-67
 ### 认证方式（三层）
 1. **JWT Bearer Token**（主）：`Authorization: Bearer <token>`；登录 `POST /api/login`（routes.py:259）→ `auth.authenticate()`（auth.py:97）→ `create_token()` HS256，有效期 24h（auth.py:13）
 2. **APP Key**：`X-API-Key` 头或 Bearer 内联；`app_key_manager.validate_app_key()`；`verify_token()` 在 JWT 无效时回退（auth.py:86-91）
-3. **Agent WebSocket**：`/api/ws/agent?token=` 或 `?secret_key=&agent_token=`（routes.py:8940）；密钥表 `agent_secrets`；待批准主机走 `pending_host_manager`
+3. **Agent WebSocket**：`/api/ws/agent`，3.1 使用认证请求头，兼容旧查询参数，见 `docs/rust-agent.md`；密钥表 `agent_secrets`；待批准主机走 `pending_host_manager`
 
 ### 密钥/凭据存储
 | 密钥 | 路径/位置 |
@@ -291,7 +296,7 @@ handlers.py 模块加载                      handlers.py:54-67
 |--------|------|
 | 执行器基类 | `backend/deploy_executors/base.py` |
 | 工厂注册 | `backend/deploy_executors/factory.py:27` |
-| Agent 端执行 | `backend/agent/deploy_executor.py` |
+| Agent 端执行 | `agent/src/deploy.rs` |
 | 部署 YAML 解析 | `backend/deploy_config_parser.py` |
 | 示例配置 | `deploy-config.yaml` |
 
