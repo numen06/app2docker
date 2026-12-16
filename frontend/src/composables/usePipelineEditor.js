@@ -5,6 +5,7 @@ import { StreamLanguage } from "@codemirror/language";
 import { javascript } from "@codemirror/legacy-modes/mode/javascript";
 import { oneDark } from "@codemirror/theme-one-dark";
 import axios from "axios";
+import { filePayload, isFileCI } from "@/utils/fileCI";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { copyToClipboard } from "@/utils/clipboard.js";
 import { getDockerfilesWithCache } from "@/utils/dockerfileCache.js";
@@ -157,7 +158,7 @@ const formData = ref({
   branch:"",
   profile:"",
   sub_path:"",
-  project_type:"jar",
+  project_type:"jar", config_source:"native", workflow_path:null,
   template:"",
   image_name:"",
   tag:"latest",
@@ -731,7 +732,7 @@ function initCreateForm() {
     branch:"",
     profile:"",
     sub_path:"",
-    project_type:"jar",
+    project_type:"jar", config_source:"native", workflow_path:null,
     template:"",
     image_name:"",
     tag:"latest",
@@ -841,6 +842,8 @@ function applyPipelineToForm(pipeline, options = {}) {
     profile: pipeline.profile ||"",
     sub_path: pipeline.sub_path ||"",
     project_type: pipeline.project_type ||"jar",
+    config_source: pipeline.config_source || "native",
+    workflow_path: pipeline.workflow_path || null,
     template: savedTemplate,
     image_name: pipeline.image_name ||"",
     tag: pipeline.tag ||"latest",
@@ -1344,12 +1347,13 @@ async function savePipeline() {
       payload.push = anyServicePushEnabled(payload.service_push_config);
     }
     // 移除webhook_branch_strategy，因为后端不需要这个字段
+    Object.assign(payload, filePayload(formData.value));
     delete payload.webhook_branch_strategy;
     delete payload.selected_service;
     delete payload.trigger_schedule;
 
     // 验证：如果启用定时触发，必须填写cron表达式
-    if (formData.value.trigger_schedule && !payload.cron_expression) {
+    if (!isFileCI(formData.value) && formData.value.trigger_schedule && !payload.cron_expression) {
       toastError("请填写 Cron 表达式");
       saving.value = false;
       return;
@@ -1466,6 +1470,7 @@ async function createPipelineMinimal() {
       post_build_webhooks: null,
       webhook_token: null,
       webhook_secret: null,
+      ...filePayload(formData.value),
       webhook_allowed_branches: null,
     };
 

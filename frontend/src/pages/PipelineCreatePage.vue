@@ -66,6 +66,10 @@
         <PipelineFormEditor section="basic" />
       </div>
 
+      <div v-else-if="currentStep === 3 && isFileCI(formData)" class="step-panel">
+        <h5 class="step-panel__title">文件构建 · {{ fileModes[formData.project_type] }}</h5>
+        <p class="text-sm text-slate-600">{{ formData.workflow_path || "dev" }} · 由 NUC 执行，制品保存在构建历史中，发布关闭。</p>
+      </div>
       <div v-else-if="currentStep === 3" class="step-panel">
         <h5 class="step-panel__title">
           <AppIcon name="layer-group" class="text-blue-600" /> 步骤 3：服务模式
@@ -109,14 +113,14 @@
                   {{ formData.tag_build_enabled ? "已启用" : "未启用" }}
                 </dd>
               </div>
-              <div class="build-summary-grid__item">
+              <div v-if="!isFileCI(formData)" class="build-summary-grid__item">
                 <dt class="text-xs font-medium text-slate-500">Dockerfile</dt>
                 <dd class="text-sm text-slate-900">
                   {{ formData.dockerfile_name || "Dockerfile" }}
                 </dd>
               </div>
               <div class="build-summary-grid__item">
-                <dt class="text-xs font-medium text-slate-500">推送模式</dt>
+                <dt class="text-xs font-medium text-slate-500">构建方式</dt>
                 <dd class="text-sm text-slate-900">{{ pushModeSummary }}</dd>
               </div>
               <div
@@ -132,7 +136,7 @@
           </div>
         </div>
 
-        <p class="mt-4 text-sm text-slate-500">
+        <p v-if="!isFileCI(formData)" class="mt-4 text-sm text-slate-500">
           创建后将使用项目 Dockerfile 与默认标签 latest，可在配置页继续调整镜像、Webhook 等。
         </p>
       </div>
@@ -179,6 +183,7 @@
 </template>
 
 <script setup>
+import { isFileCI, fileModes } from "@/utils/fileCI";
 import { computed, onMounted, provide, ref } from "vue";
 import { useRouter } from "vue-router";
 import Button from "@/components/ui/button/Button.vue";
@@ -242,6 +247,7 @@ const summaryBranchLabel = computed(
 );
 
 const pushModeSummary = computed(() => {
+  if (isFileCI(formData.value)) return fileModes[formData.value.project_type];
   if (formData.value.push_mode === "single") {
     return services.value.length > 0 && wizardForceSingleMode.value
       ? "单服务（已忽略 Dockerfile 多阶段解析）"
@@ -260,7 +266,7 @@ const canProceedStep2 = computed(() => Boolean(formData.value.name?.trim()));
 
 const canProceedStep3 = computed(
   () =>
-    wizardServiceAnalysisDone.value &&
+    isFileCI(formData.value) || wizardServiceAnalysisDone.value &&
     (formData.value.push_mode === "single" ||
       formData.value.push_mode === "multi")
 );
@@ -286,7 +292,7 @@ function nextStep() {
     return;
   }
 
-  if (currentStep.value === 1) {
+  if (currentStep.value === 2 && !isFileCI(formData.value)) {
     analyzeDockerfileForWizard();
   }
 

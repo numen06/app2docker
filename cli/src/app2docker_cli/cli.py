@@ -161,7 +161,7 @@ class APIClient:
             headers["Content-Type"] = "application/json"
         request = urllib.request.Request(self.server + path, data=data, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(request, context=self._ssl_context(), timeout=30) as response:
+            with urllib.request.urlopen(request, context=self._ssl_context(), timeout=180 if path.endswith(("/ci-preview", "/run")) else 30) as response:
                 raw = response.read()
         except urllib.error.HTTPError as exc:
             self._raise_http(exc.code, exc.read())
@@ -170,6 +170,30 @@ class APIClient:
         if text_response:
             return raw.decode("utf-8", errors="replace")
         return json.loads(raw.decode("utf-8")) if raw else {}
+
+    def download_file(self, path, output, sha256):
+        target = Path(output)
+        request = urllib.request.Request(self.server + path, headers=self._auth_headers("GET", path))
+        digest = hashlib.sha256()
+        try:
+            with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as tmp:
+                try:
+                    with urllib.request.urlopen(request, context=self._ssl_context(), timeout=300) as res:
+                        while chunk := res.read(1024 * 1024):
+                            digest.update(chunk)
+                            tmp.write(chunk)
+                    if digest.hexdigest() != sha256:
+                        raise CLIError("文件 SHA-256 校验失败")
+                    tmp.flush()
+                    os.link(tmp.name, target)
+                finally:
+                    os.unlink(tmp.name)
+        except urllib.error.HTTPError as exc:
+            self._raise_http(exc.code, exc.read())
+        except FileExistsError as exc:
+            raise CLIError("拒绝覆盖已有文件") from exc
+        except OSError as exc:
+            raise CLIError(f"制品下载失败 {exc}") from exc
 
     def _auth_headers(self, method: str, target: str, body: bytes = b"", body_hash: str = None):
         if self.auth_mode == "api-key":
@@ -552,6 +576,21 @@ def cmd_task(args: argparse.Namespace, client: APIClient, config: Dict[str, str]
 
 def cmd_pipeline(args: argparse.Namespace, client: APIClient, config: Dict[str, str]) -> int:
     team_id = select_team(client, config.get("team_id"))
+    if args.pipeline_command in ("artifacts", "download", "preview"):
+        prefix = "/api/pipelines/" + urllib.parse.quote(args.pipeline_id, safe="")
+        if args.pipeline_command == "preview":
+            print(json.dumps(client.request("GET", prefix + "/ci-preview"), ensure_ascii=False))
+            return 0
+        records = client.request("GET", prefix + "/artifacts")
+        if args.pipeline_command == "artifacts":
+            print(json.dumps(records, ensure_ascii=False, indent=2))
+            return 0
+        record = next((r for r in records if r["id"] == args.artifact_id), None)
+        if not record or args.file not in record["files"]:
+            raise CLIError("未找到制品或文件")
+        path = prefix + "/artifacts/" + record["id"] + "/download?" + urllib.parse.urlencode({"file": args.file})
+        client.download_file(path, args.output, record["files"][args.file]["sha256"])
+        return 0
     if args.pipeline_command == "list":
         value = client.request("GET", "/api/pipelines", query={"team_id": team_id, "page_size": 1000})
         if args.json:
@@ -720,6 +759,13 @@ def parser() -> argparse.ArgumentParser:
 
     pipeline = commands.add_parser("pipeline", help="查看或运行流水线")
     pipeline_commands = pipeline.add_subparsers(dest="pipeline_command", required=True)
+    for name in ("artifacts", "download", "preview"):
+        command = pipeline_commands.add_parser(name)
+        command.add_argument("pipeline_id")
+        if name == "download":
+            command.add_argument("artifact_id")
+            command.add_argument("file")
+            command.add_argument("output")
     pipeline_list = pipeline_commands.add_parser("list")
     pipeline_list.add_argument("--json", action="store_true")
     pipeline_run = pipeline_commands.add_parser("run", aliases=["trigger"])

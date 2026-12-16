@@ -8,6 +8,24 @@
                   id="basic-pane"
                 >
                   <div class="pipeline-field-grid pipeline-field-grid--2">
+                    <label class="pipeline-field">
+                      构建方式
+                      <select class="h-9 rounded-md border bg-white px-3 text-sm"
+                        :value="isFileCI(formData) ? formData.project_type : 'docker'"
+                        @change="selectMode($event.target.value)">
+                        <option value="docker">Docker 镜像</option>
+                        <option v-for="(name, value) in fileModes" :key="value" :value="value">{{ name }}</option>
+                      </select>
+                    </label>
+                    <label v-if="formData.project_type === 'github_actions'" class="pipeline-field">
+                      工作流路径
+                      <input v-model.trim="formData.workflow_path" class="h-9 rounded-md border px-3 text-sm"
+                        placeholder=".github/workflows/build.yml" />
+                    </label>
+                    <p v-if="isFileCI(formData)" class="pipeline-field--full text-sm text-slate-500">
+                      仅限 NUC 授权仓库，构建后归档文件，不推送或部署。{{ formData.project_type === 'github_actions'
+                        ? '工作流在断网容器中执行。' : '固定使用 dev 分支。' }}
+                    </p>
                     <div class="pipeline-field">
                       <label class="block text-sm font-medium text-slate-700"
                         >流水线名称 <span class="text-red-500">*</span></label
@@ -189,7 +207,7 @@
                             对应仓库中的 .app2docker.&lt;profile&gt;.yaml。
                           </small>
                         </div>
-                        <div class="pipeline-field">
+                        <div v-if="!isFileCI(formData)" class="pipeline-field">
                           <label class="block text-sm font-medium text-slate-700"
                             >项目类型 <span class="text-red-500">*</span></label
                           >
@@ -1695,6 +1713,14 @@
 </template>
 
 <script setup>
+import { isFileCI, fileModes, filePayload } from "@/utils/fileCI";
+function selectMode(mode) {
+  const form = formData.value;
+  form.project_type = mode === "docker" ? "jar" : mode;
+  form.config_source = mode === "github_actions" ? mode : "native";
+  form.workflow_path = mode === "github_actions" ? ".github/workflows/build.yml" : null;
+  Object.assign(form, filePayload(form));
+}
 import { toastSuccess, toastError, toastInfo, toastApiError } from "@/utils/notify";
 import { showConfirm } from "@/composables/useConfirm";
 

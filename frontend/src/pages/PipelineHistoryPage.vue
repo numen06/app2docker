@@ -38,6 +38,7 @@
     </div>
 
     <div v-else class="pipeline-config-body">
+      <FileArtifacts v-if="isFileCI(pipeline)" :pipeline="pipeline" />
       <PipelineHistoryTab />
     </div>
 
@@ -46,6 +47,8 @@
 </template>
 
 <script setup>
+import FileArtifacts from "@/components/pipeline/FileArtifacts.vue";
+import { isFileCI } from "@/utils/fileCI";
 import { computed, onMounted, provide, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import axios from "axios";

@@ -2618,6 +2618,20 @@ class BuildManager:
         Returns:
             task_id: 任务ID
         """
+        from backend import ci_runner
+        if task_config.get("project_type") in ci_runner.TYPES:
+            from backend.pipeline_manager import PipelineManager
+            p = PipelineManager().get_pipeline(task_config["pipeline_id"])
+            if not p or task_config.get("team_id") != p.get("team_id"):
+                raise ValueError("流水线或团队不匹配")
+            cfg = ci_runner.config(p, task_config["trigger_source"], task_config["branch"],
+                                   task_config["git_ref_type"], task_config.get("source_commit"))
+            cfg["ci"] = ci_runner.prepare(cfg)
+            cfg["source_commit"] = cfg["ci"]["commit"]
+            task_id = self.task_manager.create_task("build_from_source", **cfg)
+            _process_global_queued_tasks()
+            return task_id
+
         # 从配置中提取参数
         git_url = task_config.get("git_url")
         image_name = task_config.get("image_name")
@@ -2692,6 +2706,14 @@ class BuildManager:
         """按已有 task_config 启动构建线程（用于全局队列调度）。"""
         # 启动线程前先将状态更新为 running，避免任务实际在执行但状态仍为 pending
         self.task_manager.update_task_status(task_id, "running")
+        from backend import ci_runner
+        if task_config.get("project_type") in ci_runner.TYPES:
+            if not task_config.get("ci"):
+                self.task_manager.update_task_status(task_id, "failed", error="缺少文件构建快照")
+                return
+            threading.Thread(target=ci_runner.run_task, args=(self.task_manager, task_id, task_config),
+                             daemon=True).start()
+            return
 
         git_url = task_config.get("git_url")
         image_name = task_config.get("image_name")
@@ -5304,6 +5326,13 @@ def pipeline_to_task_config(
     Returns:
         标准化的任务配置字典
     """
+    from backend import ci_runner
+    if pipeline.get("project_type") in ci_runner.TYPES:
+        return ci_runner.config(pipeline, trigger_source, branch or pipeline.get("branch"),
+                                kwargs.get("git_ref_type", "branch"), kwargs.get("source_commit"))
+    # 不允许未知配置回退到 Docker 构建。
+    if pipeline.get("config_source", "native") != "native" or pipeline.get("workflow_path"):
+        raise ValueError("流水线配置来源不是原生配置，不能回退执行原生构建")
     git_ref_type = (kwargs.pop("git_ref_type", "branch") or "branch").lower()
     git_ref_name = kwargs.pop("git_ref_name", None)
     # 流水线构建自动识别仓库中的 .app2docker 配置。配置存在时以仓库配置
@@ -5671,6 +5700,8 @@ class BuildTaskManager:
 
                 traceback.print_exc()
 
+            if serializable_kwargs.get("ci"):
+                task_config = {**serializable_kwargs, "image_name": image_name, "tag": tag}
             # 保存任务到数据库
             from backend.database import get_db_session
             from backend.models import Task
@@ -5996,8 +6027,8 @@ class BuildTaskManager:
                             f"✅ 任务 {task_id[:8]} 已结束，解绑流水线 {pipeline_id[:8]}, 状态={status}"
                         )
 
-                        # 如果任务成功完成，触发构建后webhook
-                        if status == "completed":
+                        # CI snapshots are archive-only, even if someone edits the pipeline mid-run.
+                        if status == "completed" and not (task.task_config or {}).get("ci"):
                             print(
                                 f"🔔 任务 {task_id[:8]} 已完成，准备触发构建后webhook: pipeline_id={pipeline_id[:8]}"
                             )
@@ -6097,6 +6128,11 @@ class BuildTaskManager:
 
             db.commit()
             print(f"✅ 任务 {task_id[:8]} 已停止")
+            if (task.task_config or {}).get("ci"):
+                from backend.ci_runner import remove_worker, scope, snapshot_path
+                remove_worker(task_id)
+                snapshot = task.task_config["ci"]
+                snapshot_path(scope(task.team_id, task.pipeline_id), snapshot).unlink(missing_ok=True)
 
             # 仅当停止的是运行中任务时，释放全局并发槽位并触发后续调度
             if old_status == "running":
@@ -7160,6 +7196,18 @@ async def recover_non_deploy_tasks_after_restart() -> None:
         for task in running_builds:
             tid = task.task_id
             try:
+                if (task.task_config or {}).get("ci"):
+                    from backend.ci_runner import remove_worker, scope, FileArtifacts, snapshot_path
+                    remove_worker(tid)
+                    snapshot_path(scope(task.team_id, task.pipeline_id), task.task_config["ci"]).unlink(missing_ok=True)
+                    store = FileArtifacts(scope(task.team_id, task.pipeline_id) / "artifacts")
+                    found = [r for r in store.list() if r.get("task_id") == tid]
+                    if found and task.project_type != "github_actions":
+                        store.verify(found[0]["id"])
+                        btm.update_task_status(tid, "completed")
+                    else:
+                        btm.update_task_status(tid, "failed", error="服务重启中断文件构建，未重复派发")
+                    continue
                 btm.add_log(
                     tid, "\n♻️ 服务重启后检查构建产物镜像是否存在…\n"
                 )

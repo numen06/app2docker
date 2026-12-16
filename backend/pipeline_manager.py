@@ -66,6 +66,8 @@ class PipelineManager:
                 "git_url": pipeline.git_url,
                 "branch": pipeline.branch,
                 "profile": getattr(pipeline, "profile", None),
+                "config_source": pipeline.config_source,
+                "workflow_path": pipeline.workflow_path,
                 "sub_path": pipeline.sub_path,
                 "project_type": pipeline.project_type,
                 "template": pipeline.template,
@@ -181,8 +183,12 @@ class PipelineManager:
         team_id: str = None,
         group_id: str = None,
         created_by: str = None,
+        config_source: str = "native",
+        workflow_path: str = None,
     ) -> str:
         """创建流水线配置"""
+        from backend.ci_runner import validate
+        validate(project_type, config_source, workflow_path)
         pipeline_id = str(uuid.uuid4())
 
         # 生成 Webhook Token
@@ -229,6 +235,7 @@ class PipelineManager:
                 git_url=git_url,
                 branch=branch,
                 profile=(profile or "").strip() or None,
+                config_source=config_source, workflow_path=workflow_path or None,
                 sub_path=sub_path,
                 project_type=project_type,
                 template=template,
@@ -301,12 +308,16 @@ class PipelineManager:
             # 手动构建字典，安全处理 JSON 字段（与 list_pipelines 逻辑一致）
             pipeline_dict = {
                 "pipeline_id": row["pipeline_id"],
+                "team_id": row["team_id"],
+                "created_by": row["created_by"],
                 "name": row["name"],
                 "description": row["description"] or "",
                 "enabled": bool(row["enabled"]),
                 "git_url": row["git_url"],
                 "branch": row["branch"],
                 "profile": row["profile"] if "profile" in row.keys() else None,
+                "config_source": row["config_source"] if "config_source" in row.keys() else "native",
+                "workflow_path": row["workflow_path"] if "workflow_path" in row.keys() else None,
                 "sub_path": row["sub_path"],
                 "project_type": row["project_type"],
                 "template": row["template"],
@@ -437,6 +448,8 @@ class PipelineManager:
             "git_url": row["git_url"],
             "branch": row["branch"],
             "profile": row["profile"] if "profile" in row.keys() else None,
+            "config_source": row["config_source"] if "config_source" in row.keys() else "native",
+            "workflow_path": row["workflow_path"] if "workflow_path" in row.keys() else None,
             "sub_path": row["sub_path"],
             "project_type": row["project_type"],
             "template": row["template"],
@@ -632,6 +645,8 @@ class PipelineManager:
         push_mode: str = None,
         resource_package_configs: list = None,
         post_build_webhooks: list = None,
+        config_source: str = None,
+        workflow_path: str = None,
     ) -> bool:
         """更新流水线配置"""
         db = get_db_session()
@@ -648,6 +663,13 @@ class PipelineManager:
             # 刷新对象，确保与数据库同步
             db.refresh(pipeline)
 
+            from backend.ci_runner import validate
+            if config_source is not None:
+                pipeline.config_source = config_source
+            if workflow_path is not None or config_source == "native":
+                pipeline.workflow_path = workflow_path or None
+            validate(project_type if project_type is not None else pipeline.project_type,
+                     pipeline.config_source, pipeline.workflow_path)
             # 更新字段
             if name is not None:
                 if self.pipeline_name_exists(
@@ -782,6 +804,10 @@ class PipelineManager:
                             db.refresh(check_pipeline)
                             # 使用字典收集需要更新的字段，然后批量应用
                             updates = {}
+                            if config_source is not None:
+                                updates["config_source"] = config_source
+                            if workflow_path is not None or config_source == "native":
+                                updates["workflow_path"] = workflow_path or None
                             if name is not None:
                                 updates["name"] = name
                             if git_url is not None:
@@ -945,6 +971,8 @@ class PipelineManager:
             if not source:
                 raise ValueError("流水线不存在")
 
+            if source.config_source != "native" or source.workflow_path:
+                raise ValueError("非原生流水线不能按原生配置复制")
             new_name = self._generate_copy_name(source.name, source.team_id)
             source_perms = (
                 db.query(PipelinePermission)
@@ -1356,6 +1384,7 @@ class PipelineManager:
         commit_sha: str = "",
         delivery_id: str = "",
         stale_seconds: int = 300,
+        keep_completed: bool = False,
     ) -> Dict[str, Any]:
         """Reserve a webhook delivery idempotently before creating tasks."""
         if not dedupe_key or not pipeline_id:
@@ -1392,7 +1421,7 @@ class PipelineManager:
             age = (
                 now - (existing.updated_at or existing.created_at or now)
             ).total_seconds()
-            if age < stale_seconds:
+            if age < stale_seconds or (keep_completed and existing.task_id):
                 return {
                     "reserved": False,
                     "duplicate": True,

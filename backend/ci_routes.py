@@ -1,0 +1,144 @@
+"""Pipeline-scoped file CI endpoints, included by route_definitions."""
+import asyncio
+import hashlib
+import hmac
+import json
+import re
+import tempfile
+
+from fastapi import HTTPException
+from fastapi.responses import FileResponse, JSONResponse
+from starlette.background import BackgroundTask
+
+from backend import ci_runner
+from backend.ci_workflow import NotTriggered
+from backend.file_artifacts import FileArtifacts
+from backend.pipeline_manager import PipelineManager
+
+
+def pipeline_for(request, pipeline_id, permission):
+    from backend.database import get_db_session
+    from backend.route_definitions import _resolve_user_id, require_resource_permission
+    user = _resolve_user_id(request)
+    with get_db_session() as db:
+        require_resource_permission(db, user, "pipeline", pipeline_id, permission)
+    p = PipelineManager().get_pipeline(pipeline_id)
+    if not p or not p.get("team_id"):
+        raise HTTPException(404, "流水线不存在或没有团队")
+    return p
+
+
+def access(p):
+    return FileArtifacts(ci_runner.scope(p["team_id"], p["pipeline_id"]) / "artifacts")
+
+
+def owned(p, record):
+    return record.get("team_id") == p["team_id"] and record.get("pipeline_id") == p["pipeline_id"]
+
+
+def artifacts(request, pipeline_id):
+    p = pipeline_for(request, pipeline_id, "view")
+    try:
+        return [item for item in access(p).list() if owned(p, item)]
+    except (OSError, ValueError):
+        raise HTTPException(409, "制品索引损坏")
+
+
+def download(request, pipeline_id, key, file=None):
+    p = pipeline_for(request, pipeline_id, "view")
+    store = access(p)
+    tmp = tempfile.TemporaryDirectory()
+    try:
+        record = store.get(key)
+        if not owned(p, record) or (file and file not in record["files"]):
+            raise HTTPException(404, "未找到制品")
+        name = file.rsplit("/", 1)[-1] if file else f"{record['project']}-{key[:12]}.tar"
+        path = tmp.name + "/output"
+        with open(path, "wb") as out:
+            if file:
+                store.download(key, file, out)
+            else:
+                store.export(key, out)
+        response = FileResponse(path, filename=name, media_type="application/octet-stream",
+                                headers={"Cache-Control": "private, no-store"},
+                                background=BackgroundTask(tmp.cleanup))
+        return response
+    except (FileNotFoundError, KeyError):
+        tmp.cleanup()
+        raise HTTPException(404, "未找到制品")
+    except (OSError, ValueError):
+        tmp.cleanup()
+        raise HTTPException(409, "制品校验失败，已阻止下载")
+    except Exception:
+        tmp.cleanup()
+        raise
+
+
+def preview(request, pipeline_id):
+    p = pipeline_for(request, pipeline_id, "run")
+    try:
+        cfg = ci_runner.config(p, "manual", p["branch"], "branch")
+        snap = ci_runner.prepare(cfg, preview=True)
+        plan = snap.pop("plan", {})
+        snap["jobs"] = [dict(name=n, needs=plan["jobs"][n]["needs"],
+                             image=plan["jobs"][n]["image"]) for n in plan.get("order", [])]
+        return snap
+    except (ValueError, OSError) as exc:
+        raise HTTPException(422, str(exc))
+
+
+async def dispatch(p, branch, kind, trigger, commit=None):
+    from backend.handlers import BuildManager
+    try:
+        cfg = ci_runner.config(p, trigger, branch, kind, commit)
+        task = await asyncio.to_thread(BuildManager()._trigger_task_from_config, cfg)
+        return JSONResponse(dict(task_id=task, pipeline=p["name"], branch=branch, status="queued",
+                                 message="文件构建已提交"))
+    except NotTriggered as exc:
+        if trigger == "webhook":
+            return JSONResponse(dict(ignored=True, message=str(exc)))
+        raise HTTPException(422, str(exc))
+    except (ValueError, OSError) as exc:
+        raise HTTPException(422, str(exc))
+
+
+async def webhook(p, body, headers, manager):
+    secret = p.get("webhook_secret")
+    if not secret:
+        raise HTTPException(403, "文件构建未启用受信任的 Webhook")
+    signature = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not (hmac.compare_digest(signature, headers.get("x-hub-signature-256", ""))
+            or any(hmac.compare_digest(secret.encode(), headers.get(key, "").encode())
+                   for key in ("x-gitlab-token", "x-codeup-token"))):
+        raise HTTPException(403, "Webhook 签名不匹配")
+    try:
+        payload = json.loads(body)
+        ref, commit = payload["ref"], payload["after"]
+        if not isinstance(ref, str) or not isinstance(commit, str):
+            raise ValueError()
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(400, "需要 Push 的 ref 和 after")
+    event = (headers.get("x-github-event") or headers.get("x-gitlab-event")
+             or headers.get("codeup-event") or payload.get("object_kind"))
+    if (event not in ("push", "Push Hook", "Tag Push Hook", "tag_push") or commit == "0"*40
+            or not re.fullmatch("refs/(heads|tags)/.+", ref)):
+        return JSONResponse(dict(ignored=True))
+    kind = "tag" if ref.startswith("refs/tags/") else "branch"
+    if kind == "tag" and not p.get("tag_build_enabled"):
+        return JSONResponse(dict(ignored=True))
+    key = hashlib.sha256(json.dumps([p["pipeline_id"], ref, commit]).encode()).hexdigest()
+    result = manager.reserve_webhook_delivery(key, p["pipeline_id"], event="push", ref=ref,
+                                              commit_sha=commit, keep_completed=True)
+    if result.get("duplicate"):
+        return JSONResponse(dict(status="duplicate", task_id=result.get("task_id")))
+    try:
+        response = await dispatch(p, ref.split("/", 2)[2], kind, "webhook", commit)
+    except Exception:
+        manager.release_webhook_delivery(key)
+        raise
+    task_id = json.loads(response.body).get("task_id")
+    if task_id:
+        manager.complete_webhook_delivery(key, task_id)
+    else:
+        manager.release_webhook_delivery(key)
+    return response

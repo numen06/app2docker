@@ -68,7 +68,7 @@
     <div v-else class="pipeline-config-body">
       <ul class="pipeline-config-tabs" role="tablist">
         <li
-          v-for="t in PIPELINE_CONFIG_TABS"
+          v-for="t in visibleTabs"
           :key="t.key"
           class="pipeline-config-tabs__item"
           role="presentation"
@@ -101,6 +101,7 @@
 </template>
 
 <script setup>
+import { isFileCI } from "@/utils/fileCI";
 import { computed, onMounted, provide, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Button from "@/components/ui/button/Button.vue";
@@ -129,7 +130,8 @@ const activeSection = computed({
   get() {
     const q = route.query.tab;
     const raw = typeof q ==="string" ? q :"basic";
-    return normalizePipelineConfigTab(raw);
+    const tab = normalizePipelineConfigTab(raw);
+    return visibleTabs.value.some(t => t.key === tab) ? tab : "basic";
   },
   set(tab) {
     const query = { tab: normalizePipelineConfigTab(tab) };
@@ -164,6 +166,9 @@ provide("pipelineEditor", editor);
 
 const { saving, loadPipelineForEdit, editingPipeline } = editor;
 
+const visibleTabs = computed(() => isFileCI(editor.formData.value)
+  ? PIPELINE_CONFIG_TABS.filter(t => ["basic", "git", "webhook", "other"].includes(t.key))
+  : PIPELINE_CONFIG_TABS);
 const pipeline = computed(() => editingPipeline.value);
 
 const pageTitle = computed(() => pipeline.value?.name ||"流水线配置");

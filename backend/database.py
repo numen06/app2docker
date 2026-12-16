@@ -128,6 +128,7 @@ def _run_init_db_migrations():
 
     # 迁移：流水线可固定使用仓库内的 .app2docker profile
     migrate_add_pipeline_profile()
+    migrate_pipeline_config_source()
 
     # 迁移：添加Portainer相关字段到agent_hosts表（如果不存在）
     migrate_add_portainer_fields()
@@ -173,8 +174,9 @@ def _run_init_db_migrations():
     migrate_add_team_max_concurrent_tasks()
 
     # 迁移：任务/导出/主机/资源包/操作日志 team_id
-    migrate_add_team_id_to_misc_tables()
-    migrate_backfill_task_created_by()
+    # A restart must not reassign old tasks to users inferred from newer logs.
+    if migrate_add_team_id_to_misc_tables():
+        migrate_backfill_task_created_by()
 
     # 迁移：无 team_id 的文件上传构建任务，从操作日志/用户团队推断
     migrate_backfill_orphan_upload_build_tasks()
@@ -320,6 +322,24 @@ def migrate_add_pipeline_profile():
         conn.close()
     except Exception as e:
         print(f"⚠️ 迁移 pipelines.profile 字段失败: {e}")
+
+
+def migrate_pipeline_config_source():
+    """原有流水线保留原生配置。两列一起提交，失败时阻止继续初始化。"""
+    conn = sqlite3.connect(DB_FILE, timeout=30)
+    try:
+        with conn:
+            conn.execute("BEGIN IMMEDIATE")
+            cursor = conn.cursor()
+            _add_column_if_missing(
+                cursor, "pipelines", "config_source",
+                "config_source VARCHAR(32) NOT NULL DEFAULT 'native'",
+            )
+            _add_column_if_missing(
+                cursor, "pipelines", "workflow_path", "workflow_path VARCHAR(512)"
+            )
+    finally:
+        conn.close()
 
 
 def migrate_add_portainer_fields():
@@ -1766,12 +1786,17 @@ def migrate_add_team_id_to_misc_tables():
             ("resource_packages", "created_by", "created_by VARCHAR(36)"),
             ("operation_logs", "team_id", "team_id VARCHAR(36)"),
         ]
+        needs_backfill = False
         for table, col, ddl in columns:
             cursor.execute(
                 "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
                 (table,),
             )
             if cursor.fetchone():
+                if col == "created_by" and table in ("tasks", "export_tasks"):
+                    needs_backfill |= not any(
+                        row[1] == col for row in cursor.execute(f"PRAGMA table_info({table})")
+                    )
                 _add_column_if_missing(cursor, table, col, ddl)
         cursor.execute(
             "CREATE INDEX IF NOT EXISTS idx_task_created_by ON tasks(created_by)"
@@ -1782,6 +1807,7 @@ def migrate_add_team_id_to_misc_tables():
         conn.commit()
         conn.close()
         print("✅ 杂项表 team_id 字段迁移完成")
+        return needs_backfill
     except Exception as e:
         print(f"⚠️ 杂项表 team_id 迁移失败: {e}")
 

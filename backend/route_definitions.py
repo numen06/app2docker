@@ -48,6 +48,7 @@ from backend.handlers import (
     validate_and_clean_image_name,
 )
 from backend.stats_cache import StatsCacheManager
+from backend import ci_runner, ci_routes
 from backend.dashboard_cache import dashboard_cache
 from backend.resource_package_manager import ResourcePackageManager
 from backend.host_manager import HostManager
@@ -8146,6 +8147,8 @@ def _filter_pipelines_by_access(
 
 
 class CreatePipelineRequest(BaseModel):
+    config_source: str = "native"
+    workflow_path: Optional[str] = None
     team_id: str
     group_id: Optional[str] = None
     name: str
@@ -8197,6 +8200,8 @@ class RunPipelineRequest(BaseModel):
 
 
 class UpdatePipelineRequest(BaseModel):
+    config_source: Optional[str] = None
+    workflow_path: Optional[str] = None
     name: Optional[str] = None
     git_url: Optional[str] = None
     branch: Optional[str] = None
@@ -8297,6 +8302,8 @@ async def create_pipeline(request: CreatePipelineRequest, http_request: Request)
             git_url=git_url,
             branch=branch,
             profile=request.profile,
+            config_source=request.config_source,
+            workflow_path=request.workflow_path,
             project_type=request.project_type,
             template=request.template,
             image_name=request.image_name,
@@ -8416,6 +8423,8 @@ async def create_pipeline_from_json(pipeline_data: dict, http_request: Request):
             branch=branch,
             profile=pipeline_data.get("profile"),
             project_type=pipeline_data.get("project_type", "jar"),
+            config_source=pipeline_data.get("config_source", "native"),
+            workflow_path=pipeline_data.get("workflow_path"),
             template=pipeline_data.get("template"),
             image_name=pipeline_data.get("image_name"),
             tag=pipeline_data.get("tag", "latest"),
@@ -8664,6 +8673,22 @@ async def get_pipeline(pipeline_id: str, http_request: Request):
         raise HTTPException(status_code=500, detail=f"获取流水线详情失败: {str(e)}")
 
 
+@router.get("/pipelines/{pipeline_id}/artifacts")
+def list_ci_artifacts(pipeline_id: str, http_request: Request):
+    return ci_routes.artifacts(http_request, pipeline_id)
+
+
+@router.get("/pipelines/{pipeline_id}/artifacts/{artifact_id}/download")
+def download_ci_artifact(pipeline_id: str, artifact_id: str, http_request: Request,
+                         file: Optional[str] = None):
+    return ci_routes.download(http_request, pipeline_id, artifact_id, file)
+
+
+@router.get("/pipelines/{pipeline_id}/ci-preview")
+def preview_ci(pipeline_id: str, http_request: Request):
+    return ci_routes.preview(http_request, pipeline_id)
+
+
 @router.get("/pipelines/{pipeline_id}/tasks")
 async def get_pipeline_tasks(
     pipeline_id: str,
@@ -8866,6 +8891,8 @@ async def update_pipeline(
             git_url=request.git_url,
             branch=request.branch,
             profile=request.profile,
+            config_source=request.config_source,
+            workflow_path=request.workflow_path,
             project_type=request.project_type,
             template=request.template,
             image_name=request.image_name,
@@ -9075,6 +9102,8 @@ async def run_pipeline(
             else selected_branch if selected_branch is not None else pipeline.get("branch")
         )
         final_ref_name = final_ref_name or final_branch
+        if pipeline.get("project_type") in ci_runner.TYPES:
+            return await ci_routes.dispatch(pipeline, final_ref_name, final_ref_type, trigger_source)
 
         # 调试日志 - 详细输出
         print(f"🔍 {trigger_source} 触发流水线 {pipeline_id}:")
@@ -9355,10 +9384,7 @@ async def run_pipeline(
 async def webhook_trigger(webhook_token: str, request: Request):
     """Webhook 触发端点（支持 GitHub/GitLab/Gitee）"""
     try:
-        # 调试：打印所有请求头
-        print(f"🔍 Webhook 请求头:")
-        for key, value in request.headers.items():
-            print(f"  {key}: {value}")
+        # Webhook headers may contain credentials. Never log them.
 
         # 获取请求体（原始字节）
         body = await request.body()
@@ -9369,7 +9395,7 @@ async def webhook_trigger(webhook_token: str, request: Request):
         pipeline = manager.get_pipeline_by_token(webhook_token)
 
         if not pipeline:
-            print(f"❌ 未找到流水线: webhook_token={webhook_token}")
+            print("❌ 未找到流水线")
             raise HTTPException(status_code=404, detail="流水线不存在")
 
         print(
@@ -9379,6 +9405,9 @@ async def webhook_trigger(webhook_token: str, request: Request):
         if not pipeline.get("enabled", False):
             print(f"❌ 流水线已禁用: {pipeline.get('name')}")
             raise HTTPException(status_code=403, detail="流水线已禁用")
+
+        if pipeline.get("project_type") in ci_runner.TYPES:
+            return await ci_routes.webhook(pipeline, body, request.headers, manager)
 
         # 检查是否是 Gitee ping 事件（测试请求）
         # FastAPI/Starlette 会将 header 名称标准化为小写

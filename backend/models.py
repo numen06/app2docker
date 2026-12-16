@@ -35,6 +35,10 @@ class Pipeline(Base):
     git_url = Column(String(512), nullable=False)
     branch = Column(String(255))
     profile = Column(String(255))
+    config_source = Column(
+        String(32), nullable=False, default="native", server_default="native"
+    )
+    workflow_path = Column(String(512))
     sub_path = Column(String(512))
 
     # 构建配置
