@@ -42,7 +42,6 @@
       <PipelineHistoryTab ref="history" :items="artifacts?.items" @trace="artifacts?.trace($event)" @finished="artifacts?.refresh()" />
     </div>
 
-    <BuildTaskLogModal :controller="buildTaskLogs" />
   </div>
 </template>
 
@@ -54,9 +53,7 @@ import { useRoute, useRouter } from "vue-router";
 import axios from "axios";
 import Button from "@/components/ui/button/Button.vue";
 import PipelineHistoryTab from "@/components/pipeline/detail/PipelineHistoryTab.vue";
-import BuildTaskLogModal from "@/components/BuildTaskLogModal.vue";
 import { PIPELINE_DETAIL_KEY } from "@/composables/pipelineDetailContext";
-import { useBuildTaskLogs } from "@/composables/useBuildTaskLogs";
 
 const route = useRoute();
 const router = useRouter();
@@ -67,8 +64,6 @@ const artifacts = ref(null);
 const history = ref(null);
 const pageState = ref("loading");
 const errorMessage = ref("");
-
-const buildTaskLogs = useBuildTaskLogs();
 
 const pageTitle = computed(() => {
   const name = pipeline.value?.name;
@@ -81,8 +76,6 @@ provide(PIPELINE_DETAIL_KEY, {
   error: errorMessage,
   refresh: loadPage,
   setTab: () => {},
-  viewTaskLogs: buildTaskLogs.viewTaskLogs,
-  viewingLogs: buildTaskLogs.viewingLogs,
 });
 
 function goBack() {

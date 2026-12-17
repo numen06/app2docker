@@ -1,6 +1,8 @@
 <template>
   <div class="pipeline-history-tab">
-    <RunTrace :task="selected" @close="selectedId = null" @attempts="attempts" />
+    <FormDialog :model-value="!!selected" title="运行追踪" @update:model-value="!$event && (selectedId = null)">
+      <RunTrace v-if="selected" :task="selected" @attempts="attempts" />
+    </FormDialog>
     <div class="mb-3 grid grid-cols-1 gap-3" :class="fileCI ? 'md:grid-cols-4' : 'md:grid-cols-3'">
       <div v-if="fileCI">
         <UiLabel class="mb-1 block text-xs font-medium">追踪记录</UiLabel>
@@ -83,7 +85,9 @@
             </UiTableCell>
             <UiTableCell class="text-xs text-muted-foreground">{{ formatDateTime(task.triggered_at) }}</UiTableCell>
             <UiTableCell>
-              <Button v-if="task.ci?.run_id" variant="outline" size="sm" class="mr-1"
+              <Button v-if="task.ci?.run_id && task.task_id && task.status !== 'deleted'"
+                as="RouterLink" :to="taskLocation(task.task_id, 'trace')" variant="outline" size="sm" class="mr-1">追踪</Button>
+              <Button v-else-if="task.ci?.run_id" variant="outline" size="sm" class="mr-1"
                 @click="selectedId = task.task_id || task.ci.run_id">追踪</Button>
               <Button v-if="task.ci?.jobs && ['failed', 'stopped'].includes(task.status)"
                 :disabled="retrying" variant="outline" size="sm" class="mr-1" @click="retry(task)">重试</Button>
@@ -91,7 +95,7 @@
                 v-if="task.task_id && task.status !== 'deleted'"
                 variant="outline"
                 size="sm"
-                @click="detail.viewTaskLogs(task.task_id, task)"
+                as="RouterLink" :to="taskLocation(task.task_id)"
               >
                 日志
               </Button>
@@ -132,6 +136,9 @@
 </template>
 
 <script setup>
+import FormDialog from "@/components/ui/dialog/FormDialog.vue";
+import { taskLocation, useTaskListState } from "@/composables/useTaskNavigation";
+import { useRoute } from "vue-router";
 import RunTrace from "./RunTrace.vue";
 import { showConfirm } from "@/composables/useConfirm";
 import { toastApiError } from "@/utils/notify";
@@ -159,7 +166,12 @@ const historyTasks = ref([]);
 const selectedId = ref(null);
 const selected = computed(() => selectedId.value ? historyTasks.value.find(t =>
   (t.task_id || t.ci?.run_id) === selectedId.value) : undefined);
-const search = ref("");
+const route = useRoute();
+const savedList = useTaskListState(() => ({
+  page: historyPagination.value.currentPage, search: search.value, filter: { ...historyFilter.value },
+}));
+const run = typeof route.query.run === "string" ? route.query.run.slice(0, 128) : "";
+const search = ref(savedList.search ?? run);
 const retrying = ref(false);
 function attempts(runId) {
   selectedId.value = null;
@@ -188,7 +200,7 @@ defineExpose({ submitted() {
   resetAndLoad();
 } });
 const historyLoading = ref(false);
-const historyFilter = ref({ trigger_source:"", status:"" });
+const historyFilter = ref(savedList.filter || { trigger_source:"", status:"" });
 const historyPagination = ref({ currentPage: 1, pageSize: 10, total: 0 });
 
 const totalPages = computed(() =>
@@ -246,7 +258,7 @@ function changeHistoryPage(page) {
   loadHistory(page);
 }
 
-onMounted(() => loadHistory(1));
+onMounted(() => loadHistory(savedList.page || 1));
 watch(
   () => detail.pipeline.value?.pipeline_id,
   () => {

@@ -402,11 +402,7 @@
                       variant="outline"
                       size="sm"
                       class="h-8 min-h-8 w-8 shrink-0 px-0 py-0"
-                      @click.stop="
-                        buildTaskLogs.viewTaskLogs(
-                          pipeline.last_build.task_id,
-                          pipeline.last_build
-                        )"
+                      as="RouterLink" :to="taskLocation(pipeline.last_build.task_id)" @click.stop
                       title="查看日志"
                     >
                       <AppIcon name="terminal" class="h-4 w-4" />
@@ -452,11 +448,7 @@
                       variant="outline"
                       size="sm"
                       class="h-8 min-h-8 w-8 shrink-0 px-0 py-0"
-                      @click.stop="
-                        buildTaskLogs.viewTaskLogs(
-                          pipeline.last_build.task_id,
-                          pipeline.last_build
-                        )"
+                      as="RouterLink" :to="taskLocation(pipeline.last_build.task_id)" @click.stop
                       title="查看日志"
                     >
                       <AppIcon name="terminal" class="h-4 w-4" />
@@ -761,11 +753,11 @@
       :team-id="teamStore.activeTeamId"
       :resource-name="permissionPipeline?.name || ''"
     />
-    <BuildTaskLogModal :controller="buildTaskLogs" />
     </template>
   </div>
 </template>
 <script setup>
+import { taskLocation, useTaskListState } from "@/composables/useTaskNavigation";
 import { fileModes, isFileCI } from "@/utils/fileCI";
 import { toastSuccess, toastError, toastInfo, toastApiError } from "@/utils/notify";
 import { showConfirm } from "@/composables/useConfirm";
@@ -773,9 +765,7 @@ import Button from "@/components/ui/button/Button.vue";
 import Input from "@/components/ui/input/Input.vue";
 import PaginationBar from "@/components/ui/PaginationBar.vue";
 import PipelineCredentials from "@/components/pipeline/PipelineCredentials.vue";
-import BuildTaskLogModal from "@/components/BuildTaskLogModal.vue";
 import ResourceMemberPermissionDialog from "@/components/team/ResourceMemberPermissionDialog.vue";
-import { useBuildTaskLogs } from "@/composables/useBuildTaskLogs";
 import { useTeamStore } from "@/stores/team";
 import axios from "axios";
 import { computed, onMounted, ref, watch } from "vue";
@@ -791,10 +781,6 @@ const pipelineTab = computed({
   get: () => route.query.tab === "credentials" ? "credentials" : "pipelines",
   set: tab => router.replace({ query: { ...route.query, tab: tab === "credentials" ? tab : undefined } }),
 });
-const buildTaskLogs = useBuildTaskLogs({
-  onTaskFinished: () => loadPipelines(),
-});
-
 function goToCreate() {
   router.push("/app/pipeline/new");
 }
@@ -806,14 +792,17 @@ function goToDetail(pipeline, tab ="basic") {
     query: { tab },
   });
 }
+const savedList = useTaskListState(() => ({
+  page: currentPage.value, search: searchQuery.value, enabled: enabledFilter.value, project: projectTypeFilter.value,
+}));
 const pipelines = ref([]);
-const currentPage = ref(1);
+const currentPage = ref(savedList.page || 1);
 const pageSize = ref(12);
 const totalPipelines = ref(0);
 const totalPages = ref(0);
-const searchQuery = ref("");
-const enabledFilter = ref("");
-const projectTypeFilter = ref("");
+const searchQuery = ref(savedList.search || "");
+const enabledFilter = ref(savedList.enabled || "");
+const projectTypeFilter = ref(savedList.project || "");
 const searchDebounceTimer = ref(null);
 const hasActiveFilters = computed(() =>
   Boolean(

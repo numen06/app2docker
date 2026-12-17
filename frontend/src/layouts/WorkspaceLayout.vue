@@ -30,7 +30,7 @@
             <Button variant="ghost" size="sm" aria-label="运行任务" :title="'运行任务 '+runningTasksCount"><Activity/>{{ runningTasksCount }}</Button>
           </template>
           <DropdownMenuItem v-if="!runningTasksCount" disabled>暂无运行任务</DropdownMenuItem>
-          <DropdownMenuItem v-for="task in runningTasksList.slice(0,10)" :key="task.task_id" class="max-w-72 gap-3" @select="goToRunningTasks">
+          <DropdownMenuItem v-for="task in runningTasksList.slice(0,10)" :key="task.task_id" class="max-w-72 gap-3" @select="openRunningTask(task)">
             <span class="truncate">{{ task.task_name || task.image || getTaskTypeLabel(task.task_category) }}</span>
             <code class="ml-auto text-xs">{{task.task_id?.slice(0,8)}}</code>
           </DropdownMenuItem>
@@ -92,6 +92,12 @@
         <RegistryPanel
           v-if="activeTab === 'registry' && hasPermission('menu.registry')"
         />
+        <template v-if="isBuildTaskRoute && permissionsLoaded">
+          <TaskDetails v-if="hasPermission('menu.tasks') || hasPermission('menu.pipeline')"
+            :task-id="String(route.params.taskId)" :allow-config="hasPermission('menu.tasks')"
+            :allow-pipeline="hasPermission('menu.pipeline')" />
+          <p v-else role="alert" class="text-sm text-destructive">当前团队没有查看任务的权限。</p>
+        </template>
         <TaskManager
           v-if="activeTab === 'tasks' && hasPermission('menu.tasks')"
         />
@@ -290,6 +296,7 @@ const RegistryPanel = defineAsyncComponent(() => import("@/components/RegistryPa
 const ResourcePackagePanel = defineAsyncComponent(() => import("@/components/ResourcePackagePanel.vue"));
 const RoleManagement = defineAsyncComponent(() => import("@/components/RoleManagement.vue"));
 const StepBuildPanel = defineAsyncComponent(() => import("@/components/StepBuildPanel.vue"));
+const TaskDetails = defineAsyncComponent(() => import("@/components/TaskDetails.vue"));
 const TaskManager = defineAsyncComponent(() => import("@/components/TaskManager.vue"));
 const TemplatePanel = defineAsyncComponent(() => import("@/components/TemplatePanel.vue"));
 const TeamApprovalRequestsPanel = defineAsyncComponent(() => import("@/components/TeamApprovalRequestsPanel.vue"));
@@ -455,6 +462,7 @@ const ACTIVE_TAB_STORAGE_KEY ="app2docker-active-tab";
 
 const username = computed(() => authStore.username || getUsername() ||"User");
 
+const isBuildTaskRoute = computed(() => route.name === "build-task");
 const isPipelineCreateRoute = computed(() => route.name ==="pipeline-create");
 
 const isPipelineDetailRoute = computed(() => route.name ==="pipeline-detail");
@@ -469,7 +477,7 @@ const isPipelinePipelineSubRoute = computed(
 );
 
 const activeTab = computed(() => {
-  if (isPipelinePipelineSubRoute.value) {
+  if (isBuildTaskRoute.value || isPipelinePipelineSubRoute.value) {
     return"";
   }
   const p = route.params.tab;
@@ -477,6 +485,7 @@ const activeTab = computed(() => {
 });
 
 const sidebarActiveTab = computed(() => {
+  if (isBuildTaskRoute.value) return hasPermission("menu.tasks") ? "tasks" : "pipeline";
   if (isPipelinePipelineSubRoute.value) return"pipeline";
   return activeTab.value;
 });
@@ -485,6 +494,7 @@ const sidebarActiveTab = computed(() => {
 // 流水线子路由的 query.tab 仅作 UI 状态，勿编入 key，否则切换配置 Tab 会 remount 并清空未保存表单
 const panelContentKey = computed(() => {
   if (
+    isBuildTaskRoute.value ||
     isPipelineDetailRoute.value ||
     isPipelineHistoryRoute.value ||
     isPipelineCreateRoute.value
@@ -636,6 +646,7 @@ watch(
 );
 
 const pageTitle = computed(() => {
+  if (isBuildTaskRoute.value) return "构建任务详情";
   if (route.name ==="pipeline-create") return"新建流水线";
   if (route.name ==="pipeline-detail") return"流水线配置";
   if (route.name ==="pipeline-history") return"历史构建";
@@ -845,6 +856,14 @@ async function selectTeam(nextId) {
 function openUserCenter(tab ="password") {
   userCenterInitialTab.value = tab ==="appkeys" ?"appkeys" :"password";
   showUserCenter.value = true;
+}
+
+function openRunningTask(task) {
+  if (task.task_category === "build" && task.task_id) {
+    router.push({ name: "build-task", params: { taskId: task.task_id } });
+  } else {
+    goToRunningTasks();
+  }
 }
 
 function goToRunningTasks() {

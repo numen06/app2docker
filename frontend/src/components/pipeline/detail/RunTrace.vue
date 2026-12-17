@@ -1,5 +1,4 @@
 <template>
-  <FormDialog :model-value="!!task" title="运行追踪" @update:model-value="!$event && emit('close')">
     <div v-if="ci" class="space-y-4 text-sm">
       <div class="space-y-1 break-all">
         <div class="flex flex-wrap items-center gap-2">
@@ -8,7 +7,7 @@
           <span class="text-muted-foreground">{{ formatDateTime(task.triggered_at) }}</span>
         </div>
         <p>{{ ci.ref }} · <code>{{ ci.commit || '无提交' }}</code></p>
-        <p v-if="task.status === 'running' && ci.jobs?.length === 0" class="text-muted-foreground">等待 NUC 执行器或准备构建环境</p>
+        <p v-if="task.status === 'running' && ci.jobs?.length === 0" class="text-muted-foreground">等待执行器或准备构建环境</p>
         <p v-if="ci.reason">{{ ci.reason }}</p>
         <p v-if="task.error" class="text-destructive">{{ task.error }}</p>
       </div>
@@ -30,21 +29,16 @@
         </div>
       </section>
     </div>
-    <template #footer>
-      <Button v-if="ci?.jobs" variant="outline" @click="emit('attempts', ci.run_id)">查看同次运行</Button>
-      <Button variant="secondary" @click="emit('close')">关闭</Button>
-    </template>
-  </FormDialog>
+    <Button v-if="ci?.jobs" class="mt-3" variant="outline" @click="emit('attempts', ci.run_id)">查看同次运行</Button>
 </template>
 <script setup>
 import { computed } from "vue";
-import FormDialog from "@/components/ui/dialog/FormDialog.vue";
 import Badge from "@/components/ui/badge/Badge.vue";
 import Button from "@/components/ui/button/Button.vue";
 import { formatDateTime } from "@/utils/pipelineDisplay";
 
 const props = defineProps({ task: Object });
-const emit = defineEmits(["close", "attempts"]);
+const emit = defineEmits(["attempts"]);
 const ci = computed(() => props.task?.ci);
 const fields = computed(() => [
   [props.task.task_id ? "运行 ID" : "事件 ID", ci.value.run_id],

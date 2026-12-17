@@ -1,0 +1,18 @@
+import { onBeforeRouteLeave } from "vue-router";
+import { useTeamStore } from "@/stores/team";
+
+export function taskLocation(taskId, tab = "logs") {
+  return { name: "build-task", params: { taskId }, query: tab === "logs" ? {} : { tab } };
+}
+
+// 只在当前历史记录保存列表位置。复制任务地址不会带上搜索条件。
+export function useTaskListState(snapshot) {
+  const team = useTeamStore();
+  const saved = window.history.state?.taskList;
+  onBeforeRouteLeave(to => {
+    if (to.name !== "build-task") return;
+    const taskList = { team: team.activeTeamId, data: snapshot() };
+    window.history.replaceState({ ...window.history.state, taskList }, "");
+  });
+  return saved && saved.team === team.activeTeamId ? saved.data : {};
+}

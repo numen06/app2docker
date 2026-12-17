@@ -277,14 +277,13 @@
           <AppIcon  name="user" class="mr-1" />负责人：{{ taskCreatorLabel(task) }}
         </p>
         <div class="mt-3 flex flex-wrap gap-1 border-t border-border pt-3">
-          <Button
-            v-if="task.task_category === 'build' || task.task_category === 'deploy'"
-            variant="outline"
-            size="sm"
-            title="查看日志"
-            @click="buildTaskLogs.viewLogs(task)"
-          >
-            <AppIcon  name="terminal" />
+          <Button v-if="task.task_category === 'build'" as="RouterLink" :to="taskLocation(task.task_id)"
+            variant="outline" size="sm" title="查看构建日志">
+            <AppIcon name="terminal" /> 查看详情
+          </Button>
+          <Button v-if="task.task_category === 'deploy'" variant="outline" size="sm"
+            title="查看部署日志" @click="deployLogId = task.task_id">
+            <AppIcon name="terminal" />
           </Button>
           <Button
             v-if="task.task_category === 'export' && task.status === 'completed'"
@@ -522,10 +521,9 @@
                   variant="outline"
                   size="sm"
                   title="查看构建日志"
-                  :disabled="buildTaskLogs.isViewingLog(task.task_id)"
-                  @click="buildTaskLogs.viewLogs(task)"
+                  as="RouterLink" :to="taskLocation(task.task_id)"
                 >
-                  <AppIcon  name="terminal" />
+                  <AppIcon name="terminal" /> 详情
                 </Button>
                 <Button
                   v-if="task.source !== '流水线' && !task.pipeline_id"
@@ -555,7 +553,7 @@
                   variant="outline"
                   size="sm"
                   title="查看配置JSON"
-                  @click="viewTaskConfig(task)"
+                  as="RouterLink" :to="taskLocation(task.task_id, 'config')"
                 >
                   <AppIcon  name="code" />
                 </Button>
@@ -566,8 +564,7 @@
                   variant="outline"
                   size="sm"
                   title="查看部署日志"
-                  :disabled="buildTaskLogs.isViewingLog(task.task_id)"
-                  @click="buildTaskLogs.viewLogs(task)"
+                  @click="deployLogId = task.task_id"
                 >
                   <AppIcon  name="terminal" />
                 </Button>
@@ -652,10 +649,14 @@
 
     <AlertBanner :message="error || ''" />
 
-    <BuildTaskLogModal
-      :controller="buildTaskLogs"
-      @task-status-updated="onTaskStatusUpdated"
-    />
+    <FormDialog :model-value="!!deployLogId" title="部署任务日志" size="2xl"
+      @update:model-value="!$event && (deployLogId = null)">
+      <TaskDetails v-if="deployLogId" :key="deployLogId" :task-id="deployLogId" deployment
+        @status="updateDeployStatus" />
+      <template #footer>
+        <Button variant="secondary" @click="deployLogId = null">关闭</Button>
+      </template>
+    </FormDialog>
 
     <FormDialog
       v-model="showConfigModal"
@@ -740,8 +741,8 @@ import {
   triggerBrowserDownload,
 } from "@/utils/download.js";
 import { Codemirror } from "vue-codemirror";
-import BuildTaskLogModal from "@/components/BuildTaskLogModal.vue";
-import { useBuildTaskLogs } from "@/composables/useBuildTaskLogs";
+import TaskDetails from "@/components/TaskDetails.vue";
+import { taskLocation, useTaskListState } from "@/composables/useTaskNavigation";
 import { registerTask } from "@/composables/useTaskCompletionWatcher";
 import { useTeamStore } from "@/stores/team";
 import PageToolbar from "@/components/ui/PageToolbar.vue";
@@ -767,8 +768,11 @@ const tasks = ref([]);
 const loading = ref(false);
 const filtering = ref(false); // 筛选中的状态（轻量级loading）
 const error = ref(null);
-const statusFilter = ref("");
-const categoryFilter = ref("");
+const savedList = useTaskListState(() => ({
+  page: currentPage.value, status: statusFilter.value, category: categoryFilter.value,
+}));
+const statusFilter = ref(savedList.status || "");
+const categoryFilter = ref(savedList.category || "");
 const deployConfigFilterId = ref(null);
 let filterDebounceTimer = null; // 防抖定时器
 const downloading = ref(null);
@@ -778,7 +782,7 @@ const retrying = ref(null); // 重试中的任务ID
 const retryingDeploy = ref(null); // 重试部署中的任务ID
 const stopping = ref(null); // 停止中的任务ID
 const teamStore = useTeamStore();
-const buildTaskLogs = useBuildTaskLogs();
+const deployLogId = ref(null);
 
 async function ensureTeamContextForTasks() {
   if (!teamStore.memberships.length) {
@@ -792,7 +796,7 @@ async function ensureTeamContextForTasks() {
   }
 }
 // 错误弹窗已移除，错误信息现在显示在日志顶部
-const currentPage = ref(1); // 当前页码
+const currentPage = ref(savedList.page || 1); // 当前页码
 const pageSize = ref(10); // 每页显示数量（默认10）
 const totalTasks = ref(0); // 总任务数（从后台获取）
 const totalPages = ref(0); // 总页数（从后台获取）
@@ -1254,35 +1258,9 @@ async function refreshRunningTasks() {
   }
 }
 
-// 任务状态更新处理（不刷新整个页面，只更新当前任务状态）
-function onTaskStatusUpdated(newStatus) {
-  const task = buildTaskLogs.selectedTask.value;
-  if (!task?.task_id) return;
-  // 更新任务列表中的对应任务状态，不刷新整个列表
-  const index = tasks.value.findIndex((t) => t.task_id === task.task_id);
-  if (index !== -1) {
-    tasks.value[index].status = newStatus;
-  }
-}
-
-// 查看任务配置JSON
-async function viewTaskConfig(task) {
-  try {
-    const res = await axios.get(`/api/build-tasks/${task.task_id}/config`, {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("token")}`,
-      },
-    });
-
-    taskConfigJson.value = JSON.stringify(res.data, null, 2);
-    taskConfigJsonText.value = taskConfigJson.value;
-    showConfigModal.value = true;
-  } catch (err) {
-    console.error("获取任务配置失败:", err);
-    const errorMsg =
-      err.response?.data?.detail || err.message ||"获取任务配置失败";
-    toastError(`获取任务配置失败: ${errorMsg}`);
-  }
+function updateDeployStatus(status) {
+  const task = tasks.value.find(t => t.task_id === deployLogId.value);
+  if (task) task.status = status;
 }
 
 // 复制JSON到剪贴板（带降级方案）
@@ -2137,18 +2115,11 @@ onMounted(async () => {
     sessionStorage.removeItem("tasksNeedRefresh");
   }
   const highlightId = sessionStorage.getItem("highlightTaskId");
-  if (highlightId) {
-    sessionStorage.removeItem("highlightTaskId");
-    categoryFilter.value ="";
-    statusFilter.value ="";
-  }
+  if (highlightId) sessionStorage.removeItem("highlightTaskId");
   await ensureTeamContextForTasks();
   await loadTasks();
-  if (highlightId) {
-    const found = tasks.value.find((t) => t.task_id === highlightId);
-    if (found) {
-      nextTick(() => buildTaskLogs.viewLogs(found));
-    }
+  if (highlightId && tasks.value.some(t => t.task_id === highlightId && t.task_category === "build")) {
+    router.push(taskLocation(highlightId));
   }
   loadSystemQueueSettings();
   // 启动定时刷新（如果有运行中的任务）
