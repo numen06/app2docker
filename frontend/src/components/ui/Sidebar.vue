@@ -1,6 +1,7 @@
 <script setup>
-import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from "radix-vue";
-import { Boxes, ChevronDown, X } from "lucide-vue-next";
+import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogDescription } from "radix-vue";
+import BrandLink from "@/components/BrandLink.vue";
+import { ChevronDown, X } from "lucide-vue-next";
 import Button from "./button/Button.vue";
 import DropdownMenu from "./dropdown/DropdownMenu.vue";
 import DropdownMenuItem from "./dropdown/DropdownMenuItem.vue";
@@ -17,12 +18,7 @@ defineEmits(["group", "navigate", "version"]);
       <component :is="mobile ? DialogContent : 'div'"
         :class="['flex flex-col text-sidebar-foreground', mobile ? 'fixed inset-y-0 left-0 z-50 w-[min(18rem,86vw)] bg-background shadow-xl' : 'h-full bg-sidebar']">
         <div class="flex h-15 shrink-0 items-center gap-2.5 px-4">
-          <RouterLink to="/" aria-label="App2Docker 首页" title="返回首页"
-            class="flex items-center gap-2.5 rounded-lg text-inherit hover:no-underline focus-visible:ring-2 focus-visible:ring-ring">
-            <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground"><Boxes class="size-5"/></span>
-            <DialogTitle v-if="mobile" class="font-semibold">App2Docker</DialogTitle>
-            <strong v-else-if="!collapsed" class="tracking-tight">App2Docker</strong>
-          </RouterLink>
+          <BrandLink :compact="collapsed && !mobile" :mobile-title="mobile" @click="open = false"/>
           <Button v-if="mobile" size="icon" class="ml-auto" variant="ghost" aria-label="关闭菜单" @click="open=false"><X/></Button>
         </div>
         <DialogDescription v-if="mobile" class="sr-only">工作台主导航</DialogDescription>

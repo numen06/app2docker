@@ -24,6 +24,7 @@ const historyError = ref("");
 const runs = ref([]);
 const loading = ref(false);
 const total = ref(0);
+const summary = ref(null);
 const pageSize = 10;
 const page = computed(() => Math.max(1, Number.parseInt(route.query.page, 10) || 1));
 const history = computed(() => props.allowHistory && route.query.tab === "history");
@@ -87,19 +88,21 @@ async function loadHistory() {
   historyRequest?.abort();
   historyError.value = "";
   runs.value = [];
+  summary.value = null;
   total.value = 0;
   if (!history.value || !item.value) return;
   historyRequest = new AbortController();
   const { signal } = historyRequest;
   loading.value = true;
   try {
-    const { data } = await axios.get("/api/tasks", {
-      params: { task_type: "deploy", deploy_config_id: props.configId, page: page.value, page_size: pageSize },
+    const { data } = await axios.get("/api/deploy-tasks/" + encodeURIComponent(props.configId) + "/history", {
+      params: { team_id: team.activeTeamId, page: page.value, page_size: pageSize },
       signal, timeout: 30000,
     });
     if (signal.aborted) return;
     runs.value = data.tasks || [];
     total.value = data.total || 0;
+    summary.value = data;
   } catch (e) {
     if (!signal.aborted) historyError.value = "无法加载执行历史，请检查团队权限或重试。";
   } finally {
@@ -152,17 +155,29 @@ onBeforeUnmount(() => {
       </nav>
       <section v-if="history" class="space-y-3">
         <div class="flex items-center justify-between text-sm text-muted-foreground">
-          <span>共 {{ total }} 次执行</span>
+          <span v-if="summary && !historyError">
+            {{ summary.restricted ? '可查看' : '累计触发' }} {{ summary.execution_count }} 次
+            <span v-if="summary.summary_only"> · 有明细 {{ total }} 次</span>
+          </span>
+          <span v-else>执行记录</span>
           <Button variant="outline" size="sm" :disabled="loading" @click="loadHistory"><RefreshCw />刷新</Button>
         </div>
         <AlertBanner :message="historyError" />
         <p v-if="loading" role="status" class="text-sm">正在读取执行记录…</p>
+        <div v-else-if="!historyError && summary?.summary_only" class="rounded-lg border bg-muted/40 p-4 text-sm">
+          {{ summary.summary_only }} 次仅保留了累计计数，无法确认执行结果或查看日志。
+          <p v-if="summary.last_executed_at" class="mt-1 text-muted-foreground">最近触发 {{ formatDateTime(summary.last_executed_at) }}</p>
+        </div>
         <p v-else-if="!historyError && !runs.length" class="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">当前团队暂无可查看的执行记录</p>
         <div v-for="run in runs" :key="run.task_id" class="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
-          <Badge :variant="statuses[run.status]?.[1]">{{ statuses[run.status]?.[0] || run.status }}</Badge>
+          <Badge v-if="run.source === 'trigger'" variant="secondary">结果未知</Badge>
+          <Badge v-else :variant="statuses[run.status]?.[1]">{{ statuses[run.status]?.[0] || run.status }}</Badge>
           <span>{{ formatDateTime(run.created_at) }}</span>
           <code class="text-muted-foreground">{{ run.task_id.slice(0,8) }}</code>
-          <Button as="RouterLink" :to="deploymentLocation(run.task_id)" variant="outline" size="sm" class="ml-auto"><Terminal />查看日志</Button>
+          <span v-if="run.source !== 'task'" class="ml-auto text-muted-foreground">
+            {{ run.source === 'archive' ? '执行摘要 · 日志已过期' : '仅有触发记录 · 无执行日志' }}
+          </span>
+          <Button v-else as="RouterLink" :to="deploymentLocation(run.task_id)" variant="outline" size="sm" class="ml-auto"><Terminal />查看日志</Button>
         </div>
         <PaginationBar v-if="total > pageSize" :page="page" :page-size="pageSize" :total="total"
           :total-pages="Math.ceil(total / pageSize)" @update:page="changePage" />

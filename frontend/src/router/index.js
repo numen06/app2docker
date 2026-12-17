@@ -35,8 +35,15 @@ const router = createRouter({
     if (saved) return saved
     if (to.meta.resource || ['build-task', 'deploy-task', 'deploy-config'].includes(to.name)) return { top: 0 }
     if (to.name === 'support' && /^#step-\d+$/.test(to.hash)) return { el: to.hash, top: 98 }
-    if (to.name === 'landing' && ['#delivery', '#targets'].includes(to.hash)) return { el: to.hash, top: 60 }
-    if (to.name === 'support' || from.name === 'support' || to.name === 'landing') return { top: 0 }
+    if (to.name === 'landing') {
+      const behavior = from.name === 'landing' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'smooth' : 'auto'
+      if (['#delivery', '#targets'].includes(to.hash)) {
+        return { el: to.hash, top: document.querySelector('header')?.offsetHeight || 73, behavior }
+      }
+      return { top: 0, behavior }
+    }
+    if (to.path !== from.path && (to.name === 'support' || from.name === 'support' || !to.meta.requiresAuth)) return { top: 0 }
   },
   routes: [
     ...resourceRoutes,
@@ -176,9 +183,7 @@ function needsTeamMembership(authStore, teamStore) {
 }
 
 router.beforeEach(async (to, from, next) => {
-  if (to.name === 'support') return next()
-  // 首页对所有人开放。直接打开时识别 Cookie 会话，站内返回时沿用现有登录状态。
-  if (to.name === 'landing') {
+  if (to.name === 'support' || to.name === 'landing') {
     if (!from.matched.length) await resolveAuthed()
     return next()
   }

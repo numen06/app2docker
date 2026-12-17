@@ -45,7 +45,7 @@
           <DropdownMenuItem class="border-t text-destructive" @select="handleLogout">退出登录</DropdownMenuItem>
         </DropdownMenu>
       </header>
-      <main :key="panelContentKey" class="mx-auto w-full min-w-0 max-w-[120rem] p-3 sm:p-5 lg:p-6">
+      <main v-if="!signingOut" :key="panelContentKey" class="mx-auto w-full min-w-0 max-w-[120rem] p-3 sm:p-5 lg:p-6">
         <template v-if="route.meta.resource && permissionsLoaded">
           <ResourceDetailPage v-if="hasPermission(route.meta.resource.permission)" />
           <p v-else role="alert" class="text-sm text-destructive">当前团队无权查看此页面。</p>
@@ -971,8 +971,12 @@ function stopRunningTasksTimer() {
   }
 }
 
+const signingOut = ref(false);
 async function handleLogout() {
   if (!(await showConfirm({ message:"确定要退出登录吗？", danger: true }))) return;
+  // Unmount panels before clearing the team, so their mount hooks cannot refetch after logout.
+  signingOut.value = true;
+  stopRunningTasksTimer();
   await logout();
   authStore.clearSession();
   teamStore.reset();
@@ -982,9 +986,8 @@ async function handleLogout() {
   clearPermissionsCache();
   runningTasksCount.value = 0;
   runningTasksList.value = [];
-  stopRunningTasksTimer();
   dismissUpdateSnack();
-  router.push("/login");
+  await router.replace("/login");
 }
 
 

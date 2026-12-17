@@ -11593,6 +11593,8 @@ async def list_hosts(
         manager = HostManager()
         hosts = manager.list_hosts(team_id=scoped_team_id)
         return JSONResponse({"hosts": hosts})
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取主机列表失败: {str(e)}")
 
@@ -12248,6 +12250,8 @@ async def list_agent_hosts(
         if local_status is not None:
             result["local_agent"] = local_status
         return JSONResponse(result)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取Agent主机列表失败: {str(e)}")
 
@@ -12946,11 +12950,36 @@ async def list_deploy_tasks(
             })
         finally:
             db.close()
+    except HTTPException:
+        raise
     except Exception as e:
         import traceback
 
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"获取部署任务列表失败: {str(e)}")
+
+
+@router.get("/deploy-tasks/{config_id}/history")
+async def get_deploy_history(
+    request: Request, config_id: str, team_id: Optional[str] = Query(None),
+    page: int = Query(1, ge=1), page_size: int = Query(10, ge=1, le=100),
+):
+    from backend.database import get_db_session
+    from backend.deployment_history import deployment_history
+    from backend.models import DeployConfig
+
+    user_id = _resolve_user_id(request)
+    db = get_db_session()
+    try:
+        scoped = resolve_team_scope(db, user_id, team_id)
+        member = require_team_member(db, scoped, user_id)
+        config = db.query(DeployConfig).filter_by(config_id=config_id, team_id=scoped).first()
+        if not config:
+            raise HTTPException(status_code=404, detail="部署配置不存在")
+        require_resource_permission(db, user_id, "deploy_config", config_id, "view")
+        return deployment_history(db, config, user_id, member.role, page, page_size)
+    finally:
+        db.close()
 
 
 @router.get("/deploy-tasks/{config_id}")

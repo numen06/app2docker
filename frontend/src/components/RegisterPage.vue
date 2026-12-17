@@ -2,9 +2,7 @@
   <div class="flex min-h-screen items-center justify-center bg-muted/50 px-4 py-12">
     <Card class="w-full max-w-md shadow-lg shadow-slate-200/70">
       <CardHeader class="pb-4 text-center">
-        <RouterLink to="/" aria-label="App2Docker 首页" title="返回首页" class="mx-auto flex w-fit flex-col items-center rounded-md text-inherit hover:no-underline focus-visible:ring-2 focus-visible:ring-ring">
-          <AppIcon name="box-open" class="mb-2 text-4xl text-primary" />
-        </RouterLink>
+        <BrandLink class="mx-auto mb-3"/>
         <CardTitle class="text-center">创建账号</CardTitle>
         <CardDescription>注册后即可登录控制台（用户名 ≥ 1，密码 ≥ 6 位）</CardDescription>
       </CardHeader>
@@ -48,6 +46,7 @@
 </template>
 
 <script setup>
+import BrandLink from "./BrandLink.vue";
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { parseLoginRedirect } from "@/utils/auth";

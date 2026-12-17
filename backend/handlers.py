@@ -6363,6 +6363,7 @@ class BuildTaskManager:
     def cleanup_expired_tasks(self):
         """清理过期任务（按团队 task_cleanup_days 配置，默认 7 天）"""
         from backend.database import get_db_session
+        from backend.deployment_history import archive_deployment
         from backend.models import Pipeline, Task, TaskLog, Team
 
         db = get_db_session()
@@ -6381,6 +6382,10 @@ class BuildTaskManager:
                 if not task.created_at:
                     continue
                 team_id = pipeline_team.get(task.pipeline_id)
+                if task.task_type == "deploy":
+                    if task.status not in ("completed", "failed", "stopped"):
+                        continue
+                    team_id = task.team_id or (task.deploy_config.team_id if task.deploy_config else None)
                 if not team_id and isinstance(task.task_config, dict):
                     team_id = task.task_config.get("team_id")
                 days = (
@@ -6390,6 +6395,8 @@ class BuildTaskManager:
                 )
                 cutoff_time = now - timedelta(days=days)
                 if task.created_at < cutoff_time:
+                    if task.task_type == "deploy" and task.deploy_config_id and team_id:
+                        archive_deployment(db, task, team_id)
                     expired_tasks.append(task)
 
             expired_tasks_info = []

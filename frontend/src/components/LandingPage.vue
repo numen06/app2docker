@@ -1,7 +1,8 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import { ArrowRight, ArrowUpRight, BookOpen, GitBranch, PackageCheck, Terminal, Server, ShieldCheck, Boxes, CodeXml, Layers, Search, Workflow, Box } from 'lucide-vue-next'
+import { ArrowRight, ArrowUpRight, BookOpen, GitBranch, PackageCheck, Terminal, Server, ShieldCheck, Boxes, CodeXml, Layers, Search, Workflow } from 'lucide-vue-next'
+import BrandLink from './BrandLink.vue'
 import BuildTargets from './landing/BuildTargets.vue'
 import PublicHeader from './landing/PublicHeader.vue'
 import DeliveryGraphic from './landing/DeliveryGraphic.vue'
@@ -115,8 +116,8 @@ const query = ref('')
         </div>
       </section>
     </main>
-    <footer class="mx-auto flex max-w-[1240px] items-center gap-5 px-5 py-8 text-sm text-slate-500 sm:px-8">
-      <RouterLink to="/" aria-label="App2Docker 首页" class="mr-auto flex items-center gap-2 font-semibold text-slate-700"><Box class="size-5 text-primary"/>App2Docker</RouterLink>
+    <footer class="mx-auto flex max-w-[1240px] flex-wrap items-center gap-4 px-5 py-8 text-sm text-slate-500 sm:px-8">
+      <BrandLink class="mr-auto"/>
       <RouterLink class="text-slate-600" to="/support">技术支持</RouterLink>
       <RouterLink class="text-slate-600" :to="auth.isAuthenticated ? '/app' : '/login'">{{ auth.isAuthenticated ? '工作台' : '登录' }}</RouterLink>
     </footer>
