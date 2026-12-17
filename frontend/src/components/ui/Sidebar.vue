@@ -17,9 +17,12 @@ defineEmits(["group", "navigate", "version"]);
       <component :is="mobile ? DialogContent : 'div'"
         :class="['flex flex-col bg-sidebar text-sidebar-foreground', mobile ? 'fixed inset-y-0 left-0 z-50 w-[min(18rem,86vw)] shadow-xl' : 'h-full']">
         <div class="flex h-15 shrink-0 items-center gap-2.5 px-4">
-          <div class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground"><Boxes class="size-5"/></div>
-          <DialogTitle v-if="mobile" class="font-semibold">App2Docker</DialogTitle>
-          <strong v-else-if="!collapsed" class="tracking-tight">App2Docker</strong>
+          <RouterLink to="/" aria-label="App2Docker 首页" title="返回首页"
+            class="flex items-center gap-2.5 rounded-lg text-inherit hover:no-underline focus-visible:ring-2 focus-visible:ring-ring">
+            <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground"><Boxes class="size-5"/></span>
+            <DialogTitle v-if="mobile" class="font-semibold">App2Docker</DialogTitle>
+            <strong v-else-if="!collapsed" class="tracking-tight">App2Docker</strong>
+          </RouterLink>
           <Button v-if="mobile" size="icon" class="ml-auto" variant="ghost" aria-label="关闭菜单" @click="open=false"><X/></Button>
         </div>
         <DialogDescription v-if="mobile" class="sr-only">工作台主导航</DialogDescription>

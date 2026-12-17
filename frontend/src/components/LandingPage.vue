@@ -1,10 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { useAuthStore } from '@/stores/auth'
 import { ArrowRight, ArrowUpRight, BookOpen, GitBranch, PackageCheck, Terminal, Server, ShieldCheck, Boxes, CodeXml, Layers, Search, Workflow, Box } from 'lucide-vue-next'
 import BuildTargets from './landing/BuildTargets.vue'
 import PublicHeader from './landing/PublicHeader.vue'
 import DeliveryGraphic from './landing/DeliveryGraphic.vue'
 
+const auth = useAuthStore()
 const choice = ref('image')
 const scenarios = [
   { value:'image', label:'Docker 镜像', guide:'delivery', steps:[
@@ -53,7 +55,7 @@ const query = ref('')
               从服务镜像、Android 安装包到 ESP32 固件，用流水线统一管理构建和交付。按 Git 提交追踪版本、日志与制品。
             </p>
             <div class="mt-8 flex flex-wrap gap-3 font-medium">
-              <RouterLink to="/register" class="inline-flex items-center gap-3 rounded-lg bg-primary px-5 py-3 text-white shadow-lg shadow-blue-500/15 hover:bg-blue-700 hover:no-underline">开始使用 <ArrowRight class="size-4"/></RouterLink>
+              <RouterLink :to="auth.isAuthenticated ? '/app' : '/register'" class="inline-flex items-center gap-3 rounded-lg bg-primary px-5 py-3 text-white shadow-lg shadow-blue-500/15 hover:bg-blue-700 hover:no-underline">{{ auth.isAuthenticated ? '进入工作台' : '开始使用' }} <ArrowRight class="size-4"/></RouterLink>
               <RouterLink to="/support/install" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-3 text-slate-800 hover:border-blue-400 hover:text-primary hover:no-underline"><BookOpen class="size-[18px]"/>部署指南</RouterLink>
             </div>
           </div>
@@ -114,9 +116,9 @@ const query = ref('')
       </section>
     </main>
     <footer class="mx-auto flex max-w-[1240px] items-center gap-5 px-5 py-8 text-sm text-slate-500 sm:px-8">
-      <span class="mr-auto flex items-center gap-2 font-semibold text-slate-700"><Box class="size-5 text-primary"/>App2Docker</span>
+      <RouterLink to="/" aria-label="App2Docker 首页" class="mr-auto flex items-center gap-2 font-semibold text-slate-700"><Box class="size-5 text-primary"/>App2Docker</RouterLink>
       <RouterLink class="text-slate-600" to="/support">技术支持</RouterLink>
-      <RouterLink class="text-slate-600" to="/login">登录</RouterLink>
+      <RouterLink class="text-slate-600" :to="auth.isAuthenticated ? '/app' : '/login'">{{ auth.isAuthenticated ? '工作台' : '登录' }}</RouterLink>
     </footer>
   </div>
 </template>

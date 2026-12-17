@@ -142,13 +142,17 @@ function needsTeamMembership(authStore, teamStore) {
   return !teamStore.hasTeams && !authStore.isGlobalAdmin
 }
 
-router.beforeEach(async (to, _from, next) => {
+router.beforeEach(async (to, from, next) => {
   if (to.name === 'support') return next()
+  // 首页对所有人开放。直接打开时识别 Cookie 会话，站内返回时沿用现有登录状态。
+  if (to.name === 'landing') {
+    if (!from.matched.length) await resolveAuthed()
+    return next()
+  }
   const authStore = useAuthStore()
   const teamStore = useTeamStore()
   const needsAuthCheck =
     to.meta.requiresAuth ||
-    to.path === '/' ||
     to.path === '/login' ||
     to.path === '/register' ||
     to.path === '/onboarding'
@@ -165,11 +169,6 @@ router.beforeEach(async (to, _from, next) => {
       next(`/login?redirect=${encodeURIComponent(to.fullPath)}`)
       return
     }
-  }
-
-  if (authed && to.path === '/') {
-    next(await defaultAuthedPath(authStore, teamStore))
-    return
   }
 
   const legacyTeamMatch = to.path.match(/^\/teams\/([^/]+)/)
