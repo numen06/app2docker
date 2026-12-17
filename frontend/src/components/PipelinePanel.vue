@@ -1,5 +1,12 @@
 <template>
   <div class="pipeline-panel">
+    <UiTabs v-model="pipelineTab" class="mb-4" :items="[
+      { value: 'pipelines', label: '流水线列表' },
+      { value: 'credentials', label: '凭证管理' },
+    ]" />
+    <PipelineCredentials v-if="pipelineTab === 'credentials'"
+      :key="teamStore.activeTeamIdForApi" :team-id="teamStore.activeTeamIdForApi" />
+    <template v-else>
     <div class="pipeline-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-3">
       <h5 class="mb-0"><AppIcon  name="project-diagram" /> 流水线管理</h5>
       <div class="pipeline-toolbar-actions flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
@@ -755,6 +762,7 @@
       :resource-name="permissionPipeline?.name || ''"
     />
     <BuildTaskLogModal :controller="buildTaskLogs" />
+    </template>
   </div>
 </template>
 <script setup>
@@ -764,6 +772,7 @@ import { showConfirm } from "@/composables/useConfirm";
 import Button from "@/components/ui/button/Button.vue";
 import Input from "@/components/ui/input/Input.vue";
 import PaginationBar from "@/components/ui/PaginationBar.vue";
+import PipelineCredentials from "@/components/pipeline/PipelineCredentials.vue";
 import BuildTaskLogModal from "@/components/BuildTaskLogModal.vue";
 import ResourceMemberPermissionDialog from "@/components/team/ResourceMemberPermissionDialog.vue";
 import { useBuildTaskLogs } from "@/composables/useBuildTaskLogs";
@@ -778,6 +787,10 @@ const projectTypesList = ref(getProjectTypesSync());
 const teamStore = useTeamStore();
 const router = useRouter();
 const route = useRoute();
+const pipelineTab = computed({
+  get: () => route.query.tab === "credentials" ? "credentials" : "pipelines",
+  set: tab => router.replace({ query: { ...route.query, tab: tab === "credentials" ? tab : undefined } }),
+});
 const buildTaskLogs = useBuildTaskLogs({
   onTaskFinished: () => loadPipelines(),
 });

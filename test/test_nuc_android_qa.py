@@ -10,6 +10,10 @@ from backend import android_qa_release as release
 
 @pytest.fixture
 def context(tmp_path, monkeypatch):
+    from backend import pipeline_signing
+    for attr, val in {"TEAM": "team", "PIPELINE": "qa", "SOURCE": "https://example.org/app.git", "NUC": "worker"}.items():
+        monkeypatch.setattr(release, attr, val)
+    monkeypatch.setattr(pipeline_signing, "authorize", lambda *args: pipeline_signing.mounts())
     monkeypatch.setenv("A2D_ANDROID_QA_SIGNER_IMAGE", "sha256:" + "a"*64)
     monkeypatch.setattr(release.subprocess, "run", Mock())
     monkeypatch.setattr(release.time, "sleep", Mock())

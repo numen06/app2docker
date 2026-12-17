@@ -42,6 +42,7 @@ def release(worker, store, artifact, active, preview, command):
     if not image or not eligible(cfg):
         return
     check(re.fullmatch(r"sha256:[a-f0-9]{64}", image), "签名镜像需要固定摘要")
+    from backend.pipeline_signing import authorize
     name = "a2d-sign-" + str(uuid.UUID(worker.task))
     job = "Android QA · DEBUG"
     with worker.trace.span(job):
@@ -61,8 +62,7 @@ def release(worker, store, artifact, active, preview, command):
                          "--network", "bridge", "--memory", "1g", "--cpus", "2", "--pids-limit", "180",
                          "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
                          "--user", "10547:10547", "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=256m,mode=1777",
-                         "--mount", f"type=volume,src={WRAP},dst=/wrap,readonly,volume-nocopy",
-                         "--mount", f"type=volume,src={SEALED},dst=/sealed,readonly,volume-nocopy",
+                         *authorize(cfg, worker.task, "use"),
                          "--entrypoint", "sleep", image, "900"])
                 cmd = ["docker", "exec", "-i", name, "python3", "/opt/qa/worker.py"]
                 signed = json.loads(command(cmd + ["stage"], input=payload, timeout=150))
@@ -76,6 +76,7 @@ def release(worker, store, artifact, active, preview, command):
                 for attempt in range(2):
                     validate(cfg, record, worker.task, preview())
                     check(active(), "任务已取消")
+                    authorize(cfg, worker.task, "publish")
                     try:
                         result = json.loads(command(cmd + ["publish"], input=b"", timeout=300))
                         break

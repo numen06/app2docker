@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from typing import Dict, Any
 
+from backend.pipeline_credentials import router as pipeline_credentials_router
 from backend.route_definitions import router
 from backend.routes.teams import router as teams_router
 from backend.routes.admin_teams import router as admin_teams_router
@@ -38,6 +39,7 @@ app.add_middleware(RequestBodyHashMiddleware)
 
 # 注册路由（添加 /api 前缀）
 app.include_router(router, prefix="/api")
+app.include_router(pipeline_credentials_router, prefix="/api")
 app.include_router(teams_router, prefix="/api")
 app.include_router(admin_teams_router, prefix="/api")
 app.include_router(resource_permissions_router, prefix="/api")
@@ -149,6 +151,8 @@ async def startup_event():
     from backend.database import init_db
 
     init_db()
+    from backend.pipeline_signing import initialize as initialize_pipeline_credentials
+    await asyncio.to_thread(initialize_pipeline_credentials)
 
     # 启动操作日志自动清理（默认保留 90 天）
     from backend.handlers import OperationLogger

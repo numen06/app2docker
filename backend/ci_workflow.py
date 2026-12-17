@@ -154,6 +154,9 @@ def expand(value, ctx, needs, step):
     return result
 
 
+SECRET_REF = re.compile(r"\$\{\{\s*secrets\.([A-Za-z_][A-Za-z0-9_-]{0,63})(?:\.(username|password|id|secret))?\s*\}\}")
+
+
 def environment(obj, ctx, needs, parent=None):
     data = obj.get("env", {})
     check(isinstance(data, dict), "env 须为映射")
@@ -162,7 +165,11 @@ def environment(obj, ctx, needs, parent=None):
         check(re.fullmatch("[a-zA-Z_][a-zA-Z0-9_]*", key) and not key.startswith(
             ("GITHUB_", "RUNNER_", "A2D_", "DOCKER_", "LD_", "FEIGE_"))
             and key not in ("PATH", "HOME", "BASH_ENV", "ENV", "CI"), "env 禁止设置 " + key)
-        env[key] = expand(val, ctx, needs, parent is not None)
+        if isinstance(val, str) and SECRET_REF.fullmatch(val):
+            check("uses" not in obj, "凭证只支持 run 步骤")
+            env[key] = val
+        else:
+            env[key] = expand(val, ctx, needs, parent is not None)
     return env
 
 

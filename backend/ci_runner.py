@@ -170,6 +170,8 @@ def prepare(cfg, preview=False):
                 compile_workflow(read("FETCH_HEAD", path), path, mapping, event, ref)
             check(git("ls-tree", sha, "--", path), f"文件不存在 {path}")
             plan = compile_workflow(read(sha, path), path, mapping, event, ref)
+            from backend.pipeline_credentials import validate_plan
+            validate_plan(cfg, plan)
             snapshot.update(plan=plan, config_sha256=plan["sha256"])
         else:
             check(project in mapping, "缺少 NUC 构建镜像")
@@ -236,7 +238,8 @@ class Worker:
     def job(self, image):
         check(image in images().values(), "执行器已撤销")
         script = self.cfg["project_type"] == ACTIONS
-        flags = ["--network=none", "--cap-drop=ALL"] if script else []
+        flags = ["--network=none", "--cap-drop=ALL", "--tmpfs",
+                 "/run/a2d:rw,nosuid,noexec,nodev,size=16m,mode=1777"] if script else []
         if self.cfg["project_type"] == APK:
             flags += ["--tmpfs", "/run/qa:rw,noexec,nosuid,size=1m"]
         command(["docker", "run", "-d", "--rm", "--pull=never", "--name", self.name,
@@ -279,7 +282,19 @@ class Worker:
             check(proc.wait() == 0, f"命令失败，退出码 {proc.returncode}")
 
     def run(self, script, env):
-        self.shell(["sh", "-ec", script], env)
+        from backend.pipeline_credentials import secret_script
+        payload = secret_script(self.cfg, self.task, script, env)
+        if payload is None:
+            self.shell(["sh", "-ec", script], env)
+            return
+        self.log("此步骤使用流水线凭证，命令输出已隐藏")
+        # No secret on the command line, in Docker Config.Env, in task snapshots or logs.
+        with subprocess.Popen(["docker", "exec", "-i", "-w", "/work", self.name,
+                               "timeout", "-k", "10", "1800", "sh", "-se"],
+                              stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL) as proc:
+            proc.communicate(input=payload)
+            check(proc.returncode == 0, "凭证步骤失败，已隐藏输出")
 
     def upload(self, name, path):
         check(name not in self.transfers, "制品重名")
