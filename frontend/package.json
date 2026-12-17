@@ -1,12 +1,12 @@
 {
   "name": "frontend",
   "private": true,
-  "version": "3.2.0",
+  "version": "3.2.1",
   "type": "module",
   "scripts": {
     "dev": "node scripts/run-vite-dev.mjs",
     "build": "vite build",
-    "test": "node scripts/check-ui.mjs",
+    "test": "node scripts/check-ui.mjs && node scripts/check-help.mjs",
     "preview": "vite preview",
     "install-deps": "npm install",
     "setup:fonts": "node scripts/copy-misans-fonts.mjs",
@@ -25,6 +25,7 @@
     "js-yaml": "^4.1.1",
     "jwt-decode": "^4.0.0",
     "lucide-vue-next": "^0.545.0",
+    "markdown-it": "^15.1.0",
     "pinia": "^3.0.3",
     "radix-vue": "^1.9.17",
     "tailwind-merge": "^3.3.1",

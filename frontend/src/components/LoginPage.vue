@@ -52,6 +52,7 @@
         </div>
         <div>
           <RouterLink to="/" class="text-muted-foreground hover:text-foreground">← 返回首页</RouterLink>
+          <RouterLink to="/support" class="ml-5 text-primary">技术支持</RouterLink>
         </div>
         <div v-if="appVersion" class="border-t border-border pt-3 text-xs text-muted-foreground">
           <AppIcon  name="code-branch" class="mr-1" />

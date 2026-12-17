@@ -1,201 +1,128 @@
+<script setup>
+import { computed, ref } from 'vue'
+import { ArrowRight, ArrowUpRight, BookOpen, GitBranch, PackageCheck, Terminal, Server, ShieldCheck, Boxes, CodeXml, Layers, Search, Workflow, Box } from 'lucide-vue-next'
+import BuildTargets from './landing/BuildTargets.vue'
+import PublicHeader from './landing/PublicHeader.vue'
+import DeliveryGraphic from './landing/DeliveryGraphic.vue'
+
+const choice = ref('image')
+const scenarios = [
+  { value:'image', label:'Docker 镜像', guide:'delivery', steps:[
+    [GitBranch,'选择代码','连接 Git 仓库并指定分支，也可以直接上传构建文件。'],
+    [Layers,'构建镜像','复用 Dockerfile 模板，配置服务、资源包和镜像标签。'],
+    [Boxes,'推送仓库','确认版本后推送到目标镜像仓库，或导出离线镜像包。'],
+    [Server,'部署与验证','在目标主机触发部署，检查容器状态、日志和业务入口。'],
+  ] },
+  { value:'android', label:'Android 打包', guide:'android', steps:[
+    [GitBranch,'接入项目','为匹配预设的项目选择 Android QA 模式，确认开发分支。'],
+    [Terminal,'测试与打包','在独立构建环境运行测试，用临时签名生成验证包。'],
+    [PackageCheck,'校验 APK','核对包名、版本号、签名指纹和文件摘要。'],
+    [ShieldCheck,'确认发布状态','下载制品验证构建结果。正式测试分发需要单独的签名和发布授权。'],
+  ] },
+  { value:'workflow', label:'YAML 工作流', guide:'workflow', steps:[
+    [CodeXml,'编写工作流','使用 GitHub Actions 核心语法定义触发条件和作业。'],
+    [Workflow,'编排任务','通过 needs 指定先后顺序，用 run 执行构建脚本。'],
+    [ShieldCheck,'授权凭证','按流水线分配凭证，仅在需要的步骤中引用。'],
+    [PackageCheck,'归档产物','上传构建目录，在历史构建中查看每一步的耗时和结果。'],
+  ] },
+]
+const current = computed(() => scenarios.find(s => s.value === choice.value))
+const topics = [
+  [Boxes, '构建资源', '管理数据源、镜像仓库、模板和资源包。', 'datasource'],
+  [Workflow, '流水线与制品', '从首次运行到查询版本、校验文件和追踪任务。', 'pipeline'],
+  [Server, '主机与部署', '接入 Rust 客户端，配置 Docker 和 Compose 部署。', 'host'],
+  [ShieldCheck, '团队与权限', '邀请成员、分配角色，控制各项资源的使用范围。', 'team'],
+]
+const query = ref('')
+</script>
+
 <template>
-  <div class="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100">
-    <header class="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-      <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-        <RouterLink to="/" class="flex items-center gap-2 font-semibold text-foreground">
-          <AppIcon  name="box-open" class="text-primary" />
-          <span>App2Docker</span>
-        </RouterLink>
-        <div class="flex shrink-0 items-center gap-2">
-          <Button variant="ghost" size="sm" class="min-h-11 px-2 sm:px-3" @click="$router.push('/login')">
-            登录
-          </Button>
-          <Button size="sm" class="min-h-11" @click="$router.push('/register')">注册</Button>
+  <div class="min-h-screen bg-white text-slate-950">
+    <PublicHeader/>
+    <main>
+      <section class="hero relative isolate overflow-hidden border-b border-blue-100">
+        <div class="mx-auto grid max-w-[1240px] items-center px-5 pb-6 pt-12 sm:px-8 md:grid-cols-[.98fr_1.02fr] md:py-14 lg:py-16">
+          <div class="z-10">
+            <div class="mb-6 flex items-center gap-2 text-sm font-semibold tracking-wide text-blue-700">
+              <span class="h-0.5 w-7 bg-blue-600"></span>团队 CI/CD 平台
+            </div>
+            <h1 class="text-[clamp(2.25rem,4.45vw,3.85rem)] font-bold leading-[1.22] tracking-[-0.045em]">
+              从代码到部署，<br/><span class="text-blue-600">每一步都可追踪</span>
+            </h1>
+            <p class="mt-6 max-w-[30em] text-base leading-[1.9] text-slate-600 lg:text-lg">
+              从服务镜像、Android 安装包到 ESP32 固件，用流水线统一管理构建和交付。按 Git 提交追踪版本、日志与制品。
+            </p>
+            <div class="mt-8 flex flex-wrap gap-3 font-medium">
+              <RouterLink to="/register" class="inline-flex items-center gap-3 rounded-lg bg-primary px-5 py-3 text-white shadow-lg shadow-blue-500/15 hover:bg-blue-700 hover:no-underline">开始使用 <ArrowRight class="size-4"/></RouterLink>
+              <RouterLink to="/support/install" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-3 text-slate-800 hover:border-blue-400 hover:text-primary hover:no-underline"><BookOpen class="size-[18px]"/>部署指南</RouterLink>
+            </div>
+          </div>
+          <div class="relative mx-auto w-full max-w-[500px] md:max-w-none">
+            <DeliveryGraphic/>
+          </div>
+        </div>
+      </section>
+
+      <div class="border-b">
+        <div class="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-3 px-5 py-5 text-sm sm:px-8">
+          <span class="text-slate-500">代码托管与 CI/CD</span>
+          <RouterLink v-for="(platform,i) in ['GitHub', 'Gitee', 'GitLab', '云效 Codeup']" :key="platform"
+            :to="'/support/git-ci#step-'+(i+1)" class="inline-flex items-center gap-2 font-semibold text-slate-800 hover:text-primary hover:no-underline">
+            <GitBranch :class="['text-slate-900','text-red-600','text-orange-500','text-blue-600'][i]" class="size-4"/>{{ platform }}
+          </RouterLink>
+          <RouterLink to="/support/git-ci" class="inline-flex items-center gap-1 font-medium sm:ml-auto">接入 CI/CD <ArrowRight class="size-4"/></RouterLink>
         </div>
       </div>
-    </header>
-
-    <main class="mx-auto max-w-6xl px-4 sm:px-6">
-      <section class="grid gap-10 py-10 sm:gap-12 sm:py-14 lg:grid-cols-2 lg:items-center lg:gap-14">
-        <div class="space-y-5 sm:space-y-6">
-          <p class="text-sm font-medium uppercase tracking-wide text-primary">
-            Docker 镜像构建平台
-          </p>
-          <h1 class="text-balance text-3xl font-bold tracking-tight text-foreground sm:text-5xl">
-            把应用一键打成镜像，交付更简单
-          </h1>
-          <p class="max-w-xl text-pretty text-base text-muted-foreground sm:text-lg">
-            从代码到镜像、从构建到部署，App2Docker 为团队提供统一的镜像交付工作台。支持流水线编排与复制、模板复用、跨仓库镜像迁移、多环境导出与主机联动部署。
-          </p>
-          <div class="flex flex-wrap gap-2">
-            <span
-              v-for="tag in heroTags"
-              :key="tag"
-              class="rounded-full border border-blue-100 bg-primary/5 px-3 py-1 text-sm font-medium text-primary"
-            >
-              {{ tag }}
-            </span>
-          </div>
-          <p class="text-sm text-muted-foreground">
-            注册后即可创建团队，邀请成员协作；已有账号请使用右上角登录。
-          </p>
+      <BuildTargets/>
+      <section id="delivery" class="mx-auto max-w-[1240px] scroll-mt-16 px-5 py-14 sm:px-8 lg:py-20">
+        <div class="flex flex-wrap items-center justify-between gap-5">
+          <h2 class="text-2xl font-bold tracking-tight sm:text-3xl">选择你的交付流程</h2>
+          <UiTabs v-model="choice" :items="scenarios" class="max-w-full"/>
         </div>
-
-        <div class="w-full">
-          <ProductMockup variant="dashboard" label="管理后台 · 仪表盘" />
-        </div>
-      </section>
-
-      <section class="border-t border-slate-200/80 py-12 sm:py-16">
-        <div class="mb-10 text-center sm:mb-12">
-          <h2 class="text-2xl font-bold text-foreground sm:text-3xl">覆盖镜像交付全流程</h2>
-          <p class="mx-auto mt-3 max-w-2xl text-pretty text-muted-foreground">
-            构建、协作、部署在同一平台完成，减少工具切换与手工操作。
-          </p>
-        </div>
-
-        <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-          <article
-            v-for="feature in features"
-            :key="feature.title"
-            class="flex flex-col overflow-hidden rounded-xl border border-border bg-background shadow-sm"
-          >
-            <div class="border-b border-border p-4 sm:p-5">
-              <div class="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-primary/5">
-                <AppIcon :name="feature.icon" class="text-primary" />
-              </div>
-              <h3 class="font-semibold text-foreground">{{ feature.title }}</h3>
-              <p class="mt-2 text-sm leading-relaxed text-muted-foreground">{{ feature.desc }}</p>
+        <div :key="choice" class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-live="polite">
+          <article v-for="([icon,title,body],idx) in current.steps" :key="title" class="rounded-xl border border-slate-200 p-6 shadow-[0_3px_12px_#122a4f06]">
+            <div class="mb-5 flex items-center justify-between">
+              <span class="rounded-xl bg-blue-50 p-3 text-primary"><component :is="icon" class="size-6"/></span>
+              <span class="font-mono text-sm tracking-widest text-slate-400">0{{ idx + 1 }}</span>
             </div>
-            <div class="mt-auto bg-slate-50/80 p-3 sm:p-4">
-              <ProductMockup :variant="feature.mockup" :label="feature.mockupLabel" compact />
-            </div>
+            <h3 class="text-lg font-semibold">{{ title }}</h3>
+            <p class="mt-2 text-sm leading-6 text-slate-600">{{ body }}</p>
           </article>
         </div>
+        <RouterLink :to="'/support/' + current.guide" class="mt-6 inline-flex items-center gap-2 text-sm font-semibold">查看{{ current.label }}教程 <ArrowRight class="size-4"/></RouterLink>
       </section>
 
-      <section class="border-t border-slate-200/80 py-12 sm:py-16">
-        <div class="mb-8 sm:mb-10">
-          <h2 class="text-2xl font-bold text-foreground sm:text-3xl">为什么选择 App2Docker</h2>
-          <p class="mt-3 max-w-2xl text-muted-foreground">
-            面向研发与运维团队，把常见镜像交付场景做成可配置、可复用、可审计的标准流程。
-          </p>
-        </div>
-
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div
-            v-for="item in advantages"
-            :key="item.title"
-            class="flex gap-3 rounded-lg border border-border bg-background p-4 shadow-sm transition-shadow hover:shadow-md"
-          >
-            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-muted/50">
-              <AppIcon :name="item.icon" class="text-sm text-primary" />
-            </div>
-            <div>
-              <div class="font-medium text-foreground">{{ item.title }}</div>
-              <p class="mt-1 text-sm text-muted-foreground">{{ item.desc }}</p>
-            </div>
+      <section class="border-y bg-slate-50">
+        <div class="mx-auto grid max-w-[1240px] gap-10 px-5 py-14 sm:px-8 lg:grid-cols-[2fr_3fr] lg:gap-20 lg:py-20">
+          <div class="self-center">
+            <h2 class="text-2xl font-bold sm:text-3xl">技术支持</h2>
+            <p class="mb-6 mt-3 text-slate-600">查找部署步骤、模块用法和常见问题。</p>
+            <form role="search" class="flex items-center gap-2 rounded-xl border bg-white p-2 shadow-sm focus-within:ring-2 focus-within:ring-blue-200" @submit.prevent="$router.push({path:'/support',query:{q:query.trim()||undefined}})">
+              <Search class="ml-2 size-5 shrink-0 text-slate-400"/>
+              <UiInput v-model="query" type="search" aria-label="搜索帮助文档" placeholder="例如，怎么部署应用？" class="border-0 px-1 shadow-none focus-visible:ring-0"/>
+              <UiButton type="submit" aria-label="搜索"><ArrowRight/></UiButton>
+            </form>
+            <RouterLink to="/support" class="mt-5 inline-flex items-center gap-1 text-sm font-medium">浏览全部文档 <ArrowUpRight class="size-4"/></RouterLink>
+          </div>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <RouterLink v-for="[icon,title,desc,slug] in topics" :key="slug" :to="'/support/'+slug" class="rounded-xl border bg-white p-5 text-slate-900 transition hover:border-blue-300 hover:no-underline hover:shadow-sm">
+              <span class="flex items-center gap-2 font-semibold"><component :is="icon" class="size-5 text-primary"/>{{ title }}</span>
+              <p class="mt-2 text-sm leading-6 text-slate-600">{{ desc }}</p>
+            </RouterLink>
           </div>
         </div>
       </section>
     </main>
-
-    <footer class="border-t border-border bg-background">
-      <div class="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
-        <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-          <div>
-            <div class="flex items-center gap-2 font-semibold text-foreground">
-              <AppIcon  name="box-open" class="text-primary" />
-              <span>App2Docker</span>
-            </div>
-            <p class="mt-3 text-sm leading-relaxed text-muted-foreground">
-              团队级 Docker 镜像构建与交付平台，让构建、导出与部署流程更清晰、更可协作。
-            </p>
-          </div>
-          <div>
-            <h3 class="text-sm font-semibold text-foreground">产品能力</h3>
-            <ul class="mt-3 space-y-2 text-sm text-muted-foreground">
-              <li>流水线、复制与多阶段构建</li>
-              <li>模板与数据源管理</li>
-              <li>镜像导出、仓库推送与跨仓迁移</li>
-              <li>主机部署与任务追踪</li>
-            </ul>
-          </div>
-          <div class="sm:col-span-2 lg:col-span-1">
-            <h3 class="text-sm font-semibold text-foreground">快速开始</h3>
-            <p class="mt-3 text-sm text-muted-foreground">
-              点击右上角注册创建账号，登录后即可进入管理后台配置流水线与团队。
-            </p>
-          </div>
-        </div>
-        <p class="mt-10 border-t border-border pt-6 text-center text-sm text-muted-foreground">
-          © {{ year }} App2Docker · Docker 镜像构建平台
-        </p>
-      </div>
+    <footer class="mx-auto flex max-w-[1240px] items-center gap-5 px-5 py-8 text-sm text-slate-500 sm:px-8">
+      <span class="mr-auto flex items-center gap-2 font-semibold text-slate-700"><Box class="size-5 text-primary"/>App2Docker</span>
+      <RouterLink class="text-slate-600" to="/support">技术支持</RouterLink>
+      <RouterLink class="text-slate-600" to="/login">登录</RouterLink>
     </footer>
   </div>
 </template>
 
-<script setup>
-import { RouterLink } from "vue-router";
-import Button from "@/components/ui/button/Button.vue";
-import ProductMockup from "@/components/landing/ProductMockup.vue";
-
-const year = new Date().getFullYear();
-
-const heroTags = ["流水线构建","镜像迁移","模板复用","团队权限","主机部署"];
-
-const features = [
-  {
-    icon:"gears",
-    title:"流水线与构建",
-    desc:"多阶段 Dockerfile、Webhook/Cron 触发；支持复制流水线快速复用配置，构建日志实时查看。",
-    mockup:"pipeline",
-    mockupLabel:"流水线 · 构建任务",
-  },
-  {
-    icon:"right-left",
-    title:"镜像迁移",
-    desc:"在源/目标仓库间同步镜像，支持路径、标签与定时任务，适合多环境、多区域仓库对齐。",
-    mockup:"pipeline",
-    mockupLabel:"镜像迁移 · 任务列表",
-  },
-  {
-    icon:"users",
-    title:"团队协作",
-    desc:"团队、成员与邀请链接统一管理，角色与菜单权限可控，多人共用模板与流水线。",
-    mockup:"team",
-    mockupLabel:"团队 · 成员管理",
-  },
-  {
-    icon:"rocket",
-    title:"部署联动",
-    desc:"关联 Agent/SSH/Portainer 主机与部署任务，从镜像构建到环境上线形成闭环。",
-    mockup:"deploy",
-    mockupLabel:"部署 · 任务列表",
-  },
-];
-
-const advantages = [
-  {
-    icon:"layer-group",
-    title:"多阶段构建",
-    desc:"支持复杂应用的镜像分层与构建阶段编排。",
-  },
-  {
-    icon:"file-code",
-    title:"模板管理",
-    desc:"Dockerfile 与构建模板可复用、可版本化。",
-  },
-  {
-    icon:"cloud-arrow-up",
-    title:"导出与迁移",
-    desc:"镜像 tar 导出、仓库推送，或跨仓库定时/手动迁移同步。",
-  },
-  {
-    icon:"shield-halved",
-    title:"权限控制",
-    desc:"团队级隔离，成员角色与资源访问可控。",
-  },
-];
-</script>
+<style scoped>
+.hero { background: radial-gradient(ellipse 48% 95% at 77% 47%, #d9ebff 0%, transparent 95%), linear-gradient(120deg, #fff 6%, #f4f9ff 85%); }
+.hero::before { content:""; position:absolute; inset:0; z-index:-1; background:radial-gradient(#6a9fea66 .85px, transparent 1px) 0 0/19px 19px; mask-image:linear-gradient(95deg,transparent 28%, #000 88%); }
+@media (max-width:767px) { .hero::before {mask-image:linear-gradient(transparent 40%, #000);} .hero {background:linear-gradient(#fff,#ebf4ff);} }
+</style>

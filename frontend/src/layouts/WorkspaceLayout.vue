@@ -9,6 +9,10 @@
         <Button variant="ghost" size="icon" :aria-label="isMobile?'打开菜单':'展开或收起侧边栏'" @click="toggleSidebar"><PanelLeft/></Button>
         <div class="mr-1 h-5 w-px bg-border" />
         <h1 class="min-w-0 flex-1 truncate text-base font-semibold">{{ pageTitle }}</h1>
+        <RouterLink :to="helpPath(sidebarActiveTab, route.name, route.query)" target="_blank" rel="noopener"
+          aria-label="当前模块帮助" title="当前模块帮助" class="flex shrink-0 items-center gap-1.5 rounded-md p-2 text-sm text-muted-foreground hover:bg-muted hover:text-primary hover:no-underline">
+          <BookOpen class="size-4"/><span class="hidden lg:inline">技术支持</span>
+        </RouterLink>
         <DropdownMenu v-if="teamStore.memberships.length">
           <template #trigger>
             <Button variant="outline" size="sm" :disabled="teamSwitching" :title="activeTeamMenuTitle" aria-label="切换团队">
@@ -247,7 +251,8 @@
 </template>
 
 <script setup>
-import { PanelLeft, Activity, CircleUserRound, UsersRound, Check, ChevronsUpDown } from "lucide-vue-next";
+import { helpPath } from "@/help/catalog";
+import { BookOpen, PanelLeft, Activity, CircleUserRound, UsersRound, Check, ChevronsUpDown } from "lucide-vue-next";
 import Button from "@/components/ui/button/Button.vue";
 import DropdownMenu from "@/components/ui/dropdown/DropdownMenu.vue";
 import DropdownMenuItem from "@/components/ui/dropdown/DropdownMenuItem.vue";

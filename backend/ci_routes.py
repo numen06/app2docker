@@ -136,11 +136,27 @@ async def webhook(p, body, headers, manager):
     secret = p.get("webhook_secret")
     if not secret:
         raise HTTPException(403, "文件构建未启用受信任的 Webhook")
-    signature = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    if not (hmac.compare_digest(signature, headers.get("x-hub-signature-256", ""))
-            or any(hmac.compare_digest(secret.encode(), headers.get(key, "").encode())
-                   for key in ("x-gitlab-token", "x-codeup-token"))):
+    github = headers.get("x-github-event")
+    gitee = headers.get("x-gitee-event")
+    codeup = headers.get("x-codeup-event") or headers.get("codeup-event")
+    if (github or gitee) and (codeup or headers.get("x-gitlab-event") or (github and gitee)):
+        raise HTTPException(400, "Webhook 来源不明确")
+    if gitee:
+        # The password-mode token is scoped to this workflow. Never log the headers.
+        verified = (p.get("project_type") == ci_runner.ACTIONS and
+                    hmac.compare_digest(secret.encode(), headers.get("x-gitee-token", "").encode()))
+    elif github or "x-hub-signature-256" in headers:
+        signature = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+        verified = hmac.compare_digest(signature.encode(), headers.get("x-hub-signature-256", "").encode())
+    else:
+        verified = any(hmac.compare_digest(secret.encode(), headers.get(key, "").encode())
+                       for key in ("x-gitlab-token", "x-codeup-token"))
+    if not verified:
         raise HTTPException(403, "Webhook 签名不匹配")
+    if github == "ping" or (gitee and headers.get("x-gitee-ping", "").lower() == "true"):
+        return JSONResponse(dict(ignored=True, status="ok"))
+    if (github and github != "push") or (gitee and gitee not in ("Push Hook", "Tag Push Hook", "push")):
+        return JSONResponse(dict(ignored=True))
     try:
         payload = json.loads(body)
         ref, commit = payload["ref"], payload["after"]
@@ -148,8 +164,7 @@ async def webhook(p, body, headers, manager):
             raise ValueError()
     except (KeyError, TypeError, ValueError):
         raise HTTPException(400, "需要 Push 的 ref 和 after")
-    codeup = headers.get("x-codeup-event") or headers.get("codeup-event")
-    event = (headers.get("x-github-event") or headers.get("x-gitlab-event")
+    event = (github or gitee or headers.get("x-gitlab-event")
              or codeup or payload.get("object_kind"))
     delivery = {}
     if codeup:
@@ -157,6 +172,11 @@ async def webhook(p, body, headers, manager):
         delivery_id = headers.get("x-codeup-delivery", "")
         if re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", delivery_id):
             delivery["delivery_id"] = delivery_id
+    elif github or gitee:
+        source = "github" if github else "gitee"
+        delivery_id = headers.get(f"x-{source}-delivery", "")
+        if re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", delivery_id):
+            delivery.update(platform="GitHub" if github else "Gitee", delivery_id=delivery_id)
     if (event not in ("push", "Push Hook", "Tag Push Hook", "tag_push") or commit == "0"*40
             or not re.fullmatch("refs/(heads|tags)/.+", ref)):
         return JSONResponse(dict(ignored=True))

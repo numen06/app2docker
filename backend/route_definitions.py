@@ -9233,7 +9233,6 @@ async def webhook_trigger(webhook_token: str, request: Request):
         # 检查是否是 Gitee ping 事件（测试请求）
         # FastAPI/Starlette 会将 header 名称标准化为小写
         gitee_ping = request.headers.get("x-gitee-ping", "")
-        print(f"🔍 X-Gitee-Ping: {gitee_ping}")
         if gitee_ping and gitee_ping.lower() == "true":
             print(f"✅ Gitee Ping 测试请求: pipeline={pipeline.get('name')}")
             return JSONResponse(
@@ -9271,20 +9270,14 @@ async def webhook_trigger(webhook_token: str, request: Request):
                 signature_verified = gitlab_token == webhook_secret
             # Gitee: X-Gitee-Token
             elif "x-gitee-token" in request.headers:
-                gitee_token = request.headers["x-gitee-token"]
-                print(
-                    f"🔍 X-Gitee-Token: '{gitee_token}' (长度: {len(gitee_token) if gitee_token else 0})"
+                import hmac
+                signature_found = True
+                signature_verified = hmac.compare_digest(
+                    request.headers["x-gitee-token"].encode(), webhook_secret.encode()
                 )
-                # 只有当 token 不为空时才进行验证
-                if gitee_token and gitee_token.strip():
-                    signature_found = True
-                    signature_verified = gitee_token == webhook_secret
-                    print(
-                        f"🔍 Token 验证: found={signature_found}, verified={signature_verified}"
-                    )
-                else:
-                    # 如果 token 为空，说明 Gitee 没有配置密码，跳过验证
-                    print(f"⚠️ Gitee Token 为空，跳过验证")
+
+            if not signature_found and ("x-gitee-event" in request.headers or "x-github-event" in request.headers):
+                raise HTTPException(status_code=403, detail="Webhook 缺少签名或密码")
 
             # 如果提供了签名但验证失败，则拒绝请求
             if signature_found and not signature_verified:

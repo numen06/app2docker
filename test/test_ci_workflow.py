@@ -114,11 +114,14 @@ def test_node_must_match(monkeypatch):
         ci_runner.node()
 
 
-def test_webhook_auth_and_dedupe(monkeypatch):
+@pytest.mark.parametrize("platform", ["github", "gitee"])
+def test_webhook_auth_and_dedupe(monkeypatch, platform):
     body = json.dumps(dict(ref="refs/heads/dev", after="b"*40)).encode()
-    pipeline = dict(webhook_secret="token", pipeline_id="id")
-    headers = {"x-github-event": "push"}
+    pipeline = dict(webhook_secret="token", pipeline_id="id", project_type="github_actions")
+    headers = ({"x-github-event": "push"} if platform == "github"
+               else {"x-gitee-event": "Push Hook"})
     calls = []
+    expected = dict(platform="GitHub" if platform == "github" else "Gitee", delivery_id="test-delivery")
 
     class Deliveries:
         def reserve_webhook_delivery(self, *args, **kwargs):
@@ -128,7 +131,7 @@ def test_webhook_auth_and_dedupe(monkeypatch):
             assert task == "queued"
 
     async def dispatch(*args, delivery=None):
-        assert not delivery
+        assert delivery == expected
         calls.append(args)
         return JSONResponse({"task_id": "queued"})
 
@@ -138,7 +141,20 @@ def test_webhook_auth_and_dedupe(monkeypatch):
     with pytest.raises(HTTPException) as exc:
         trigger()
     assert exc.value.status_code == 403
-    headers["x-hub-signature-256"] = "sha256=" + hmac.new(b"token", body, hashlib.sha256).hexdigest()
+    if platform == "github":
+        headers["x-hub-signature-256"] = "sha256=" + hmac.new(b"token", body, hashlib.sha256).hexdigest()
+        headers["x-github-event"] = "ping"
+        assert json.loads(trigger().body)["ignored"]
+        headers["x-github-event"] = "push"
+    else:
+        headers["x-gitee-token"] = "wrong"
+        with pytest.raises(HTTPException) as exc:
+            trigger()
+        assert exc.value.status_code == 403
+        headers.update({"x-gitee-token": "token", "x-gitee-ping": "true"})
+        assert json.loads(trigger().body)["ignored"]
+        del headers["x-gitee-ping"]
+    headers[f"x-{platform}-delivery"] = "test-delivery"
     trigger()
     assert json.loads(trigger().body)["status"] == "duplicate"
     assert calls == [(pipeline, "dev", "branch", "webhook", "b"*40)]

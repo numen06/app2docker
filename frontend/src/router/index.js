@@ -18,11 +18,22 @@ function isTeamAdmin(teamStore, teamId) {
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior(to, from, saved) {
+    if (saved) return saved
+    if (to.name === 'support' && /^#step-\d+$/.test(to.hash)) return { el: to.hash, top: 98 }
+    if (to.name === 'landing' && ['#delivery', '#targets'].includes(to.hash)) return { el: to.hash, top: 60 }
+    if (to.name === 'support' || from.name === 'support' || to.name === 'landing') return { top: 0 }
+  },
   routes: [
     {
       path: '/',
       name: 'landing',
       component: LandingPage,
+    },
+    {
+      path: '/support/:article?',
+      name: 'support',
+      component: () => import('@/pages/SupportPage.vue'),
     },
     {
       path: '/login',
@@ -132,6 +143,7 @@ function needsTeamMembership(authStore, teamStore) {
 }
 
 router.beforeEach(async (to, _from, next) => {
+  if (to.name === 'support') return next()
   const authStore = useAuthStore()
   const teamStore = useTeamStore()
   const needsAuthCheck =
