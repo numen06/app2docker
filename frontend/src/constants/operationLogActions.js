@@ -1,5 +1,8 @@
 /** 操作日志 action → 中文名称（与后端 OperationLogger.log 的 operation 一致） */
 export const OPERATION_LOG_LABELS = {
+  host_join_issue: "签发接入命令",
+  host_join_revoke: "撤销接入命令",
+  host_join_complete: "主机登记",
   login:"登录",
   logout:"登出",
   change_password:"修改密码",
@@ -27,6 +30,10 @@ export const OPERATION_LOG_LABELS = {
   save_config:"保存配置",
   update_system_settings:"更新系统设置",
   build:"构建镜像",
+  build_from_local: "本地文件构建",
+  build_with_config: "按配置构建",
+  create_build_task_log_share_link: "分享构建日志",
+  disk_cleanup_warning: "磁盘清理提醒",
   build_from_source:"从源码构建",
   stop_build_task:"停止构建任务",
   retry_build_task:"重试构建任务",
@@ -85,28 +92,8 @@ export const OPERATION_LOG_LABELS = {
 };
 
 /** 筛选下拉常用操作（按分类排序） */
-export const OPERATION_LOG_FILTER_OPTIONS = [
-  { value:"login", label:"登录" },
-  { value:"logout", label:"登出" },
-  { value:"build", label:"构建镜像" },
-  { value:"build_from_source", label:"从源码构建" },
-  { value:"export", label:"导出镜像" },
-  { value:"pipeline_create", label:"创建流水线" },
-  { value:"pipeline_update", label:"更新流水线" },
-  { value:"pipeline_delete", label:"删除流水线" },
-  { value:"pipeline_run", label:"运行流水线" },
-  { value:"deploy_task_create", label:"创建部署任务" },
-  { value:"deploy_task_execute", label:"执行部署" },
-  { value:"save_config", label:"保存配置" },
-  { value:"save_registries", label:"保存仓库配置" },
-  { value:"template_create", label:"创建模板" },
-  { value:"template_update", label:"更新模板" },
-  { value:"template_delete", label:"删除模板" },
-  { value:"clear_logs", label:"清理操作日志" },
-  { value:"create_user", label:"创建用户" },
-  { value:"update_user", label:"更新用户" },
-  { value:"delete_user", label:"删除用户" },
-];
+export const OPERATION_LOG_FILTER_OPTIONS = Object.entries(OPERATION_LOG_LABELS)
+  .map(([value, label]) => ({ value, label }));
 
 export function getOperationLogLabel(operation) {
   if (!operation) return"—";

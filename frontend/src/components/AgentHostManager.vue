@@ -10,6 +10,7 @@
       ]" />
 
         <div v-if="activeTab === 'hosts'" class="host-manager-toolbar__actions">
+          <HostJoin @refresh="loadHosts" />
           <UiDropdown>
             <template #trigger><Button size="sm"><AppIcon name="plus" />添加主机</Button></template>
             <UiMenuItem @select="handleAddHost('ssh')"><AppIcon name="server" />SSH 主机</UiMenuItem>
@@ -215,7 +216,7 @@
                       <Button variant="ghost" size="sm" title="查看详情" as="RouterLink" :to="{name:'host-info', params:{resourceId:host.host_id}}">
                         <AppIcon  name="info-circle" />
                       </Button>
-                      <Button variant="ghost" size="sm" title="部署命令" @click="showDeployCommand(host)">
+                      <Button v-if="!host.quick_join && host.host_type !== 'portainer'" variant="ghost" size="sm" title="部署命令" @click="showDeployCommand(host)">
                         <AppIcon  name="code" />
                       </Button>
                       <Button variant="ghost" size="sm" title="刷新状态" @click="refreshHostStatus(host)">
@@ -1024,6 +1025,7 @@ import Button from "@/components/ui/button/Button.vue";
 import CardDescriptionPopover from "@/components/ui/CardDescriptionPopover.vue";
 import FormDialog from "@/components/ui/dialog/FormDialog.vue";
 import axios from 'axios';
+import HostJoin from "./HostJoin.vue";
 import BuiltinAgentCard from "./BuiltinAgentCard.vue";
 import HostManager from './HostManager.vue';
 import { copyToClipboard as doCopy } from '../utils/clipboard.js';
@@ -1031,7 +1033,7 @@ import { copyToClipboard as doCopy } from '../utils/clipboard.js';
 export default {
   name: 'AgentHostManager',
   components: {
-    BuiltinAgentCard, CardDescriptionPopover, Badge,
+    HostJoin, BuiltinAgentCard, CardDescriptionPopover, Badge,
     HostManager,
     Button,
     FormDialog,

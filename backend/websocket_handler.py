@@ -319,6 +319,10 @@ async def handle_agent_websocket(
         agent_unique_id = None
 
         if not host:
+            # Deleted or invalid quick-join credentials must never enter the public pending list.
+            if token.startswith(("join_", "j:")):
+                await websocket.close(code=1008, reason="Invalid token")
+                return
             # Token不存在，记录为待加入主机
             logger.info(
                 f"[WebSocket] 未知token，记录为待加入主机: token={token[:16]}..."

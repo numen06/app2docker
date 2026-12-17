@@ -568,6 +568,21 @@ class WebhookDelivery(Base):
     )
 
 
+class HostJoinTicket(Base):
+    """Short-lived, team-scoped authorization. The raw code is never stored."""
+
+    __tablename__ = "host_join_tickets"
+    digest = Column(String(64), primary_key=True)
+    user_id = Column(String(36), nullable=False)
+    team_id = Column(String(36), nullable=False)
+    kind = Column(String(16), nullable=False)
+    origin = Column(String(300), nullable=False)
+    image_id = Column(String(80), nullable=False)
+    architecture = Column(String(32), nullable=False)
+    expires_at = Column(Integer, nullable=False)
+    __table_args__ = (Index("idx_host_join_issuer", "team_id", "user_id", "kind", unique=True),)
+
+
 class AgentHost(Base):
     """Agent主机表"""
 

@@ -18,6 +18,19 @@ from backend.portainer_client import PortainerClient
 logger = logging.getLogger(__name__)
 
 
+def enrollment_digest(token: str) -> str:
+    # Distinguish one-command credentials from older plaintext Agent tokens.
+    return "j:" + hashlib.sha256(token.encode()).hexdigest()[:62]
+
+
+def portainer_key(host: AgentHost) -> str:
+    """Read encrypted API keys and retain compatibility with existing host records."""
+    from backend.crypto_utils import decrypt_password
+
+    value = host.portainer_api_key or ""
+    return decrypt_password(value[7:]) if value.startswith("enc:v1:") else value
+
+
 def _portainer_auth_mode(host_obj: AgentHost) -> str:
     return getattr(host_obj, "portainer_auth_mode", None) or "apiKey"
 
@@ -53,7 +66,7 @@ def create_portainer_client_from_host(
     if not host_obj.portainer_api_key:
         raise ValueError("Portainer API Key 未配置")
     return PortainerClient(
-        host_obj.portainer_url, host_obj.portainer_api_key, int(eid)
+        host_obj.portainer_url, portainer_key(host_obj), int(eid)
     )
 
 
@@ -97,7 +110,8 @@ class AgentHostManager:
             "host_id": host.host_id,
             "name": host.name,
             "host_type": host.host_type or "agent",
-            "token": host.token,
+            "token": None if (host.token or "").startswith("j:") else host.token,
+            "quick_join": (host.token or "").startswith("j:"),
             "agent_unique_id": host.agent_unique_id,
             "portainer_url": host.portainer_url,
             "portainer_auth_mode": _portainer_auth_mode(host),
@@ -224,6 +238,10 @@ class AgentHostManager:
         """根据token查找主机"""
         db = get_db_session()
         try:
+            if not token or token.startswith("j:"):
+                return None
+            if token.startswith("join_"):
+                token = enrollment_digest(token)
             host = db.query(AgentHost).filter(AgentHost.token == token).first()
             return self._to_dict(host) if host else None
         finally:
@@ -609,6 +627,8 @@ class AgentHostManager:
         if not host:
             raise ValueError(f"Agent主机不存在: {host_id}")
 
+        if host.get("quick_join"):
+            raise ValueError("一键接入的令牌仅在安装时下发，无法再次显示")
         token = host["token"]
 
         # 获取服务器URL

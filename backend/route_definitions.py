@@ -6,6 +6,7 @@ import tempfile
 import asyncio
 import base64
 from collections import Counter
+from datetime import date as CalendarDate, datetime as Timestamp, timedelta as Duration
 from typing import Any, Dict, Optional, List
 from fastapi import (
     APIRouter,
@@ -1778,6 +1779,21 @@ async def get_current_user_permissions(request: Request):
         raise HTTPException(status_code=500, detail=f"获取用户权限失败: {str(e)}")
 
 
+def _log_details(value):
+    """Omit secret-bearing fields from historical entries as well as new ones."""
+    import re
+
+    if isinstance(value, dict):
+        return {key: ("***" if re.search(
+            r"password|token|secret|authorization|private.?key|api.?key|cookie|passphrase|join.?code|webhook.?url",
+            key, re.I) else _log_details(item)) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_log_details(item) for item in value]
+    if isinstance(value, str):
+        return re.sub(r"(?i)(bearer |[?&](?:token|secret|code|api_key)=)[^&\s]+", r"\1***", value)
+    return value
+
+
 @router.get("/operation-logs")
 async def get_operation_logs(
     request: Request,
@@ -1786,6 +1802,8 @@ async def get_operation_logs(
     username: Optional[str] = Query(None, description="过滤用户名"),
     operation: Optional[str] = Query(None, description="过滤操作类型"),
     auth_events: bool = Query(False, description="仅系统管理员可查看登录和登出"),
+    start_date: Optional[CalendarDate] = Query(None, description="起始日期，含当天"),
+    end_date: Optional[CalendarDate] = Query(None, description="结束日期，含当天"),
     team_id: Optional[str] = Query(None, description="按团队过滤"),
 ):
     """获取操作日志（支持分页）"""
@@ -1807,6 +1825,12 @@ async def get_operation_logs(
                 scoped_team_id = resolve_team_scope_from_request(db, auth_username, team_id)
                 query = db.query(OperationLog).filter(OperationLog.team_id == scoped_team_id)
 
+            if start_date and end_date and start_date > end_date:
+                raise HTTPException(400, "开始日期不能晚于结束日期")
+            if start_date:
+                query = query.filter(OperationLog.timestamp >= Timestamp.combine(start_date, Timestamp.min.time()))
+            if end_date and end_date < CalendarDate.max:
+                query = query.filter(OperationLog.timestamp < Timestamp.combine(end_date + Duration(days=1), Timestamp.min.time()))
             if username:
                 query = query.filter(OperationLog.username == username)
             if operation:
@@ -1818,7 +1842,7 @@ async def get_operation_logs(
             # 计算分页
             offset = (page - 1) * page_size
             logs_query = (
-                query.order_by(OperationLog.timestamp.desc())
+                query.order_by(OperationLog.timestamp.desc(), OperationLog.id.desc())
                 .offset(offset)
                 .limit(page_size)
             )
@@ -1830,7 +1854,8 @@ async def get_operation_logs(
                     "timestamp": log.timestamp.isoformat() if log.timestamp else None,
                     "username": log.username,
                     "operation": log.action,
-                    "details": log.details or {},
+                    "details": _log_details(log.details or {}),
+                    "id": log.id,
                 }
                 for log in logs
             ]
@@ -11823,10 +11848,12 @@ async def test_portainer_connection_by_host(
                     password=host_obj.portainer_password,
                 )
             else:
+                from backend.agent_host_manager import portainer_key
+
                 result = manager.test_portainer_connection(
                     str(portainer_url),
                     int(endpoint_id),
-                    api_key=str(host_obj.portainer_api_key),
+                    api_key=portainer_key(host_obj),
                     auth_mode="apiKey",
                 )
             return JSONResponse(result)
