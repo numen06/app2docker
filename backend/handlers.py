@@ -47,6 +47,7 @@ INDEX_FILE = "dist/index.html"  # 前端入口文件
 
 # 导入 Docker 构建器
 from backend.docker_builder import create_docker_builder
+from backend.build_workers import scheduled_build
 
 # 全局 Docker 构建器（在配置更新时会重新创建）
 docker_builder = None
@@ -2078,8 +2079,8 @@ class BuildManager:
 
             # 拉取基础镜像时，Docker 会默认到所有仓库中寻找，不需要指定认证仓库
 
-            build_stream = docker_builder.build_image(
-                path=build_context, tag=full_tag, pull=True  # 自动拉取基础镜像
+            build_stream = scheduled_build(
+                docker_builder, task_id, path=build_context, tag=full_tag, pull=True  # 自动拉取基础镜像
             )
             build_succeeded = False
             last_error = None
@@ -3459,7 +3460,7 @@ logs/
                         else:
                             log(f"🚀 构建默认阶段（无 target）\n")
 
-                        build_stream = docker_builder.build_image(**build_kwargs)
+                        build_stream = scheduled_build(docker_builder, task_id, **build_kwargs)
                         log(f"✅ Docker 构建流已启动\n")
                     except Exception as e:
                         log(f"❌ 启动 Docker 构建失败: {str(e)}\n")
@@ -3614,7 +3615,7 @@ logs/
                             build_kwargs["target"] = target_stage
                             log(f"🚀 构建目标阶段: {target_stage}\n")
 
-                            build_stream = docker_builder.build_image(**build_kwargs)
+                            build_stream = scheduled_build(docker_builder, task_id, **build_kwargs)
                             log(f"✅ Docker 构建流已启动\n")
                         except Exception as e:
                             log(f"❌ 启动 Docker 构建失败: {str(e)}\n")
@@ -4021,7 +4022,7 @@ logs/
                         build_kwargs["auth_config"] = self._registry_auth_for_image(
                             task_id, full_tag
                         )
-                    build_stream = docker_builder.build_image(**build_kwargs)
+                    build_stream = scheduled_build(docker_builder, task_id, **build_kwargs)
                     log(f"✅ Docker 构建流已启动\n")
                 except Exception as e:
                     log(f"❌ 启动 Docker 构建失败: {str(e)}\n")

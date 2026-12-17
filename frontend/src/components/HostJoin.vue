@@ -6,9 +6,23 @@
     <div class="min-w-0 space-y-4 text-sm">
       <p class="break-all">接入团队 · <strong>{{ team.activeTeam?.name }}</strong></p>
       <UiTabs v-model="kind" :items="types" />
+      <fieldset v-if="kind === 'agent'" class="space-y-2" :disabled="busy || !!current">
+        <legend class="font-medium">主机用途</legend>
+        <div class="grid grid-cols-2 gap-2">
+          <Button v-for="item in purposes" :key="item.value" type="button"
+            :aria-pressed="purpose === item.value" :variant="purpose === item.value ? 'default' : 'outline'"
+            :disabled="busy || !!current" @click="purpose = item.value">
+            {{ item.label }}
+          </Button>
+        </div>
+        <p class="text-xs leading-5 text-muted-foreground">
+          {{ purpose === 'build' ? '只接收本团队的单架构 Docker 镜像构建，每次一项。会收到构建上下文及参数，镜像回传服务端，不能作为部署目标。' : '作为部署目标，不分配构建任务。实际发布需单独授权。' }}
+        </p>
+      </fieldset>
+      <p v-else class="font-medium">主机用途 · 部署</p>
       <p class="text-muted-foreground">{{ descriptions[kind] }}</p>
       <p v-if="kind === 'agent'" class="text-xs text-muted-foreground">
-        仅在可信 Linux 主机使用。客户端需要访问 Docker 套接字，默认关闭业务发布。已存在同名容器时会停止安装。
+        仅在可信 Linux 主机使用。客户端需要访问 Docker 套接字，默认关闭业务发布。已有同名容器会停止安装。生成命令后需先撤销才能更改用途。
       </p>
       <p v-else class="text-xs text-muted-foreground">只登记连接信息，不安装软件。接入后请在主机卡片上测试连接。</p>
       <AlertBanner :message="error" />
@@ -47,6 +61,8 @@ const emit = defineEmits(["refresh"]);
 const team = useTeamStore();
 const open = ref(false);
 const kind = ref("agent");
+const purpose = ref("deploy");
+const purposes = [{value:"deploy",label:"部署"}, {value:"build",label:"分担构建"}];
 const types = [{value:"agent",label:"Agent"}, {value:"ssh",label:"SSH"}, {value:"portainer",label:"Portainer"}];
 const descriptions = {
   agent: "在有 curl 和 Docker 权限的目标机运行。自动加载 Rust Agent 镜像，以主机名登记并启动容器。",
@@ -67,6 +83,8 @@ watch([kind, open], () => { reveal.value = false; error.value = ""; });
 watch(open, value => {
   clearInterval(timer);
   if (value) {
+    kind.value = "agent";
+    purpose.value = "deploy";
     now.value = Date.now();
     timer = setInterval(() => {
       now.value = Date.now();
@@ -92,7 +110,7 @@ async function requestTicket(cancel) {
       delete tickets.value[type];
       reveal.value = false;
     } else {
-      const { data } = await axios.post("/api/host-join/tickets", null, { params: { team_id, kind: type } });
+      const { data } = await axios.post("/api/host-join/tickets", null, { params: { team_id, kind: type, purpose: type === "agent" ? purpose.value : "deploy" } });
       if (open.value && team.activeTeamIdForApi === team_id) {
         tickets.value[type] = { ...data, deadline: Date.now() + data.expires_in * 1000 };
       }

@@ -2938,7 +2938,7 @@ export default {
       this.loadingHosts = true;
       try {
         const res = await axios.get("/api/agent-hosts");
-        this.agentHosts = res.data.hosts || [];
+        this.agentHosts = (res.data.hosts || []).filter(h => h.purpose !== "build");
         this.localAgent = res.data.local_agent ?? null;
       } catch (error) {
         this.agentHosts = [];

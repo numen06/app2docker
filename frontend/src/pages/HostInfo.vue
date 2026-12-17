@@ -25,6 +25,7 @@ async function copyToken() {
   <div class="flex flex-wrap items-center gap-3">
     <h2 class="text-lg font-semibold">{{ host.name }}</h2>
     <Badge :variant="host.status === 'online' ? 'success' : 'default'">{{ ({online:'在线',offline:'离线',connecting:'连接中'})[host.status] || "未知" }}</Badge>
+    <Badge variant="secondary">{{ host.purpose === 'build' ? '构建节点' : '部署主机' }}</Badge>
     <Button v-if="host.token" class="sm:ml-auto" variant="outline" size="sm" @click="copyToken">复制主机令牌</Button>
   </div>
   <section v-for="[title, fields] in sections" :key="title" class="mt-5 border-t pt-4">

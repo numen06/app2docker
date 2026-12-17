@@ -116,6 +116,13 @@ def _run_init_db_migrations():
 
     # 创建所有表
     Base.metadata.create_all(bind=engine)
+    with engine.begin() as conn:
+        for table in ("host_join_tickets", "agent_hosts"):
+            columns = conn.exec_driver_sql(f"PRAGMA table_info({table})")
+            if "purpose" not in {row[1] for row in columns}:
+                conn.exec_driver_sql(
+                    f"ALTER TABLE {table} ADD COLUMN purpose VARCHAR(12) NOT NULL DEFAULT 'deploy'"
+                )
 
     # 迁移：添加webhook_allowed_branches字段（如果不存在）
     migrate_add_webhook_allowed_branches()

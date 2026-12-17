@@ -138,11 +138,11 @@ docker run -d \
 内置和独立客户端共用 `agent/` 下的 Rust 程序。独立镜像包含 Docker CLI 与 Compose，不依赖 Python。目标主机须先构建或离线导入镜像，再使用主机管理页生成的参数。默认只允许状态检查，业务发布关闭。
 
 ```bash
-docker build -f agent.Dockerfile -t local/app2docker-agent:3.1.4 .
+docker build -f agent.Dockerfile -t local/app2docker-agent:3.2.0 .
 docker run -d --name app2docker-agent --restart=unless-stopped \
   --env-file /etc/app2docker/agent.env \
   -v /var/run/docker.sock:/var/run/docker.sock \
-  local/app2docker-agent:3.1.4
+  local/app2docker-agent:3.2.0
 ```
 
 连接配置、验收和迁移步骤见 [主机客户端](docs/rust-agent.md)。

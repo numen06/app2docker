@@ -299,7 +299,7 @@ class DeployTaskManager:
                 agent_config = target.get("agent", {})
                 host_name = agent_config.get("name")
                 # 查询主机类型
-                agent_hosts = self.agent_manager.list_agent_hosts()
+                agent_hosts = [h for h in self.agent_manager.list_agent_hosts() if h.get("purpose") != "build"]
                 for host in agent_hosts:
                     if host.get("name") == host_name:
                         host_type = host.get("host_type", "agent")
@@ -369,7 +369,7 @@ class DeployTaskManager:
             host_info = None
             if host_type == "agent" or host_type == "portainer":
                 # 从列表中查找主机
-                agent_hosts = self.agent_manager.list_agent_hosts()
+                agent_hosts = [h for h in self.agent_manager.list_agent_hosts() if h.get("purpose") != "build"]
                 for host in agent_hosts:
                     if host.get("name") == host_name:
                         host_info = host
@@ -826,7 +826,7 @@ class DeployTaskManager:
         agent_name = agent_config.get("name")
 
         # 查找 Agent 主机
-        agent_hosts = self.agent_manager.list_agent_hosts()
+        agent_hosts = [h for h in self.agent_manager.list_agent_hosts() if h.get("purpose") != "build"]
         agent_host = None
         for host in agent_hosts:
             if host.get("name") == agent_name:

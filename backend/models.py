@@ -572,6 +572,7 @@ class HostJoinTicket(Base):
     """Short-lived, team-scoped authorization. The raw code is never stored."""
 
     __tablename__ = "host_join_tickets"
+    purpose = Column(String(12), nullable=False, default="deploy", server_default="deploy")
     digest = Column(String(64), primary_key=True)
     user_id = Column(String(36), nullable=False)
     team_id = Column(String(36), nullable=False)
@@ -587,6 +588,7 @@ class AgentHost(Base):
     """Agent主机表"""
 
     __tablename__ = "agent_hosts"
+    purpose = Column(String(12), nullable=False, default="deploy", server_default="deploy")
 
     host_id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     name = Column(String(255), nullable=False, unique=True)

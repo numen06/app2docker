@@ -45,7 +45,7 @@ def resolve_image():
 
     try:
         image = docker_builder.client.images.get(
-            os.environ.get("A2D_JOIN_IMAGE", "local/app2docker-agent:3.1.4")
+            os.environ.get("A2D_JOIN_IMAGE", "local/app2docker-agent:3.2.0")
         )
         if (image.attrs.get("Os") != "linux"
                 or image.attrs["Config"]["Entrypoint"] != ["/usr/local/bin/app2docker-agent"]
@@ -69,7 +69,7 @@ def check_ticket(db, code):
 
 
 @router.post("/tickets", summary="生成一次性接入命令")
-def issue(request: Request, team_id: str, kind: Kind):
+def issue(request: Request, team_id: str, kind: Kind, purpose: Literal["deploy", "build"] = "deploy"):
     """团队管理员从 HTTPS 工作台签发。每个账号在同一团队每种类型仅保留最新一条，10 分钟有效。"""
     with get_db_session() as db:
         username, user_id = current_team(db, request, team_id)
@@ -78,6 +78,8 @@ def issue(request: Request, team_id: str, kind: Kind):
             raise HTTPException(400, "请通过可从目标机访问的 HTTPS 地址打开工作台")
         if not request.headers.get("authorization"):
             raise HTTPException(401, "请重新登录工作台签发接入命令")
+        if purpose == "build" and kind != "agent":
+            raise HTTPException(400, "分担构建需要 Rust Agent")
         image = resolve_image() if kind == "agent" else None
         code = secrets.token_urlsafe(32)
         now = int(time.time())
@@ -86,11 +88,12 @@ def issue(request: Request, team_id: str, kind: Kind):
         row = HostJoinTicket(digest=digest(code), team_id=team_id, user_id=user_id, kind=kind,
                              origin=origin, expires_at=now + TTL, image_id=image.id if image else "",
                              architecture=image.attrs["Architecture"] if image else "")
+        row.purpose = purpose
         db.add(row)
         db.commit()
         command = f"curl -qfsS -d code={code} {shlex.quote(origin + '/api/host-join/install')} | sh"
         result = dict(command=command, ticket_id=row.digest, expires_in=TTL, architecture=row.architecture)
-    OperationLogger.log(username, "host_join_issue", {"host_type": kind}, team_id=team_id)
+    OperationLogger.log(username, "host_join_issue", {"host_type": kind, "purpose": purpose}, team_id=team_id)
     return JSONResponse(result, headers=NO_STORE)
 
 
@@ -111,7 +114,7 @@ def install(code: str = Form(...)):
     """由生成的命令调用。仅使用一次性接入码，无需提供个人令牌。"""
     with get_db_session() as db:
         ticket, _ = check_ticket(db, code)
-        params = dict(server=ticket.origin, kind=ticket.kind, image=ticket.image_id,
+        params = dict(server=ticket.origin, kind=ticket.kind, purpose=ticket.purpose, image=ticket.image_id,
                       arch=ticket.architecture, code=code)
     script = Path(__file__).with_name("host_join.sh").read_text(encoding="utf-8")
     settings = "".join(f"{key}={shlex.quote(value)}\n" for key, value in params.items())
@@ -158,11 +161,12 @@ def register(code: str = Form(...), name: str = Form(...), address: str = Form("
         # Claim by conditional delete within the host creation transaction.
         ticket, username = check_ticket(db, code)
         kind, team_id, user_id = ticket.kind, ticket.team_id, ticket.user_id
+        purpose = ticket.purpose
         token = None
         fields = dict(host_id=str(uuid.uuid4()), name=name, team_id=team_id, created_by=user_id)
         if kind == "agent":
             token = "join_" + secrets.token_urlsafe(32)
-            host = AgentHost(**fields, host_type=kind, token=enrollment_digest(token))
+            host = AgentHost(**fields, host_type=kind, purpose=purpose, token=enrollment_digest(token))
         else:
             validate_address(address, kind)
             if not secret or len(secret) > 8192 or not re.fullmatch(r"[1-9][0-9]{0,8}", number):
@@ -193,6 +197,6 @@ def register(code: str = Form(...), name: str = Form(...), address: str = Form("
         except IntegrityError:
             db.rollback()
             raise HTTPException(409, "主机登记冲突")
-    OperationLogger.log(username, "host_join_complete", {"host_type": kind, "name": name,
+    OperationLogger.log(username, "host_join_complete", {"host_type": kind, "purpose": purpose, "name": name,
                         "host_id": fields["host_id"]}, team_id=team_id)
     return PlainTextResponse(token or "registered", headers=NO_STORE)

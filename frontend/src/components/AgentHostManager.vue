@@ -97,6 +97,7 @@
                 </div>
                 <div class="host-card__badges">
                   <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground"><AppIcon  name="server" class="me-1" />SSH</span>
+                  <Badge variant="secondary">部署</Badge>
                   <span v-if="host.has_private_key" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-50 text-sky-800"><AppIcon  name="key" class="me-1" />密钥</span>
                   <span v-else-if="host.has_password" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground"><AppIcon  name="lock" class="me-1" />密码</span>
                   <CardDescriptionPopover :text="host.description" />
@@ -151,6 +152,8 @@
                   <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium" :class="host.host_type === 'portainer' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'">
                     <AppIcon  name="network-wired" class="me-1" />{{ host.host_type === 'portainer' ? 'Portainer' : 'Agent' }}
                   </span>
+                  <Badge v-if="host.purpose === 'build'" variant="secondary" class="bg-blue-50 text-blue-700">{{ host.status === 'online' && host.host_info?.building ? '构建中' : '构建' }}</Badge>
+                  <Badge v-else variant="secondary">部署</Badge>
                   <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ms-1" :class="getStatusBadgeClass(host.status)">
                     <AppIcon :name="getStatusIcon(host.status)" :spin="host.status === 'connecting'" /> {{ getStatusText(host.status) }}
                   </span>
@@ -517,6 +520,8 @@
                 <div class="rounded-md border px-3 py-2 text-sm border-sky-200 bg-sky-50 text-sky-900 mb-0">
                   <AppIcon :name="hostForm.host_type === 'agent' ? 'network-wired' : 'docker'" />
                   <strong class="ml-2">{{ hostForm.host_type === 'agent' ? 'Agent主机' : 'Portainer主机' }}</strong>
+                  <span class="ml-2">部署</span>
+                  <p v-if="hostForm.host_type === 'agent'" class="mt-1 text-xs">需要分担构建时，请由团队管理员选择「一键接入 → Agent → 分担构建」。</p>
                 </div>
               </div>
               <div class="mb-3" v-else>
@@ -777,7 +782,7 @@
 
                 v-model="agentImage"
                 @change="loadDeployCommand"
-                placeholder="local/app2docker-agent:3.1.4"
+                placeholder="local/app2docker-agent:3.2.0"
               />
             </div>
             <div v-if="deployCommand" class="mb-3">
@@ -971,7 +976,7 @@
 
                 v-model="agentImage"
                 @change="loadSecretDeployCommand"
-                placeholder="local/app2docker-agent:3.1.4"
+                placeholder="local/app2docker-agent:3.2.0"
               />
             </div>
             <div class="mb-3">
@@ -1058,7 +1063,7 @@ export default {
       selectedHost: null,
       saving: false,
       deployType: 'compose',
-      agentImage: 'local/app2docker-agent:3.1.4',
+      agentImage: 'local/app2docker-agent:3.2.0',
       deployCommand: null,
       deployComposeContent: null,
       loadingDeployCommand: false,

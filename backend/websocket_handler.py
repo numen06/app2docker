@@ -31,7 +31,7 @@ class ConnectionManager:
         """连接WebSocket并验证token"""
         # 验证token
         host = self.manager.get_agent_host_by_token(token)
-        if not host:
+        if not host or host.get("purpose") == "build":
             await websocket.close(code=1008, reason="Invalid token")
             return False
 
@@ -313,6 +313,9 @@ async def handle_agent_websocket(
     if not secret_key and token:
         # 旧方式：直接使用token验证
         host = manager.get_agent_host_by_token(token)
+        if host and host.get("purpose") == "build":
+            await websocket.close(code=1008, reason="Build connection required")
+            return
         is_pending = False
         host_id = None
         host_name = None

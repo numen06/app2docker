@@ -51,7 +51,7 @@ class ExecutorFactory:
     
     def _create_agent_executor(self, host_name: str) -> Optional[AgentExecutor]:
         """创建Agent执行器"""
-        agent_hosts = self.agent_manager.list_agent_hosts()
+        agent_hosts = [h for h in self.agent_manager.list_agent_hosts() if h.get("purpose") != "build"]
         agent_host = None
         
         for host in agent_hosts:
@@ -71,7 +71,7 @@ class ExecutorFactory:
     
     def _create_portainer_executor(self, host_name: str) -> Optional[PortainerExecutor]:
         """创建Portainer执行器"""
-        agent_hosts = self.agent_manager.list_agent_hosts()
+        agent_hosts = [h for h in self.agent_manager.list_agent_hosts() if h.get("purpose") != "build"]
         portainer_host = None
         
         for host in agent_hosts:

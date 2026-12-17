@@ -80,10 +80,15 @@ install_agent() {
     export AGENT_TOKEN
     docker run -d --name app2docker-agent --hostname "$machine" \
         --restart unless-stopped --read-only --cap-drop ALL --security-opt no-new-privileges \
+        --tmpfs /tmp:rw,noexec,nosuid,nodev,size=128m -e AGENT_PURPOSE="$purpose" \
         -e AGENT_TOKEN -e SERVER_URL="$server" -e AGENT_AUTH_HEADERS=1 -e AGENT_ALLOW_DEPLOY=0 \
         -v /var/run/docker.sock:/var/run/docker.sock:ro "$image" >/dev/null \
         || fail '主机已登记，容器启动失败，请在主机管理检查离线记录'
     unset AGENT_TOKEN
+    if [ "$purpose" = build ]; then
+        printf '构建节点 %s 已启动，仅接收本团队镜像构建，请检查在线状态。\n' "$name"
+        return
+    fi
     printf 'Agent 已启动，业务发布关闭。请在主机管理确认 %s 在线，或查看 docker logs app2docker-agent。\n' "$name"
 }
 

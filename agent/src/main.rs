@@ -1,3 +1,4 @@
+mod build;
 mod deploy;
 mod host;
 
@@ -198,6 +199,9 @@ async fn session(
 }
 
 async fn serve(cfg: Config) -> Result<()> {
+    if setting("AGENT_PURPOSE").as_deref() == Some("build") {
+        return build::serve(cfg).await;
+    }
     let (metrics_tx, metrics) = watch::channel(host::snapshot(cfg.deploy).await);
     let enabled = cfg.deploy;
     tokio::spawn(async move {

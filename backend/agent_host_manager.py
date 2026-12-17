@@ -111,6 +111,7 @@ class AgentHostManager:
             "name": host.name,
             "host_type": host.host_type or "agent",
             "token": None if (host.token or "").startswith("j:") else host.token,
+            "purpose": host.purpose or "deploy",
             "quick_join": (host.token or "").startswith("j:"),
             "agent_unique_id": host.agent_unique_id,
             "portainer_url": host.portainer_url,
@@ -609,7 +610,7 @@ class AgentHostManager:
         self,
         host_id: str,
         deploy_type: str = "run",
-        agent_image: str = "local/app2docker-agent:3.1.4",
+        agent_image: str = "local/app2docker-agent:3.2.0",
         server_url: Optional[str] = None,
     ) -> Dict:
         """生成部署命令
