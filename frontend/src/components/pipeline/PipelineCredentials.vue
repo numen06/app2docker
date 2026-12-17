@@ -114,17 +114,17 @@ async function change(item, remove = false) {
     <p v-if="!teamId">请选择团队</p>
     <p v-else-if="error" class="text-destructive">{{ error }}</p>
     <p v-else-if="loading" class="text-muted-foreground">正在加载凭证…</p>
-    <div v-else class="panel overflow-x-auto">
-      <UiTable>
+    <div v-else>
+      <UiTable stacked min-width-class="table-fixed [overflow-wrap:anywhere]">
         <UiTableHeader><UiTableRow>
           <UiTableHead>凭证</UiTableHead><UiTableHead>授权范围</UiTableHead>
-          <UiTableHead>状态 / 到期日</UiTableHead><UiTableHead>调用次数</UiTableHead>
-          <UiTableHead v-if="admin" class="text-right">操作</UiTableHead>
+          <UiTableHead class="w-36">状态 / 到期日</UiTableHead><UiTableHead class="w-24">调用次数</UiTableHead>
+          <UiTableHead v-if="admin" class="w-60 text-right">操作</UiTableHead>
         </UiTableRow></UiTableHeader>
         <UiTableBody>
-          <UiTableRow v-if="!visible.length"><UiTableCell colspan="5" class="p-8 text-center text-muted-foreground">暂无匹配的凭证</UiTableCell></UiTableRow>
+          <UiTableRow v-if="!visible.length"><UiTableCell :colspan="admin ? 5 : 4" class="p-8 text-center text-muted-foreground">暂无匹配的凭证</UiTableCell></UiTableRow>
           <UiTableRow v-for="item in visible" :key="item.id">
-            <UiTableCell class="min-w-56 max-w-sm space-y-1">
+            <UiTableCell data-label="凭证" class="space-y-1">
               <div class="font-medium break-all">{{ item.name }}</div>
               <div class="text-xs text-muted-foreground">{{ types[item.kind] }}{{ managed(item) ? " · NUC 隔离托管" : "" }}</div>
               <div class="break-all text-xs text-muted-foreground">{{ item.description }}</div>
@@ -134,17 +134,19 @@ async function change(item, remove = false) {
                 <pre v-if="!managed(item) && item.kind !== 'android'" class="my-2 whitespace-pre-wrap break-all">{{ example(item) }}</pre>
               </details>
             </UiTableCell>
-            <UiTableCell class="max-w-xs break-words">{{ item.shared ? "团队共享" : item.pipelines.map(pipelineName).join("、") }}</UiTableCell>
-            <UiTableCell class="whitespace-nowrap">
+            <UiTableCell data-label="授权范围">{{ item.shared ? "团队共享" : item.pipelines.map(pipelineName).join("、") }}</UiTableCell>
+            <UiTableCell data-label="状态">
               <Badge :variant="({active:'success',expiring:'warning',expired:'danger',disabled:'default'})[item.status]">{{ states[item.status] }}</Badge>
               <div class="mt-1 text-xs text-muted-foreground">{{ item.expires || "未设到期日" }}</div>
             </UiTableCell>
-            <UiTableCell>{{ item.uses }}</UiTableCell>
-            <UiTableCell v-if="admin" class="whitespace-nowrap text-right">
+            <UiTableCell data-label="调用次数">{{ item.uses }}</UiTableCell>
+            <UiTableCell v-if="admin">
+              <div class="flex flex-wrap justify-end gap-1 [&>*]:px-2">
               <Button variant="ghost" size="sm" as="RouterLink" :to="{name:'credential-history', params:{resourceId:item.id}}">使用记录</Button>
               <Button v-if="!managed(item)" variant="ghost" size="sm" :disabled="busy" @click="edit(item)">编辑</Button>
               <Button variant="outline" size="sm" :disabled="busy" @click="change(item)">{{ item.enabled ? "停用" : "启用" }}</Button>
               <Button v-if="!managed(item) && !item.enabled" variant="ghost" size="sm" class="text-destructive" :disabled="busy" @click="change(item,true)">删除</Button>
+              </div>
             </UiTableCell>
           </UiTableRow>
         </UiTableBody>

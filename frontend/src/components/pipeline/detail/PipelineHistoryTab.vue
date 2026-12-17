@@ -1,6 +1,6 @@
 <template>
   <div class="pipeline-history-tab">
-    <div class="mb-3 grid grid-cols-1 gap-3" :class="fileCI ? 'md:grid-cols-4' : 'md:grid-cols-3'">
+    <div class="mb-3 grid grid-cols-1 gap-3" :class="fileCI ? '@min-[32rem]/workspace:grid-cols-2 @min-[54rem]/workspace:grid-cols-4' : '@min-[36rem]/workspace:grid-cols-3'">
       <div v-if="fileCI">
         <UiLabel class="mb-1 block text-xs font-medium">追踪记录</UiLabel>
         <UiInput v-model="search" type="search" maxlength="128" placeholder="提交、分支、运行、任务或投递 ID" @keyup.enter="resetAndLoad" />
@@ -54,40 +54,41 @@
       <p class="mb-0">暂无历史构建记录</p>
     </div>
     <div v-else class="overflow-x-auto">
-      <UiTable class="w-full border-collapse text-sm">
+      <UiTable stacked min-width-class="table-fixed [overflow-wrap:anywhere]">
         <UiTableHeader>
           <UiTableRow>
-            <UiTableHead>任务ID</UiTableHead>
-            <UiTableHead>来源</UiTableHead>
-            <UiTableHead>状态</UiTableHead>
+            <UiTableHead class="w-28">任务ID</UiTableHead>
+            <UiTableHead class="w-24">来源</UiTableHead>
+            <UiTableHead class="w-32">状态</UiTableHead>
             <UiTableHead>{{ fileCI ? '提交 / 制品' : '镜像或提交' }}</UiTableHead>
-            <UiTableHead>触发时间</UiTableHead>
-            <UiTableHead>操作</UiTableHead>
+            <UiTableHead class="w-40">触发时间</UiTableHead>
+            <UiTableHead class="w-48">操作</UiTableHead>
           </UiTableRow>
         </UiTableHeader>
         <UiTableBody>
           <UiTableRow v-for="task in historyTasks" :key="task.task_id || task.ci?.run_id">
-            <UiTableCell><code>{{ task.task_id?.substring(0, 8) || '—' }}</code></UiTableCell>
-            <UiTableCell>{{ sources[task.trigger_source] || task.trigger_source || "—" }}</UiTableCell>
-            <UiTableCell>
+            <UiTableCell data-label="任务 ID"><code>{{ task.task_id?.substring(0, 8) || '—' }}</code></UiTableCell>
+            <UiTableCell data-label="来源">{{ sources[task.trigger_source] || task.trigger_source || "—" }}</UiTableCell>
+            <UiTableCell data-label="状态">
               <Badge :variant="statuses[task.status]?.[1]">{{ statuses[task.status]?.[0] || task.status }}</Badge>
               <p v-if="task.error" class="mt-1 max-w-xs break-words text-xs text-destructive">{{ task.error }}</p>
             </UiTableCell>
-            <UiTableCell class="font-mono text-xs">
+            <UiTableCell data-label="构建内容" class="font-mono text-xs">
               <span v-if="task.ci?.commit" :title="task.ci.commit">{{ task.ci.ref }} · {{ task.ci.commit.slice(0, 12) }}</span>
               <span v-else-if="!fileCI && task.image">{{ task.image }}:{{ task.tag }}</span>
               <span v-else>—</span>
               <Button v-if="artifactsByTask.has(task.task_id)" variant="link" size="sm"
                 @click="emit('trace', task.task_id)">查看制品</Button>
             </UiTableCell>
-            <UiTableCell class="text-xs text-muted-foreground">{{ formatDateTime(task.triggered_at) }}</UiTableCell>
+            <UiTableCell data-label="触发时间" class="text-xs text-muted-foreground">{{ formatDateTime(task.triggered_at) }}</UiTableCell>
             <UiTableCell>
+              <div class="flex flex-wrap gap-1">
               <Button v-if="task.ci?.run_id && task.task_id && task.status !== 'deleted'"
-                as="RouterLink" :to="taskLocation(task.task_id, 'trace')" variant="outline" size="sm" class="mr-1">追踪</Button>
-              <Button v-else-if="task.ci?.run_id" variant="outline" size="sm" class="mr-1"
+                as="RouterLink" :to="taskLocation(task.task_id, 'trace')" variant="outline" size="sm">追踪</Button>
+              <Button v-else-if="task.ci?.run_id" variant="outline" size="sm"
                 as="RouterLink" :to="{name:'run-evidence', params:{pipelineId:route.params.pipelineId,resourceId:task.task_id || task.ci.run_id}}">追踪</Button>
               <Button v-if="task.ci?.jobs && ['failed', 'stopped'].includes(task.status)"
-                :disabled="retrying" variant="outline" size="sm" class="mr-1" @click="retry(task)">重试</Button>
+                :disabled="retrying" variant="outline" size="sm" @click="retry(task)">重试</Button>
               <Button
                 v-if="task.task_id && task.status !== 'deleted'"
                 variant="outline"
@@ -96,6 +97,7 @@
               >
                 日志
               </Button>
+              </div>
             </UiTableCell>
           </UiTableRow>
         </UiTableBody>

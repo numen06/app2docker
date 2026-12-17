@@ -1,5 +1,5 @@
 <template>
-  <Card class="mb-4 p-4 text-sm">
+  <Card class="mb-4 p-4 text-sm [overflow-wrap:anywhere]">
     <header class="flex flex-wrap items-center gap-2">
       <h3 class="mr-auto font-semibold">文件制品 · {{ fileModes[pipeline.project_type] }}</h3>
       <Badge variant="warning">业务发布关闭</Badge>

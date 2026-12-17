@@ -19,7 +19,7 @@ const TAB_META = {
   dockerfile: { label:"Dockerfile", icon:"file-code" },
   resource: { label:"资源包", icon:"archive" },
   webhook: { label:"Webhook", icon:"link" },
-  post_webhook: { label:"构建后 Webhook", icon:"bell" },
+  post_webhook: { label:"构建后 Webhook", shortLabel:"构建后回调", icon:"bell" },
   other: { label:"其他选项", icon:"sliders-h" },
 };
 

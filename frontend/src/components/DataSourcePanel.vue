@@ -33,9 +33,8 @@
       <p class="mt-2 text-xs text-muted-foreground">在镜像构建或流水线中验证 Git 仓库时可保存为数据源</p>
     </EmptyState>
     <div v-else class="grid grid-cols-1 gap-4 [overflow-wrap:anywhere] @min-[49rem]/workspace:grid-cols-2 @min-[76rem]/workspace:grid-cols-3">
-      <div v-for="source in sources" :key="source.source_id">
-        <div class="panel h-full">
-          <div class="rounded-t-xl border-b border-border bg-card px-4 py-3">
+      <div v-for="source in sources" :key="source.source_id" class="panel resource-card source-card">
+          <div class="resource-card-head rounded-t-xl border-b border-border bg-card px-4 py-3">
             <div class="mb-2 min-w-0">
               <div class="flex flex-wrap items-center gap-1.5 mb-1">
                 <h5 class="text-base font-semibold text-foreground mb-0">
@@ -103,7 +102,7 @@
             </div>
           </div>
 
-          <div class="p-4">
+          <div class="source-body p-4">
             <div class="mb-3">
               <div class="flex items-center mb-1">
                 <AppIcon  style="width: 18px;" name="code-branch" class="text-muted-foreground mr-2" />
@@ -153,7 +152,6 @@
               </div>
             </div>
           </div>
-        </div>
       </div>
     </div>
 
@@ -1323,21 +1321,7 @@ async function commitDockerfile() {
 </script>
 
 <style scoped>
-.data-source-panel :deep(.rounded-lg) {
-  transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.data-source-panel :deep(.rounded-lg:hover) {
-  transform: translateY(-2px);
-  box-shadow: 0 0.5rem 1rem hsl(var(--foreground) / 0.08);
-}
-
 @media (max-width: 767px) {
-  .data-source-panel :deep(.rounded-lg:hover) {
-    transform: none;
-    box-shadow: 0 1px 2px hsl(var(--foreground) / 0.05);
-  }
-
   .data-source-dockerfile-toolbar .flex.items-end {
     width: 100%;
   }

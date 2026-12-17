@@ -3,7 +3,7 @@
                 <!-- 基本信息 Tab -->
                 <div
                   v-if="section === 'basic'"
-                  class="pipeline-config-pane"
+                  class="pipeline-config-pane panel p-4"
                   role="tabpanel"
                   id="basic-pane"
                 >
@@ -23,9 +23,9 @@
                     </div>
                     <div class="pipeline-field pipeline-field--full">
                       <UiLabel class="block text-sm font-medium text-foreground">描述</UiLabel>
-                      <UiInput
+                      <UiTextarea
                         v-model="formData.description"
-                        type="text"
+                        rows="3"
 
                         placeholder="流水线描述（可选）"
                       />

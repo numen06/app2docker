@@ -1,5 +1,5 @@
 ﻿<template>
-  <div class="pipeline-multi-service-tab space-y-4">
+  <div class="pipeline-multi-service-tab panel space-y-4 p-4" id="services-pane" role="tabpanel">
 <div class="rounded-md border px-3 py-2 text-sm border-sky-200 bg-sky-50 text-sky-900 mb-3">
               <AppIcon  name="info-circle" />
               <strong>说明：</strong>此配置为独立的多服务配置，不需要读取
@@ -50,8 +50,8 @@
                 >
                 <strong v-else>全局镜像配置（前缀）</strong>
               </UiLabel>
-              <div class="grid grid-cols-1 gap-3 md:grid-cols-12 gap-2">
-                <div class="md:col-span-6">
+              <div class="pipeline-field-grid pipeline-field-grid--2">
+                <div class="pipeline-field">
                   <UiLabel class="block text-sm font-medium text-foreground">
                     <span v-if="multiServiceFormData.push_mode === 'single'"
                       >镜像名称</span
@@ -80,7 +80,7 @@
                     </span>
                   </small>
                 </div>
-                <div class="md:col-span-6">
+                <div class="pipeline-field">
                   <UiLabel class="block text-sm font-medium text-foreground">
                     <span v-if="multiServiceFormData.push_mode === 'single'"
                       >标签</span
@@ -133,7 +133,7 @@
             <!-- 服务列表（仅多服务模式显示） -->
             <div v-if="multiServiceFormData.push_mode === 'multi'" class="mb-3">
               <div
-                class="flex justify-between items-center mb-3"
+                class="mb-3 flex flex-wrap items-center justify-between gap-2"
               >
                 <UiLabel class="block text-sm font-medium text-foreground mb-0"><strong>服务列表</strong></UiLabel>
                 <div class="pipeline-action-group" role="group">
@@ -190,7 +190,7 @@
                 <small>点击"添加服务"按钮添加服务</small>
               </div>
 
-              <div v-else class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+              <div v-else class="grid min-w-0 grid-cols-1 gap-3">
                 <div
                   v-for="(
                     serviceName, index
@@ -210,9 +210,9 @@
                     }"
                   >
                     <div
-                      class="border-b border-border bg-muted/50 px-4 py-3 flex justify-between items-center py-2"
+                      class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/50 px-4 py-2"
                     >
-                      <div class="flex items-center">
+                      <div class="flex min-w-0 flex-wrap items-center gap-y-2">
                         <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-primary text-primary-foreground mr-2"
                           >#{{ index + 1 }}</span
                         >
@@ -290,7 +290,7 @@
                             ?.enabled === false,
                       }"
                     >
-                      <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                      <div class="grid grid-cols-1 gap-3 @min-[42rem]/workspace:grid-cols-3">
                         <div class="col-span-full">
                           <UiLabel class="block text-sm font-medium text-foreground font-semibold">
                             <AppIcon  name="tag" class="text-primary" /> 服务名称
@@ -357,7 +357,7 @@
                             >
                           </small>
                         </div>
-                        <div class="md:col-span-4">
+                        <div class="min-w-0">
                           <UiLabel class="block text-sm font-medium text-foreground font-semibold">
                             <AppIcon  name="tags" class="text-amber-600" /> 标签
                           </UiLabel>
@@ -381,7 +381,7 @@
                             有分支标签映射时以映射为准；无映射时留空继承全局
                           </small>
                         </div>
-                        <div class="md:col-span-8 flex items-end">
+                        <div class="flex min-w-0 items-end @min-[42rem]/workspace:col-span-2">
                           <div class="flex items-center gap-2">
                             <UiCheckbox
                               :checked="

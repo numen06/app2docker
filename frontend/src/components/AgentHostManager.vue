@@ -76,7 +76,7 @@
         </div>
         <div v-else class="host-cards-grid">
           <div
-            v-for="host in allHosts"
+            v-for="host in allHosts" class="host-entry"
             :key="`${host.host_type || 'ssh'}-${host.host_id}`"
           >
             <!-- SSH主机卡片 -->

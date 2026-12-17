@@ -1,12 +1,12 @@
 <template>
-  <Card class="flex h-full flex-col p-3 sm:p-4">
+  <Card class="flex h-full min-w-0 flex-col p-3 sm:p-4">
     <div class="flex items-center justify-between gap-1.5">
       <p class="text-sm font-medium text-muted-foreground">{{ title }}</p>
       <span :class="cn('grid size-8 shrink-0 place-items-center rounded-lg sm:size-9', accentBg[accent] || accentBg.blue)">
         <AppIcon :name="icon" class="size-[18px]" />
       </span>
     </div>
-    <p class="mt-1 text-xl font-semibold tracking-tight tabular-nums text-foreground [overflow-wrap:anywhere] sm:text-2xl">{{ displayValue }}</p>
+    <p class="mt-1 flex-1 text-xl font-semibold tracking-tight tabular-nums text-foreground [overflow-wrap:anywhere] sm:text-2xl">{{ displayValue }}</p>
     <div v-if="$slots.footer" class="mt-3 border-t border-border pt-3 text-xs tabular-nums text-muted-foreground">
       <slot name="footer" />
     </div>

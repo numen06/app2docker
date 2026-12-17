@@ -88,21 +88,21 @@
     </div>
     <EmptyState v-else-if="pipelines.length === 0" class="panel" icon="project-diagram"
       :message="hasActiveFilters ? '暂无符合筛选条件的流水线' : '暂无流水线配置'" />
-    <div v-else class="grid grid-cols-1 gap-4 [overflow-wrap:anywhere] @min-[49rem]/workspace:grid-cols-2 @min-[76rem]/workspace:grid-cols-3">
+    <div v-else class="grid grid-cols-1 gap-4 [overflow-wrap:anywhere] @min-[49rem]/workspace:grid-cols-2 @min-[76rem]/workspace:grid-cols-3 pipeline-cards">
       <div
         v-for="pipeline in pipelines"
         :key="pipeline.pipeline_id"
-        >
-        <div class="panel h-full">
+        class="panel pipeline-card"
+      >
           <!-- 卡片头部 -->
-          <div class="relative rounded-t-xl border-b border-border bg-card px-4 py-3">
-            <div class="mb-2">
+          <div class="pipeline-card-head rounded-t-xl border-b border-border bg-card px-4 py-3">
+            <div class="pipeline-card-title mb-2">
               <h5 class="text-base font-semibold text-foreground mb-2">
                 <strong class="break-words cursor-pointer text-primary hover:underline" @click="goToDetail(pipeline)">{{ pipeline.name }}</strong>
               </h5>
               <!-- 徽章行 -->
               <div
-                class="pipeline-card-badges mb-1 flex items-center justify-between gap-2"
+                class="pipeline-card-badges mb-1 flex items-center justify-between gap-2 self-start"
               >
                 <div class="shrink-0">
                   <span v-if="pipeline.enabled" class="inline-flex items-center gap-1 rounded-md bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
@@ -121,15 +121,14 @@
                 </span>
               </div>
               <p
-                class="text-muted-foreground mb-0 mt-1"
+                class="mt-1 text-sm text-muted-foreground"
                 v-if="pipeline.description"
-                style="font-size: 0.9rem"
               >
                 {{ pipeline.description }}
               </p>
             </div>
             <!-- 操作按钮行 -->
-            <div class="pipeline-card-actions inline-flex items-stretch text-sm w-full flex flex-wrap gap-1">
+            <div class="pipeline-card-actions flex w-full flex-wrap items-center gap-1.5 text-sm">
               <Button
                 variant="outline" size="sm"
                 v-if="!isFileCI(pipeline)"
@@ -189,15 +188,15 @@
                 @click="goToDetail(pipeline)"
                 title="配置流水线"
               >
-                <AppIcon  name="cog" /> 配置
+                <AppIcon name="cog" /> 配置
               </Button>
             </div>
           </div>
 
           <!-- 卡片内容 -->
-          <div class="p-4">
+          <div class="pipeline-card-body p-4">
             <!-- Git 信息 -->
-            <div class="mb-3" style="min-height: 60px">
+            <div class="mb-3 min-w-0">
               <div class="flex items-center mb-2">
                 <AppIcon
 
@@ -262,7 +261,7 @@
               <p v-if="pipeline.workflow_path" class="break-all font-mono">{{ pipeline.workflow_path }}</p>
               仅构建和归档 · 业务发布关闭
             </div>
-            <div v-else class="mb-3" style="min-height: 24px">
+            <div v-else class="mb-3 min-w-0">
               <div class="flex items-center">
                 <AppIcon
 
@@ -344,7 +343,7 @@
             </div>
 
             <!-- 构建状态区域 -->
-            <div class="border-t border-border pt-3 mt-3">
+            <div class="pipeline-card-build border-t border-border pt-3">
               <!-- 最后构建状态 -->
               <div class="mb-3">
                 <div
@@ -454,7 +453,7 @@
                 <!-- 构建详情 -->
                 <div
                   v-if="pipeline.last_build"
-                  class="pipeline-build-meta flex justify-between items-center ml-3 mb-2"
+                  class="pipeline-build-meta mb-2 flex flex-wrap items-center justify-between gap-2"
                 >
                   <small
                     class="text-muted-foreground"
@@ -483,9 +482,9 @@
               </div>
 
               <!-- 统计指标 -->
-              <div class="pipeline-stats grid grid-cols-1 gap-3 md:grid-cols-12 gap-2">
-                <div class="col-span-4">
-                  <div class="bg-muted/50 rounded p-2 text-center">
+              <div class="pipeline-stats grid grid-cols-3 gap-2">
+                <div class="min-w-0">
+                  <div class="h-full rounded-md bg-muted/50 p-2 text-center">
                     <div class="text-muted-foreground mb-1" style="font-size: 0.75rem">
                       <AppIcon  name="chart-line" /> 触发次数
                     </div>
@@ -497,8 +496,8 @@
                     </div>
                   </div>
                 </div>
-                <div class="col-span-4">
-                  <div class="bg-muted/50 rounded p-2 text-center">
+                <div class="min-w-0">
+                  <div class="h-full rounded-md bg-muted/50 p-2 text-center">
                     <div class="text-muted-foreground mb-1" style="font-size: 0.75rem">
                       <AppIcon  name="check-circle" /> 成功
                     </div>
@@ -510,8 +509,8 @@
                     </div>
                   </div>
                 </div>
-                <div class="col-span-4">
-                  <div class="bg-muted/50 rounded p-2 text-center">
+                <div class="min-w-0">
+                  <div class="h-full rounded-md bg-muted/50 p-2 text-center">
                     <div class="text-muted-foreground mb-1" style="font-size: 0.75rem">
                       <AppIcon  name="times-circle" /> 失败
                     </div>
@@ -526,7 +525,6 @@
               </div>
             </div>
           </div>
-        </div>
       </div>
     </div>
 
@@ -1591,10 +1589,31 @@ function isLastBuildRunning(pipeline) {
 </script>
 
 <style scoped>
-@media (max-width: 767px) {
+.pipeline-card { min-width: 0; }
+.pipeline-card-actions > button { flex: 1 0 auto; padding-inline: .5rem; }
+.pipeline-card-actions > button:last-child { color: hsl(var(--primary)); }
+.pipeline-card-body, .pipeline-card-head, .pipeline-card-build { min-width: 0; }
+/* Share the height of each section only with neighbours in the same row. */
+@supports (grid-template-rows: subgrid) {
+  .pipeline-card, .pipeline-card-head, .pipeline-card-title, .pipeline-card-body, .pipeline-card-build {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+  }
+  .pipeline-cards { row-gap: 0; }
+  .pipeline-card { grid-row: span 8; margin-bottom: 1rem; }
+  .pipeline-card-head, .pipeline-card-body { grid-row: span 4; }
+  .pipeline-card-title { grid-row: span 3; }
+  .pipeline-card-build { grid-row: span 2; }
+  .pipeline-card-actions { align-self: end; }
+  .pipeline-stats { align-self: end; }
+}
+@container workspace (width < 28rem) {
+  .pipeline-card-actions > button { padding-inline: .375rem; gap: .25rem; }
+  .pipeline-stats svg { display: none; }
   .pipeline-card-badges {
-    flex-direction: column;
-    align-items: flex-start;
+    flex-wrap: wrap;
     gap: 0.375rem;
   }
 
@@ -1618,59 +1637,8 @@ function isLastBuildRunning(pipeline) {
 
 
 
-  .pipeline-panel > .fixed.inset-0 {
-    padding: 0.5rem;
-    align-items: flex-end;
-  }
-
-  .pipeline-panel > .fixed.inset-0 > .relative {
-    max-width: 100%;
-  }
-
-  .pipeline-panel .dialog-title {
-    font-size: 0.9375rem;
-    line-height: 1.35;
-    word-break: break-word;
-  }
-
-  .pipeline-panel .pipeline-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
-    margin-left: -0.25rem;
-    margin-right: -0.25rem;
-    padding-bottom: 0.25rem;
-  }
-
-  .pipeline-panel .pipeline-tabs .pipeline-tab {
-    white-space: nowrap;
-    font-size: 0.75rem;
-    padding: 0.375rem 0.5rem;
-  }
-
-  .pipeline-dialog-footer {
-    flex-direction: column-reverse;
-    align-items: stretch;
-  }
-
-  .pipeline-dialog-footer > * {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .pipeline-panel .flex.justify-between.items-center {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.5rem;
-  }
-
-
-
-
-
-
-
+}
+@media (max-width: 767px) {
   .pipeline-json-editor :deep(.cm-editor) {
     height: min(500px, 42vh) !important;
     min-height: 220px;

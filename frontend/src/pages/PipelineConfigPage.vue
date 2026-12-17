@@ -66,20 +66,10 @@
     </div>
 
     <div v-else class="pipeline-config-body">
-      <Tabs v-model="activeSection" :items="visibleTabs.map(t => ({ ...t, value: t.key }))">
+      <Tabs v-model="activeSection" fitted class="config-tabs" :class="{ 'config-tabs--file': isFileCI(editor.formData.value) }"
+        :items="visibleTabs.map(t => ({ ...t, value: t.key }))">
         <PipelineFormEditor :section="activeSection" />
       </Tabs>
-
-      <div class="pipeline-config-footer">
-        <Button type="button" variant="outline" size="sm" :disabled="saving" @click="goBack">
-          取消
-        </Button>
-        <Button type="button" size="sm" :disabled="saving" @click="onSave">
-          <AppIcon v-if="saving"  name="spinner" class="mr-1" spin />
-          <AppIcon v-else  name="save" class="mr-1" />
-          {{ saving ?"保存中…" :"保存" }}
-        </Button>
-      </div>
     </div>
   </div>
 </template>

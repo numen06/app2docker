@@ -40,12 +40,12 @@
         v-for="(registry, index) in registries"
         :key="registry.registry_id || index"
         :class="registry.active ? 'ring-2 ring-ring ring-offset-1' : ''"
-        class="flex h-full flex-col transition hover:-translate-y-0.5 hover:shadow-md"
+        class="resource-card transition-shadow hover:shadow-md"
       >
-        <CardHeader class="space-y-3 border-b border-border pb-3">
+        <CardHeader class="resource-card-head border-b border-border p-4">
           <div class="flex items-start justify-between gap-2">
             <CardTitle class="text-base">{{ registry.name }}</CardTitle>
-            <Badge v-if="registry.active" variant="info">激活</Badge>
+            <Badge v-if="registry.active" class="shrink-0" variant="info">激活</Badge>
           </div>
           <div class="flex flex-wrap gap-1">
             <Button variant="outline" size="sm" class="flex-1" @click="editRegistry(index)">
