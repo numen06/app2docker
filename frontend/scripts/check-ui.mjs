@@ -5,6 +5,25 @@ import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { filePayload, isFileCI } from '../src/utils/fileCI.js'
 
+import { matchTargetHost, targetAlias, targetHost } from '../src/utils/deployTarget.js'
+
+const inventory = [
+  { name: 'shared', host_type: 'portainer', host_id: 'one' },
+  { name: 'shared', host_type: 'agent', host_id: 'two' },
+  { name: 'worker', host_id: 'three' },
+]
+const target = { name: 'shared', host_type: 'agent', host_name: '本地主机' }
+assert.equal(targetHost(target), '本地主机')
+assert.equal(targetAlias(target), 'shared')
+assert.equal(matchTargetHost(target, inventory), null)
+assert.equal(matchTargetHost({ ...target, host_name: 'shared' }, inventory), inventory[1])
+assert.equal(matchTargetHost({ ...target, host_id: 'one' }, inventory), null)
+assert.equal(matchTargetHost({ name: 'shared' }, inventory), null)
+assert.equal(matchTargetHost({ name: 'worker-deploy' }, inventory), inventory[2])
+assert.equal(matchTargetHost({ mode: 'ssh', host: 'worker' }, inventory), inventory[2])
+assert.equal(targetAlias({ host_name: 'worker', name: 'worker-deploy' }), '')
+assert.equal(targetHost({ mode: 'agent', agent: { name: 'old' } }), 'old')
+
 const root = fileURLToPath(new URL('../src/', import.meta.url))
 const controls = readFileSync(resolve(root, 'components/ui/controls.js'), 'utf8')
 const native = new Set('button input select textarea label table thead tbody th td tr dialog'.split(' '))

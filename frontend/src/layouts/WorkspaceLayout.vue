@@ -131,7 +131,7 @@
             activeTab === 'resource-package' &&
             hasPermission('menu.resource-package')"
         />
-        <UnifiedHostManager
+        <AgentHostManager
           v-if="activeTab === 'host' && hasPermission('menu.host')"
         />
         <DeployTaskManager
@@ -340,7 +340,7 @@ const TemplatePanel = defineAsyncComponent(() => import("@/components/TemplatePa
 const TeamApprovalRequestsPanel = defineAsyncComponent(() => import("@/components/TeamApprovalRequestsPanel.vue"));
 const TeamManagement = defineAsyncComponent(() => import("@/components/TeamManagement.vue"));
 const TeamSettings = defineAsyncComponent(() => import("@/components/team/TeamSettings.vue"));
-const UnifiedHostManager = defineAsyncComponent(() => import("@/components/UnifiedHostManager.vue"));
+const AgentHostManager = defineAsyncComponent(() => import("@/components/AgentHostManager.vue"));
 const UserManagement = defineAsyncComponent(() => import("@/components/UserManagement.vue"));
 
 /** 侧边栏二级分组（仪表盘单独「首页」一级入口，其余为分组 + 二级菜单） */

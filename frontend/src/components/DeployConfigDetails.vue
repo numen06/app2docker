@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ArrowLeft, Copy, Link2, Pencil, Play, RefreshCw, Terminal } from "lucide-vue-next";
 import axios from "axios";
+import DeployTargetHost from "./DeployTargetHost.vue";
 import Button from "@/components/ui/button/Button.vue";
 import Badge from "@/components/ui/badge/Badge.vue";
 import AlertBanner from "@/components/ui/AlertBanner.vue";
@@ -31,8 +32,7 @@ const history = computed(() => props.allowHistory && route.query.tab === "histor
 const targets = computed(() => {
   const rows = item.value?.config?.targets;
   if (!Array.isArray(rows)) return [];
-  return rows.map(t => typeof t === "string" ? t :
-    [t?.name, t?.host_name || t?.agent?.name || t?.host, t?.host_type || t?.mode].filter(Boolean).join(" · ")).filter(Boolean);
+  return rows.filter(Boolean);
 });
 const statuses = { completed: ["成功", "success"], failed: ["失败", "danger"], stopped: ["已停止", "default"],
   pending: ["等待中", "warning"], running: ["进行中", "info"] };
@@ -144,9 +144,7 @@ onBeforeUnmount(() => {
         </div>
         <div v-if="targets.length" class="flex flex-wrap items-center gap-2 text-sm">
           目标主机
-          <Badge v-for="(target,i) in targets" :key="i" class="max-w-full break-all">
-            {{ target }}
-          </Badge>
+          <DeployTargetHost v-for="(target,i) in targets" :key="i" :target="target" />
         </div>
       </section>
       <nav class="flex flex-wrap gap-2 border-b pb-2" aria-label="部署配置详情">

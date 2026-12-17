@@ -56,25 +56,18 @@
 
     <!-- 主机列表标签页 -->
     <div v-show="activeTab === 'hosts'">
-      <section v-if="localAgent && ['all', 'agent'].includes(filterType)"
-        aria-label="内置主机客户端" class="panel mb-4 flex flex-wrap items-center gap-3 p-4 text-sm">
-        <span class="font-medium">本地主机 · 内置客户端</span>
-        <Badge variant="secondary">Rust {{ localAgent.version }}</Badge>
-        <Badge :variant="localAgent.status === 'online' ? 'success' : 'secondary'">{{ getStatusText(localAgent.status) }}</Badge>
-        <span v-if="localAgent.deploy_enabled === false">业务发布关闭</span>
-        <span v-else-if="localAgent.deploy_enabled === true">允许部署</span>
-        <span v-if="localAgent.last_heartbeat" class="text-xs text-muted-foreground">最后心跳 {{ formatTime(localAgent.last_heartbeat) }}</span>
-      </section>
       <!-- 统一显示所有主机（当filterType为all时） -->
       <template v-if="filterType === 'all'">
         <div v-if="allHostsLoading" class="host-manager-empty">
           <AppIcon  name="spinner" spin /> 加载中...
         </div>
-        <div v-else-if="allHosts.length === 0" class="host-manager-panel__section host-manager-empty">
+        <div v-else-if="!localAgent && allHosts.length === 0" class="host-manager-panel__section host-manager-empty">
           <AppIcon  name="server" class="host-manager-empty__icon" />
           <p class="mb-0">当前团队暂无主机</p>
         </div>
         <div v-else class="host-cards-grid">
+          <BuiltinAgentCard v-if="localAgent" :agent="localAgent" :status="getStatusText(localAgent.status)"
+            :heartbeat="localAgent.last_heartbeat && formatTime(localAgent.last_heartbeat)" />
           <div
             v-for="host in allHosts" class="host-entry"
             :key="`${host.host_type || 'ssh'}-${host.host_id}`"
@@ -199,11 +192,13 @@
           <div v-if="loading" class="host-manager-empty">
             <AppIcon  name="spinner" spin /> 加载中...
           </div>
-          <div v-else-if="filteredHosts.length === 0" class="host-manager-panel__section host-manager-empty">
+          <div v-else-if="filteredHosts.length === 0 && !(localAgent && filterType === 'agent')" class="host-manager-panel__section host-manager-empty">
             <AppIcon :name="filterType === 'portainer' ? 'docker' : 'network-wired'" class="host-manager-empty__icon" />
             <p class="mb-0">当前团队暂无 {{ filterType === 'portainer' ? 'Portainer' : 'Agent' }} 主机</p>
           </div>
           <div v-else class="host-cards-grid">
+            <BuiltinAgentCard v-if="localAgent && filterType === 'agent'" :agent="localAgent" :status="getStatusText(localAgent.status)"
+              :heartbeat="localAgent.last_heartbeat && formatTime(localAgent.last_heartbeat)" />
             <div v-for="host in filteredHosts" :key="host.host_id" class="host-entry">
               <div class="host-card panel">
                 <div class="host-card__header">
@@ -1029,13 +1024,14 @@ import Button from "@/components/ui/button/Button.vue";
 import CardDescriptionPopover from "@/components/ui/CardDescriptionPopover.vue";
 import FormDialog from "@/components/ui/dialog/FormDialog.vue";
 import axios from 'axios';
+import BuiltinAgentCard from "./BuiltinAgentCard.vue";
 import HostManager from './HostManager.vue';
 import { copyToClipboard as doCopy } from '../utils/clipboard.js';
 
 export default {
   name: 'AgentHostManager',
   components: {
-    CardDescriptionPopover, Badge,
+    BuiltinAgentCard, CardDescriptionPopover, Badge,
     HostManager,
     Button,
     FormDialog,
@@ -1163,18 +1159,11 @@ export default {
     this.loadHosts()
     this.loadSecrets()
     this.loadPendingHosts()
-    // 如果筛选器是all，加载SSH主机
-    if (this.filterType === 'all') {
-      this.loadSshHosts()
-    }
     // 启动WebSocket连接以实时更新状态
     this.initWebSocketConnections()
     // 定期刷新主机列表（每30秒）
     this.refreshInterval = setInterval(() => {
       this.loadHosts()
-      if (this.filterType === 'all') {
-        this.loadSshHosts()
-      }
       if (this.activeTab === 'pending') {
         this.loadPendingHosts()
       }
@@ -1225,10 +1214,8 @@ export default {
       }
     },
     async loadHosts() {
-      this.loading = true
-      if (this.filterType === 'all') {
-        this.allHostsLoading = true
-      }
+      this.loading = !this.localAgent && !this.hosts.length
+      this.allHostsLoading = this.loading && !this.sshHosts.length && this.filterType === 'all'
       try {
         const res = await axios.get('/api/agent-hosts')
         this.localAgent = res.data.local_agent ?? null

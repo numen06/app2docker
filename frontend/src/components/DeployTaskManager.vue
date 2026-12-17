@@ -65,9 +65,7 @@
           </TableCell>
           <TableCell class="deploy-targets">
             <div class="flex flex-wrap gap-1">
-              <Badge v-for="(target, idx) in task.config?.targets || []" :key="idx" variant="default">
-                {{ target.name || target.host_name || "—" }}
-              </Badge>
+              <DeployTargetHost v-for="(target, idx) in task.config?.targets || []" :key="idx" :target="target" />
               <span v-if="!task.config?.targets?.length" class="text-muted-foreground">—</span>
             </div>
           </TableCell>
@@ -1475,6 +1473,13 @@
               <!-- 目标主机选择 -->
               <div class="mb-3 min-w-0">
                 <Label>选择目标主机 <span class="text-red-500">*</span></Label>
+                <div v-if="unmatchedTargets.length" class="my-2 space-y-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                  <p>以下原目标不在当前团队的可选主机中。保存表单前请核对，未选中的目标会被移除。</p>
+                  <DeployTargetHost v-for="(target, idx) in unmatchedTargets" :key="idx" :target="target" />
+                  <p v-if="localAgent && unmatchedTargets.some(t => t?.host_name === '本地主机' && t?.host_type === 'agent')">
+                    本地主机是系统内置客户端，仅供查看。{{ localAgent.deploy_enabled === false ? "业务发布关闭。" : "" }}
+                  </p>
+                </div>
                 <div
                   v-if="
                     editForm.deployChannel !== 'portainer' &&
@@ -2014,6 +2019,8 @@ import TableRow from "@/components/ui/table/TableRow.vue";
 import ResourceMemberPermissionDialog from "@/components/team/ResourceMemberPermissionDialog.vue";
 import { useTeamStore } from "@/stores/team";
 import { reactive, toRefs } from "vue";
+import { matchTargetHost } from "@/utils/deployTarget";
+import DeployTargetHost from "./DeployTargetHost.vue";
 import DeployConfigDetails from "@/components/DeployConfigDetails.vue";
 import { deployConfigLocation, useTaskListState } from "@/composables/useTaskNavigation";
 import { registerTask } from "@/composables/useTaskCompletionWatcher";
@@ -2029,6 +2036,7 @@ export default {
   },
   components: {
     DeployConfigDetails,
+    DeployTargetHost,
     PageToolbar,
     PaginationBar,
     EmptyState,
@@ -2092,6 +2100,8 @@ export default {
       taskTag:"",
       creating: false,
       agentHosts: [],
+      localAgent: null,
+      unmatchedTargets: [],
       sshHosts: [],
       loadingHosts: false,
       hostFilter:"all", // all, agent, portainer, ssh
@@ -2527,51 +2537,6 @@ export default {
       this.currentPage = 1;
       this.loadTasks(1);
     },
-    normalizeCompareValue(value) {
-      return String(value ??"")
-        .trim()
-        .toLowerCase();
-    },
-    findHostIdFromTarget(target) {
-      const allHosts = [...this.agentHosts, ...this.sshHosts];
-      if (!allHosts.length || !target) return null;
-
-      // 1) 如果配置里带 host_id，直接匹配
-      if (target.host_id) {
-        const hostById = allHosts.find(
-          (h) => String(h.host_id) === String(target.host_id)
-        );
-        if (hostById?.host_id != null && hostById.host_id !=="") {
-          return String(hostById.host_id);
-        }
-      }
-
-      // 2) 按 host_name/name/历史 name-deploy 匹配
-      const candidates = [];
-      if (target.host_name) candidates.push(target.host_name);
-      if (target.name) {
-        candidates.push(target.name);
-        candidates.push(String(target.name).replace(/-deploy$/,""));
-      }
-      if (target.mode ==="agent" && target.agent?.name) {
-        candidates.push(target.agent.name);
-      }
-      if (target.mode ==="ssh" && target.host) {
-        candidates.push(target.host);
-      }
-
-      const normalizedCandidates = candidates
-        .map((item) => this.normalizeCompareValue(item))
-        .filter(Boolean);
-      if (!normalizedCandidates.length) return null;
-
-      const host = allHosts.find((h) => {
-        const hostName = this.normalizeCompareValue(h.name);
-        return normalizedCandidates.includes(hostName);
-      });
-      const id = host?.host_id;
-      return id != null && id !=="" ? String(id) : null;
-    },
     normalizeHostId(hostId) {
       return hostId == null || hostId ==="" ?"" : String(hostId);
     },
@@ -2974,7 +2939,10 @@ export default {
       try {
         const res = await axios.get("/api/agent-hosts");
         this.agentHosts = res.data.hosts || [];
+        this.localAgent = res.data.local_agent ?? null;
       } catch (error) {
+        this.agentHosts = [];
+        this.localAgent = null;
         console.error("加载Agent主机列表失败:", error);
       } finally {
         this.loadingHosts = false;
@@ -2985,6 +2953,7 @@ export default {
         const res = await axios.get("/api/hosts");
         this.sshHosts = res.data.hosts || [];
       } catch (error) {
+        this.sshHosts = [];
         console.error("加载 SSH 主机列表失败:", error);
         // SSH 主机加载失败不影响使用
       }
@@ -3554,9 +3523,17 @@ export default {
       // 解析目标主机
       const targets = config.targets || [];
       const selectedHostIds = [];
+      const hosts = [...this.agentHosts, ...this.sshHosts];
+      this.unmatchedTargets = [];
+      this.editForm.targetNames = {};
       for (const target of targets) {
-        const hostId = this.findHostIdFromTarget(target);
-        if (hostId) selectedHostIds.push(String(hostId));
+        const host = matchTargetHost(target, hosts);
+        if (!host) {
+          this.unmatchedTargets.push(target);
+          continue;
+        }
+        selectedHostIds.push(String(host.host_id));
+        if (target.name) this.editForm.targetNames[host.host_id] = target.name;
       }
       this.setSelectedHosts("edit", selectedHostIds);
       this.syncComposeModeFromHosts("edit");
@@ -3802,7 +3779,7 @@ export default {
         }
 
         targets.push({
-          name: `${host.name}-deploy`,
+          name: form.targetNames?.[host.host_id] || `${host.name}-deploy`,
           host_type: hostType,
           host_name: host.name,
         });
