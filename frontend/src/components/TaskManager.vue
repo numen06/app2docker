@@ -63,7 +63,7 @@
       <StatCard title="任务总数" :value="taskStats.total" icon="tasks">
         <template #footer>
           <div class="flex flex-wrap gap-x-3 gap-y-1">
-            <span>完成 {{ taskStats.completed }}</span><span>失败 {{ taskStats.failed }}</span>
+            <span class="text-emerald-700">完成 {{ taskStats.completed }}</span><span class="text-red-700">失败 {{ taskStats.failed }}</span>
           </div>
         </template>
       </StatCard>
@@ -95,39 +95,37 @@
       </div>
     </details>
 
-    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="hidden flex-wrap gap-1 @min-[44rem]/workspace:flex" role="group" aria-label="任务状态">
-        <Button v-for="[value,label] of statuses" :key="value" size="sm"
-          :variant="statusFilter === value ? 'default' : 'ghost'" :aria-pressed="statusFilter === value"
-          @click="statusFilter = value; handleFilterChange()">{{ label }}</Button>
+    <div class="relative mb-3 flex flex-col gap-2 @min-[46rem]/workspace:flex-row @min-[46rem]/workspace:items-center @min-[46rem]/workspace:justify-between">
+      <div class="grid grid-cols-3 gap-1.5 @min-[34rem]/workspace:grid-cols-6"
+        role="group" aria-label="任务状态">
+        <Button v-for="(info, value) in stateInfo" :key="value" variant="ghost" size="sm"
+          :aria-pressed="statusFilter === value"
+          :class="['gap-1.5 px-2 tabular-nums', statusFilter === value ? info.active : info.idle]"
+          @click="selectStatus(value)">
+          <span v-if="value" aria-hidden="true" class="size-2 shrink-0 rounded-full bg-current" />
+          {{ info.label }}
+        </Button>
       </div>
-      <UiNativeSelect v-model="statusFilter" aria-label="任务状态" class="flex-1 @min-[44rem]/workspace:hidden" @change="handleFilterChange">
-        <option v-for="[value,label] of statuses" :key="value" :value="value">{{ label }}</option>
-      </UiNativeSelect>
-      <UiNativeSelect v-model="categoryFilter" aria-label="任务类型" class="flex-1 @min-[44rem]/workspace:max-w-40" @change="handleFilterChange">
+      <UiNativeSelect v-model="categoryFilter" aria-label="任务类型" class="@min-[46rem]/workspace:max-w-40" @change="handleFilterChange">
         <option value="">全部类型</option>
         <option value="build">构建任务</option>
         <option value="export">导出任务</option>
         <option value="deploy">部署任务</option>
       </UiNativeSelect>
+      <span v-if="loading && displayed" role="status"
+        class="task-progress absolute inset-x-0 -bottom-1.5 h-0.5 rounded-full bg-primary/60">
+        <span class="sr-only">正在更新任务</span>
+      </span>
     </div>
 
-    <div v-if="loading" class="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
+    <div v-if="loading && !displayed" class="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
       <AppIcon  name="spinner" spin />
       加载中…
     </div>
 
-    <div
-      v-else-if="filtering"
-      class="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground"
-    >
-      <AppIcon  name="spinner" spin />
-      筛选中…
-    </div>
-
     <EmptyState v-else-if="paginatedTasks.length === 0" message="暂无任务" />
 
-    <Table v-else responsive class="task-list" min-width-class="table-fixed">
+    <Table v-else responsive class="task-list" :aria-busy="loading" :inert="loading" min-width-class="table-fixed">
       <TableHeader>
         <TableRow>
           <TableHead>任务</TableHead>
@@ -173,9 +171,10 @@
             </div>
           </TableCell>
           <TableCell class="task-state">
-            <Badge :variant="stateInfo[task.status]?.[1]" class="whitespace-nowrap">
+            <Badge :class="[stateInfo[task.status]?.idle, 'whitespace-nowrap']">
               <AppIcon v-if="task.status==='running'" name="spinner" spin/>
-              {{ stateInfo[task.status]?.[0] || task.status }}
+              <span v-else aria-hidden="true" class="size-1.5 rounded-full bg-current" />
+              {{ stateInfo[task.status]?.label || task.status }}
             </Badge>
             <p v-if="task.selected_services?.length && task.status === 'completed'" class="mt-1 text-xs text-muted-foreground">
               {{ task.selected_services.length }} 个服务已完成
@@ -233,8 +232,9 @@
     </Table>
 
     <PaginationBar
-      v-if="!loading && !filtering && totalTasks > 0"
-      :page="currentPage"
+      v-if="totalTasks > 0"
+      :inert="loading"
+      :page="displayed?.page ?? currentPage"
       :page-size="pageSize"
       :total="totalTasks"
       :total-pages="totalPages"
@@ -321,15 +321,15 @@ import {
 } from "@/components/ui/table";
 
 const tasks = ref([]);
-const loading = ref(false);
-const filtering = ref(false); // 筛选中的状态（轻量级loading）
+const loading = ref(true);
+const displayed = ref(null);
+let listRequest = null;
 const error = ref(null);
 const savedList = useTaskListState(() => ({
   page: currentPage.value, status: statusFilter.value, category: categoryFilter.value,
 }));
 const statusFilter = ref(savedList.status || "");
 const categoryFilter = ref(savedList.category || "");
-let filterDebounceTimer = null; // 防抖定时器
 const downloading = ref(null);
 const deleting = ref(null);
 const rebuilding = ref(null); // 重建中的任务ID
@@ -424,10 +424,13 @@ const paginatedTasks = computed(() => {
 });
 
 const stateInfo = {
-  pending: ["等待中", "default"], running: ["进行中", "info"], completed: ["已完成", "success"],
-  failed: ["失败", "danger"], stopped: ["已停止", "warning"],
+  "": { label: "全部状态", idle: "text-muted-foreground hover:bg-muted", active: "bg-primary text-white hover:bg-primary hover:text-white" },
+  pending: { label: "等待中", idle: "bg-amber-50 text-amber-800 hover:bg-amber-100 hover:text-amber-900", active: "bg-amber-700 text-white hover:bg-amber-800 hover:text-white" },
+  running: { label: "进行中", idle: "bg-blue-50 text-blue-700 hover:bg-blue-100 hover:text-blue-800", active: "bg-blue-600 text-white hover:bg-blue-700 hover:text-white" },
+  completed: { label: "已完成", idle: "bg-emerald-50 text-emerald-800 hover:bg-emerald-100 hover:text-emerald-900", active: "bg-emerald-700 text-white hover:bg-emerald-800 hover:text-white" },
+  failed: { label: "失败", idle: "bg-red-50 text-red-700 hover:bg-red-100 hover:text-red-800", active: "bg-red-600 text-white hover:bg-red-700 hover:text-white" },
+  stopped: { label: "已停止", idle: "bg-slate-200 text-slate-700 hover:bg-slate-300 hover:text-slate-900", active: "bg-slate-600 text-white hover:bg-slate-700 hover:text-white" },
 };
-const statuses = [["", "全部状态"], ...Object.entries(stateInfo).map(([value, [label]]) => [value, label])];
 const terminal = task => ["completed", "failed", "stopped"].includes(task.status);
 const categoryInfo = task => task.task_category === "export" ? ["download", "导出"]
   : task.task_category === "deploy" ? ["rocket", "部署"] : ["hammer", "构建"];
@@ -468,57 +471,12 @@ const taskStats = computed(() => {
   };
 });
 
-// 可见的页码列表
-const visiblePages = computed(() => {
-  const total = totalPages.value || 0;
-  const current = currentPage.value;
-  const pages = [];
-
-  if (total <= 7) {
-    // 总页数小于7，显示所有页码
-    for (let i = 1; i <= total; i++) {
-      pages.push(i);
-    }
-  } else {
-    // 总页数大于7，智能显示
-    if (current <= 4) {
-      // 前部：1 2 3 4 5 ... 最后页
-      for (let i = 1; i <= 5; i++) pages.push(i);
-      pages.push("...");
-      pages.push(total);
-    } else if (current >= total - 3) {
-      // 后部：1 ... 倍数第5页 倍数第4页 倍数第3页 倍数第2页 最后页
-      pages.push(1);
-      pages.push("...");
-      for (let i = total - 4; i <= total; i++) pages.push(i);
-    } else {
-      // 中间：1 ... current-1 current current+1 ... 最后页
-      pages.push(1);
-      pages.push("...");
-      for (let i = current - 1; i <= current + 1; i++) pages.push(i);
-      pages.push("...");
-      pages.push(total);
-    }
-  }
-
-  return pages.filter(
-    (p) => p !=="..." || pages.indexOf(p) === pages.lastIndexOf(p)
-  );
-});
-
 // 切换页码
 function changePage(page) {
   if (page < 1 || page > totalPages.value || page === currentPage.value) return;
   currentPage.value = page;
   // 切换页码时重新加载数据
   loadTasks(false);
-}
-
-// 重置到第1页（切换过滤条件时）
-function resetPage() {
-  if (currentPage.value !== 1) {
-    currentPage.value = 1;
-  }
 }
 
 // handleLogsOrError 函数已移除，统一使用 viewLogs 函数
@@ -622,43 +580,39 @@ function formatCleanupTime(iso) {
 }
 
 async function loadTasks(includeStats = true) {
+  listRequest?.abort();
+  const request = new AbortController();
+  listRequest = request;
+  const teamId = teamStore.activeTeamIdForApi;
+  const query = { teamId, page: currentPage.value, status: statusFilter.value, category: categoryFilter.value };
   loading.value = true;
   error.value = null;
 
-  const teamId = teamStore.activeTeamIdForApi;
-  if (!teamId) {
+  // Never keep another team's rows on screen during a context change.
+  if (displayed.value?.teamId !== teamId) {
+    displayed.value = null;
     tasks.value = [];
     otherPages.value = {};
-    totalTasks.value = 0;
-    totalPages.value = 0;
-    error.value ="请先在顶部选择团队";
+    totalTasks.value = totalPages.value = 0;
+    startRefreshInterval();
+  }
+  if (!teamId) {
+    error.value = "请先在顶部选择团队";
     loading.value = false;
-    filtering.value = false;
+    listRequest = null;
     return;
   }
 
   try {
-    // 构建请求参数，在后端进行筛选和分页
-    const params = {
-      page: currentPage.value,
-      page_size: pageSize.value,
-      team_id: teamId,
-    };
-    if (statusFilter.value) params.status = statusFilter.value;
-    if (categoryFilter.value) params.task_type = categoryFilter.value;
-
-    // 根据是否需要统计信息决定是否并行加载
+    const params = { page: query.page, page_size: pageSize.value, team_id: teamId };
+    if (query.status) params.status = query.status;
+    if (query.category) params.task_type = query.category;
     if (includeStats) {
-      // 同时加载编译目录和下载目录统计
-      await Promise.all([
-        loadBuildDirStats(),
-        loadExportDirStats(),
-        loadCacheCleanupStatus(),
-        loadSystemQueueSettings(),
-      ]);
+      void Promise.all([loadBuildDirStats(), loadExportDirStats(), loadCacheCleanupStatus(), loadSystemQueueSettings()]);
     }
-
-    const res = await axios.get("/api/tasks", { params });
+    const res = await axios.get("/api/tasks", { params, signal: request.signal });
+    if (request.signal.aborted || teamId !== teamStore.activeTeamIdForApi) return;
+    displayed.value = query;
     tasks.value = res.data.tasks || [];
     const summary = res.data.summary;
     const counts = { ...summary?.status, ...summary?.category };
@@ -675,16 +629,19 @@ async function loadTasks(includeStats = true) {
     // 加载任务后，检查是否需要启动定时刷新
     startRefreshInterval();
   } catch (err) {
-    error.value =
-      err.response?.data?.error || err.message ||"加载任务列表失败";
-    console.error("加载任务列表失败:", err);
-    tasks.value = [];
-    otherPages.value = {};
-    totalTasks.value = 0;
-    totalPages.value = 0;
+    if (request.signal.aborted || teamId !== teamStore.activeTeamIdForApi) return;
+    // Keep the filter, pagination and visible rows consistent if the request failed.
+    if (displayed.value) {
+      currentPage.value = displayed.value.page;
+      statusFilter.value = displayed.value.status;
+      categoryFilter.value = displayed.value.category;
+    }
+    error.value = err.response?.data?.error || err.message || "加载任务列表失败";
   } finally {
-    loading.value = false;
-    filtering.value = false;
+    if (request === listRequest) {
+      listRequest = null;
+      loading.value = false;
+    }
   }
 }
 
@@ -706,23 +663,15 @@ async function loadSystemQueueSettings() {
   }
 }
 
-// 筛选条件改变时的处理函数（使用防抖优化）
+function selectStatus(value) {
+  if (statusFilter.value === value) return;
+  statusFilter.value = value;
+  handleFilterChange();
+}
+
 function handleFilterChange() {
-  resetPage();
-
-  // 清除之前的定时器
-  if (filterDebounceTimer) {
-    clearTimeout(filterDebounceTimer);
-  }
-
-  // 显示轻量级筛选状态
-  filtering.value = true;
-
-  // 防抖：300ms后执行，避免频繁请求
-  filterDebounceTimer = setTimeout(() => {
-    // 筛选时不需要重新加载统计信息，提升速度
-    loadTasks(false);
-  }, 300);
+  currentPage.value = 1;
+  loadTasks(false);
 }
 
 const terminalFetchInFlight = new Set();
@@ -1614,9 +1563,6 @@ onMounted(async () => {
   }
   await ensureTeamContextForTasks();
   await loadTasks();
-  loadSystemQueueSettings();
-  // 启动定时刷新（如果有运行中的任务）
-  startRefreshInterval();
 });
 
 watch(
@@ -1645,14 +1591,13 @@ onUnmounted(() => {
   if (taskCreatedRefreshTimer) clearTimeout(taskCreatedRefreshTimer);
   if (taskFinishedRefreshTimer) clearTimeout(taskFinishedRefreshTimer);
 
-  // 清除防抖定时器
-  if (filterDebounceTimer) {
-    clearTimeout(filterDebounceTimer);
-  }
+  listRequest?.abort();
 });
 </script>
 
 <style scoped>
+.task-progress { animation: reveal-progress 0s 250ms backwards; }
+@keyframes reveal-progress { from { opacity: 0; } to { opacity: 1; } }
 /* Keep a single set of task actions across desktop and narrow workspaces. */
 @container workspace (min-width: 56rem) {
   .version-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
