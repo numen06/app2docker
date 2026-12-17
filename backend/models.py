@@ -455,6 +455,17 @@ class MigrationTask(Base):
     )
 
 
+class MessageRead(Base):
+    """Only receipts are stored. Message content follows current resource permissions."""
+
+    __tablename__ = "message_reads"
+
+    team_id = Column(String(36), primary_key=True)
+    user_id = Column(String(36), primary_key=True)
+    message_id = Column(String(64), primary_key=True)
+    read_at = Column(DateTime, default=datetime.now, nullable=False, index=True)
+
+
 class TeamApprovalRequest(Base):
     """Generic team approval request table."""
 

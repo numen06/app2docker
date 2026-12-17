@@ -22,17 +22,6 @@ DEFAULT_CONFIG = {
                 "active": True,  # 激活状态，推送时使用此仓库
             }
         ],
-        "default_push": False,
-        "expose_port": 8080,
-        # 远程构建配置
-        "use_remote": False,  # 是否使用远程 Docker
-        "remote": {
-            "host": "",  # 远程 Docker 主机地址（如：192.168.1.100）
-            "port": 2375,  # 远程 Docker 端口（默认 2375 for HTTP, 2376 for HTTPS）
-            "use_tls": False,  # 是否使用 TLS
-            "cert_path": "",  # TLS 证书路径（如果使用 TLS）
-            "verify_tls": True,  # 是否验证 TLS 证书
-        },
     },
     "server": {
         "host": "0.0.0.0",

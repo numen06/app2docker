@@ -11,15 +11,15 @@
       </section>
       <Card class="mx-auto w-full max-w-[420px] overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-[0_16px_56px_-20px_#1e42943d]">
         <CardHeader class="gap-2 px-6 pb-6 pt-8 sm:px-9 sm:pt-9">
-          <h1 class="text-[26px] font-bold tracking-tight">{{ register ? '创建账号' : '登录工作台' }}</h1>
+          <h1 class="text-[26px] font-bold tracking-tight">{{ changePassword ? '修改默认密码' : register ? '创建账号' : '登录工作台' }}</h1>
           <p class="text-sm text-slate-500">
-            {{ register ? '注册后即可创建或加入团队。' : '使用团队账号管理构建、制品和部署。' }}
+            {{ changePassword ? '首次登录请先修改默认密码，再进入工作台。' : register ? '注册后即可创建或加入团队。' : '使用团队账号管理构建、制品和部署。' }}
           </p>
         </CardHeader>
         <CardContent class="px-6 pb-6 sm:px-9">
           <slot/>
         </CardContent>
-        <CardFooter class="flex-row items-center justify-center gap-1 px-6 py-5 text-sm text-slate-500">
+        <CardFooter v-if="!changePassword" class="flex-row items-center justify-center gap-1 px-6 py-5 text-sm text-slate-500">
           {{ register ? '已有账号？' : '还没有账号？' }}
           <RouterLink :to="switchLink" class="font-medium text-primary">{{ register ? '去登录' : '立即注册' }}</RouterLink>
         </CardFooter>
@@ -45,7 +45,7 @@ import CardHeader from "@/components/ui/card/CardHeader.vue";
 import CardContent from "@/components/ui/card/CardContent.vue";
 import CardFooter from "@/components/ui/card/CardFooter.vue";
 
-const props = defineProps({ register: Boolean });
+const props = defineProps({ register: Boolean, changePassword: Boolean });
 const route = useRoute();
 const GITEE_REPO_URL = "https://gitee.com/numen06/app2docker";
 const appVersion = ref("");

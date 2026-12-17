@@ -284,7 +284,7 @@
 </template>
 
 <script setup>
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { isFileCI, fileModes } from "@/utils/fileCI";
 const router = useRouter();
 const fileProject = task => task.task_config?.ci?.project || task.project_type || (task.tag === "ci" ? task.image : "");
@@ -328,8 +328,9 @@ const error = ref(null);
 const savedList = useTaskListState(() => ({
   page: currentPage.value, status: statusFilter.value, category: categoryFilter.value,
 }));
-const statusFilter = ref(savedList.status || "");
-const categoryFilter = ref(savedList.category || "");
+const fromExports = useRoute().query.category === "export";
+const statusFilter = ref(fromExports ? "" : savedList.status || "");
+const categoryFilter = ref(fromExports ? "export" : savedList.category || "");
 const downloading = ref(null);
 const deleting = ref(null);
 const rebuilding = ref(null); // 重建中的任务ID
@@ -350,7 +351,7 @@ async function ensureTeamContextForTasks() {
   }
 }
 // 错误弹窗已移除，错误信息现在显示在日志顶部
-const currentPage = ref(savedList.page || 1); // 当前页码
+const currentPage = ref(fromExports ? 1 : savedList.page || 1); // 当前页码
 const pageSize = ref(10); // 每页显示数量（默认10）
 const totalTasks = ref(0); // 总任务数（从后台获取）
 const totalPages = ref(0); // 总页数（从后台获取）

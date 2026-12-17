@@ -77,9 +77,9 @@
               <div class="info-value">
                 <span
                   class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium"
-                  :class="getBuilderBadgeClass(dockerInfo.builder_type)"
+                  :class="dockerInfo.connected ? 'bg-emerald-50 text-emerald-800' : 'bg-muted text-muted-foreground'"
                 >
-                  {{ getBuilderLabel(dockerInfo.builder_type) }}
+                  内置 Docker
                 </span>
               </div>
             </div>
@@ -101,12 +101,6 @@
                   {{ dockerInfo.buildx_version }}
                 </small>
               </div>
-            </div>
-          </div>
-          <div v-if="dockerInfo.remote_host">
-            <div class="info-item">
-              <div class="info-label">远程主机</div>
-              <div class="info-value text-sm">{{ dockerInfo.remote_host }}</div>
             </div>
           </div>
           <div>
@@ -220,62 +214,6 @@
           无法获取 Docker 信息，请检查服务状态
         </div>
 
-        <!-- 编译方式限制说明 -->
-        <div v-if="dockerInfo" class="rounded-md border px-3 py-2 text-sm border-sky-200 bg-sky-50 text-sky-900 px-2 py-1 text-xs mb-0 mt-2">
-          <div class="flex items-start">
-            <AppIcon  name="info-circle" class="me-2 mt-1" />
-            <div class="flex-1">
-              <strong>编译方式说明：</strong>
-              <ul class="mb-0 mt-1 text-sm">
-                <li>
-                  <strong>容器内编译（本地 Docker）：</strong>
-                  通过挂载的 docker.sock 连接本地
-                  Docker，仅支持简单的编译任务，适用于基础项目构建
-                </li>
-                <li>
-                  <strong>远程 Docker：</strong>
-                  通过 TCP 或 TLS 连接远程 Docker 服务器进行构建。 TCP
-                  模式（默认端口 2375）为明文传输，TLS 模式（默认端口
-                  2376）为加密传输。
-                  支持完整的编译功能，适用于复杂项目构建和生产环境
-                </li>
-              </ul>
-              <div
-                v-if="dockerInfo.builder_type === 'local'"
-                class="mt-2 text-sm text-muted-foreground"
-              >
-                <AppIcon  name="check-circle" class="text-green-600" />
-                当前模式：<strong>容器内编译（本地 Docker）</strong>
-                <span v-if="dockerInfo.buildx_available" class="ms-2">
-                  <AppIcon  name="check" class="text-green-600" /> Buildx:
-                  {{ dockerInfo.buildx_version }}
-                </span>
-                <span v-else class="ms-2">
-                  <AppIcon  name="exclamation-triangle" class="text-amber-600" />
-                  Buildx 不可用
-                </span>
-              </div>
-              <div
-                v-else-if="
-                  dockerInfo.builder_type === 'remote' && dockerInfo.remote_host"
-                class="mt-2 text-sm text-muted-foreground"
-              >
-                <AppIcon  name="check-circle" class="text-green-600" />
-                当前模式：<strong>{{ getCurrentBuildMode() }}</strong> ({{
-                  dockerInfo.remote_host
-                }})
-                <span v-if="dockerInfo.buildx_available" class="ms-2">
-                  <AppIcon  name="check" class="text-green-600" /> Buildx:
-                  {{ dockerInfo.buildx_version }}
-                </span>
-                <span v-else class="ms-2">
-                  <AppIcon  name="exclamation-triangle" class="text-amber-600" />
-                  Buildx 不可用
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
 
@@ -875,16 +813,6 @@ function formatTime(timeStr) {
   }
 }
 
-function getBuilderBadgeClass(type) {
-  return (
-    { local:"bg-emerald-50 text-emerald-800", remote:"bg-primary/10 text-primary", mock:"bg-amber-50 text-amber-900" }[type] ||"bg-muted text-muted-foreground"
-  );
-}
-
-function getBuilderLabel(type) {
-  return { local:"本地", remote:"远程", mock:"模拟" }[type] ||"未知";
-}
-
 function getStatusBadgeVariant(state) {
   return (
     {
@@ -894,37 +822,6 @@ function getStatusBadgeVariant(state) {
       created:"info",
     }[state] ||"default"
   );
-}
-
-// 获取当前编译模式名称
-function getCurrentBuildMode() {
-  if (!dockerInfo.value || dockerInfo.value.builder_type !=="remote") {
-    return"";
-  }
-  // 优先使用 remote_config，如果没有则从 remote_host 解析
-  const remoteConfig = dockerInfo.value.remote_config;
-  if (remoteConfig) {
-    if (remoteConfig.use_tls) {
-      return"远程 Docker 主机（TLS）";
-    } else if (remoteConfig.port === 2375) {
-      return"TCP 2375 编译";
-    } else {
-      // 统一显示为"远程 Docker"
-      const protocol = remoteConfig.use_tls ?"TLS" :"TCP";
-      const port = remoteConfig.port || (remoteConfig.use_tls ? 2376 : 2375);
-      return `远程 Docker (${protocol}://${remoteConfig.host}:${port})`;
-    }
-  } else {
-    // 兼容旧格式：从 remote_host 解析
-    const remoteHost = dockerInfo.value.remote_host ||"";
-    const portMatch = remoteHost.match(/:(\d+)$/);
-    if (portMatch) {
-      const port = parseInt(portMatch[1]);
-      const protocol = port === 2376 ?"TLS" :"TCP";
-      return `远程 Docker (${protocol}://${remoteHost})`;
-    }
-    return remoteHost ? `远程 Docker (${remoteHost})` :"远程 Docker";
-  }
 }
 
 watchDebounced(containerSearch, filterContainers, { debounce: 300 });

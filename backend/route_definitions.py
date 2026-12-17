@@ -61,7 +61,6 @@ from backend.project_types import get_project_types
 from backend.version import check_gitee_update, get_version
 from backend.config import (
     load_config,
-    save_config,
     get_active_registry,
     get_registry_by_name,
     get_all_registries,
@@ -1940,32 +1939,6 @@ async def save_git_config_route(
         raise HTTPException(status_code=500, detail=f"保存 Git 配置失败: {str(e)}")
 
 
-# === 配置相关 ===
-@router.get("/get-config")
-async def get_config():
-    """获取配置（不返回密码）"""
-    try:
-        config = load_config()
-        docker_config = config.get("docker", {}).copy()
-
-        # 移除 registries 中的密码字段
-        if "registries" in docker_config:
-            safe_registries = []
-            for registry in docker_config["registries"]:
-                safe_registry = registry.copy()
-                safe_registry["has_password"] = bool(registry.get("password"))
-                if "password" in safe_registry:
-                    del safe_registry["password"]
-                safe_registries.append(safe_registry)
-            docker_config["registries"] = safe_registries
-
-        return JSONResponse({"docker": docker_config})
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"获取配置失败: {str(e)}")
-
-
 @router.get("/registries")
 async def get_registries(
     http_request: Request,
@@ -2844,96 +2817,6 @@ async def test_registry_login(
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"测试Registry登录失败: {str(e)}")
-
-
-@router.post("/save-config")
-async def save_config_route(
-    request: Request,
-    expose_port: str = Form("8080"),
-    default_push: str = Form("false"),
-    # 远程 Docker 配置
-    use_remote: str = Form("false"),
-    remote_host: str = Form(""),
-    remote_port: str = Form("2375"),
-    remote_use_tls: str = Form("false"),
-    remote_cert_path: str = Form(""),
-    remote_verify_tls: str = Form("true"),
-    # 兼容旧格式（可选参数）
-    registry: str = Form(""),
-    registry_prefix: str = Form(""),
-    username: str = Form(""),
-    password: str = Form(""),
-):
-    """保存 Docker 配置（非仓库配置）"""
-    try:
-        current_username = get_current_username(request)
-        # 转换布尔值
-        default_push_bool = default_push.lower() in ("true", "1", "on", "yes")
-        use_remote_bool = use_remote.lower() in ("true", "1", "on", "yes")
-        remote_use_tls_bool = remote_use_tls.lower() in ("true", "1", "on", "yes")
-        remote_verify_tls_bool = remote_verify_tls.lower() in ("true", "1", "on", "yes")
-
-        # 转换端口号
-        try:
-            expose_port_int = int(expose_port)
-        except (ValueError, TypeError):
-            expose_port_int = 8080
-
-        try:
-            remote_port_int = int(remote_port)
-        except (ValueError, TypeError):
-            remote_port_int = 2375
-
-        config = load_config()
-
-        # 更新非仓库配置
-        if "docker" not in config:
-            config["docker"] = {}
-
-        config["docker"]["expose_port"] = expose_port_int
-        config["docker"]["default_push"] = default_push_bool
-        config["docker"]["use_remote"] = use_remote_bool
-        config["docker"]["remote"] = {
-            "host": remote_host.strip(),
-            "port": remote_port_int,
-            "use_tls": remote_use_tls_bool,
-            "cert_path": remote_cert_path.strip(),
-            "verify_tls": remote_verify_tls_bool,
-        }
-
-        save_config(config)
-
-        # 重新初始化 Docker 构建器
-        from backend.handlers import init_docker_builder
-
-        init_docker_builder()
-
-        # 记录操作日志
-        OperationLogger.log(
-            current_username,
-            "save_config",
-            {
-                "expose_port": expose_port_int,
-                "default_push": default_push_bool,
-                "use_remote": use_remote_bool,
-                "remote_host": remote_host.strip() if remote_host else None,
-            },
-        )
-
-        print(f"✅ Docker 配置已更新")
-        return JSONResponse(
-            {
-                "message": "Docker 配置保存成功！",
-                "docker": config["docker"],
-            }
-        )
-    except HTTPException:
-        raise
-    except Exception as e:
-        import traceback
-
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"保存配置失败: {str(e)}")
 
 
 @router.get("/system-settings")
@@ -6375,6 +6258,32 @@ async def delete_export_task(
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"删除任务失败: {str(e)}")
+
+
+@router.get("/messages")
+async def get_messages(request: Request, team_id: str, count_only: bool = False):
+    from backend.database import get_db_session
+    from backend.inbox import inbox
+
+    username = require_auth(request)
+    with get_db_session() as db:
+        return inbox(db, username, team_id, count_only=count_only)
+
+
+class MessageReadRequest(BaseModel):
+    ids: List[str]
+
+
+@router.post("/messages/read")
+async def mark_messages_read(request: Request, team_id: str, body: MessageReadRequest):
+    from backend.database import get_db_session
+    from backend.inbox import inbox
+
+    username = require_auth(request)
+    if len(body.ids) > 200:
+        raise HTTPException(status_code=400, detail="一次最多标记 200 条消息")
+    with get_db_session() as db:
+        return inbox(db, username, team_id, mark=body.ids)
 
 
 # === 镜像迁移 ===

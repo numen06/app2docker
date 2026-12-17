@@ -46,10 +46,9 @@ class DockerInfoCache:
         """获取Docker信息（实际获取逻辑）"""
         info = {
             "connected": DOCKER_AVAILABLE,
-            "builder_type": "unknown",
+            "builder_type": "local",
             "version": None,
             "api_version": None,
-            "remote_host": None,
             "images_count": 0,
             "images_size": None,
             "containers_total": 0,
@@ -69,74 +68,10 @@ class DockerInfoCache:
             "buildx_version": None,
         }
 
-        # 优先从配置中读取远程 Docker 信息
-        from backend.config import load_config
-        config = load_config()
-        docker_config = config.get("docker", {})
-        use_remote = docker_config.get("use_remote", False)
-        remote_config = docker_config.get("remote", {})
-
-        # 设置构建器类型和远程配置
-        if use_remote:
-            info["builder_type"] = "remote"
-            remote_host = remote_config.get("host", "")
-            remote_port = remote_config.get("port", 2375)
-            if remote_host:
-                info["remote_host"] = f"{remote_host}:{remote_port}"
-                info["remote_config"] = {
-                    "host": remote_host,
-                    "port": remote_port,
-                    "use_tls": remote_config.get("use_tls", False),
-                    "cert_path": remote_config.get("cert_path", ""),
-                    "verify_tls": remote_config.get("verify_tls", False),
-                }
-
-        # 获取连接信息
-        connection_info = ""
-        if docker_builder:
-            try:
-                connection_info = docker_builder.get_connection_info()
-                connection_error = None
-                if hasattr(docker_builder, "get_connection_error"):
-                    connection_error = docker_builder.get_connection_error()
-                    if connection_error and connection_error != "未知错误":
-                        info["connection_error"] = connection_error
-            except Exception as e:
-                print(f"⚠️ 获取连接信息失败: {e}")
-
-        # 如果配置中没有设置，尝试从连接信息中获取
-        if not use_remote and connection_info:
-            if "本地" in connection_info:
-                info["builder_type"] = "local"
-            elif "远程" in connection_info:
-                info["builder_type"] = "remote"
-                match = re.search(r"\((.+?)\)", connection_info)
-                if match:
-                    info["remote_host"] = match.group(1)
-            elif "模拟" in connection_info:
-                info["builder_type"] = "mock"
-        elif use_remote:
-            if not info.get("remote_host") and remote_config.get("host"):
-                remote_host = remote_config.get("host", "")
-                remote_port = remote_config.get("port", 2375)
-                info["remote_host"] = f"{remote_host}:{remote_port}"
-                if not info.get("remote_config"):
-                    info["remote_config"] = {
-                        "host": remote_host,
-                        "port": remote_port,
-                        "use_tls": remote_config.get("use_tls", False),
-                        "cert_path": remote_config.get("cert_path", ""),
-                        "verify_tls": remote_config.get("verify_tls", False),
-                    }
-        elif "本地" in connection_info:
-            info["builder_type"] = "local"
-        elif "远程" in connection_info:
-            info["builder_type"] = "remote"
-            match = re.search(r"\((.+?)\)", connection_info)
-            if match:
-                info["remote_host"] = match.group(1)
-        elif "模拟" in connection_info:
-            info["builder_type"] = "mock"
+        if not DOCKER_AVAILABLE or not docker_builder or not docker_builder.ping():
+            info["connected"] = False
+            info["connection_error"] = "内置 Docker 未连接，请检查本机 Docker 服务和套接字挂载"
+            return info
 
         # 获取 Docker 详细信息
         if (

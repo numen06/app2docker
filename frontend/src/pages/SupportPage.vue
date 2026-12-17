@@ -28,7 +28,8 @@ const sections = computed(() => (doc.value?.sections || []).map(section => {
 const icons = [Rocket, Workflow, Package, Boxes, Server, ShieldCheck]
 const next = computed(() => index[index.indexOf(doc.value) + 1])
 const moduleIds = 'dashboard team step-build pipeline tasks export image-migration team-requests datasource registry template resource-package host deploy docker users teams roles logs api-docs'.split(' ')
-const destination = computed(() => doc.value?.id === 'credentials' ? '/app/pipeline?tab=credentials'
+const destination = computed(() => doc.value?.id === 'credentials' ? '/app/credentials'
+  : doc.value?.id === 'team-requests' ? '/app/team?tab=requests'
   : moduleIds.includes(doc.value?.id) ? '/app/' + doc.value.id : null)
 const previousTitle = document.title
 let timer

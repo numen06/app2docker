@@ -152,7 +152,7 @@ async function change(item, remove = false) {
         </UiTableBody>
       </UiTable>
     </div>
-    <p class="text-sm text-muted-foreground">凭证保存后无法查看明文。NUC 隔离托管的凭证仅供原安卓流水线使用，密钥更换需在签名环境完成。</p>
+    <p class="text-sm text-muted-foreground">凭证保存后无法查看明文。隔离托管的凭证仅供已绑定的流水线使用，密钥更换需在签名环境完成。</p>
     <FormDialog v-model="editor" :title="form.id ? '编辑凭证' : '新增凭证'" size="lg">
       <div v-if="editor" class="space-y-4">
         <UiLabel class="grid gap-2">名称<Input v-model="form.name" :disabled="!!form.id" maxlength="64" placeholder="以字母或下划线开头，可含数字和短横线" /></UiLabel>

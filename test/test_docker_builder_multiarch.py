@@ -57,3 +57,24 @@ def test_buildx_registry_login_uses_password_stdin(monkeypatch):
     ]
     assert kwargs["input"] == "secret-value"
     assert "secret-value" not in command
+
+
+def test_builtin_docker_fails_closed(monkeypatch):
+    import sys
+    import pytest
+    from backend.docker_builder import create_docker_builder, _docker_env
+
+    def unavailable(base_url):
+        assert base_url == "unix:///var/run/docker.sock"
+        raise OSError("offline")
+
+    monkeypatch.setitem(sys.modules, "docker", SimpleNamespace(DockerClient=unavailable))
+    monkeypatch.setenv("DOCKER_HOST", "tcp://example.invalid:2375")
+    monkeypatch.setenv("DOCKER_CONTEXT", "remote")
+    builder = create_docker_builder({"use_remote": True, "remote": {"host": "example.invalid"}})
+    assert isinstance(builder, LocalDockerBuilder)
+    assert not builder.is_available()
+    assert _docker_env()["DOCKER_HOST"] == "unix:///var/run/docker.sock"
+    assert "DOCKER_CONTEXT" not in _docker_env()
+    with pytest.raises(RuntimeError, match="Docker 不可用"):
+        list(builder.build_image(".", "demo"))

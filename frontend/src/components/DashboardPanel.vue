@@ -93,21 +93,7 @@
                 <Badge :variant="systemInfo.connected ? 'success' : 'danger'">
                   {{ systemInfo.connected ?"已连接" :"未连接" }}
                 </Badge>
-                <div v-if="systemInfo.builder_type" class="mt-2 space-y-1 text-muted-foreground">
-                  <p>
-                    类型:
-                    <span class="font-medium text-foreground">{{
-                      systemInfo.builder_type ==="local"
-                        ?"本地"
-                        : systemInfo.builder_type ==="remote"
-                          ?"远程"
-                          :"模拟"
-                    }}</span>
-                  </p>
-                  <p v-if="systemInfo.remote_host">
-                    地址: <span class="font-medium">{{ systemInfo.remote_host }}</span>
-                  </p>
-                </div>
+                <p class="mt-2 text-muted-foreground">内置 Docker</p>
                 <p
                   v-if="systemInfo.connection_error"
                   class="mt-2 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700"
@@ -190,7 +176,7 @@
             >
               <h4 class="mb-2 flex items-center gap-2 font-medium text-foreground">
                 <AppIcon  name="cog" class="text-muted-foreground" />
-                系统配置
+                运行环境
               </h4>
               <div class="grid grid-cols-1 gap-2 text-muted-foreground md:grid-cols-3">
                 <p v-if="systemInfo.storage_driver">

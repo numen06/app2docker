@@ -4,7 +4,7 @@ export const groups = [
     ['install', '部署 App2Docker', '安装 自建 docker run 升级 数据卷 初始化 端口 运维 回滚'],
     ['delivery', '第一次交付应用', '从零开始 快速开始 怎么部署应用 发布流程 部署项目 交付流程'],
     ['dashboard', '首页与工作台', '概览 仪表盘 切换团队 工作台首页'],
-    ['team', '我的团队与账号', '注册 登录 加入团队 创建团队 成员 邀请 修改密码 邀请码'],
+    ['team', '我的团队与账号', '消息中心 用户中心 注册 登录 加入团队 创建团队 成员 邀请 修改密码 邀请码'],
   ]],
   ['构建与交付', [
     ['packaging','多语言与固件打包','Vue Java Python Go Rust Android ESP ESP32 ESP-IDF BIN ZIP 压缩包 二进制 嵌入式 固件 打包方式 Node.js Cargo JAR'],
@@ -47,6 +47,8 @@ export const guides = groups.flatMap(([group, rows]) =>
   rows.map(([id, title, keywords]) => ({ id, title, keywords, group })))
 
 export function helpPath(tab, name, query) {
+  if (name === 'request-info' || (tab === 'team' && query.tab === 'requests')) return '/support/team-requests'
+  if (tab === 'messages' || tab === 'user-center') return '/support/team'
   if (name === 'credential-history') return '/support/credentials'
   if (name === 'run-evidence' || name === 'pipeline-history') return '/support/artifacts'
   if (tab === 'pipeline' && query.tab === 'credentials') return '/support/credentials'

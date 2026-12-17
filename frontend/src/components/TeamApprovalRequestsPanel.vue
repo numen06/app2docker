@@ -292,6 +292,7 @@ async function approveRequest(item) {
   try {
     await axios.post(`/api/team-approval-requests/${item.request_id}/approve`, {});
     toastSuccess("申请已同意，任务开始执行");
+    window.dispatchEvent(new Event("approvalChanged"));
     await loadRequests();
   } catch (e) {
     toastApiError(e, "同意申请失败");
@@ -313,6 +314,7 @@ async function rejectRequest() {
     });
     toastSuccess("申请已驳回");
     showReject.value = false;
+    window.dispatchEvent(new Event("approvalChanged"));
     await loadRequests();
   } catch (e) {
     toastApiError(e, "驳回申请失败");

@@ -1,7 +1,7 @@
 # docker_builder.py
 """
 Docker 构建器抽象类和实现类
-支持本地和远程 Docker 构建
+使用挂载的本机 Docker 套接字构建
 参考: https://github.com/docker/build-push-action
 """
 import os
@@ -12,6 +12,18 @@ import threading
 import queue
 from abc import ABC, abstractmethod
 from typing import Optional, Dict, Any, Iterator, List, Union
+
+
+DOCKER_SOCKET = "unix:///var/run/docker.sock"
+
+
+def _docker_env() -> Dict[str, str]:
+    """Keep Buildx and the SDK on the same local engine."""
+    env = os.environ.copy()
+    for key in ("DOCKER_CONTEXT", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "DOCKER_TLS", "BUILDX_BUILDER", "BUILDKIT_HOST"):
+        env.pop(key, None)
+    env["DOCKER_HOST"] = DOCKER_SOCKET
+    return env
 
 
 class DockerBuilder(ABC):
@@ -119,6 +131,7 @@ class DockerBuilder(ABC):
         result = subprocess.run(
             [docker_path, "login", registry, "--username", username, "--password-stdin"],
             input=password,
+            env=_docker_env(),
             capture_output=True,
             text=True,
             timeout=60,
@@ -139,6 +152,7 @@ class DockerBuilder(ABC):
             builder_name = "app2docker-multiarch"
             inspect = subprocess.run(
                 [docker_path, "buildx", "inspect", builder_name, "--bootstrap"],
+                env=_docker_env(),
                 capture_output=True,
                 text=True,
                 timeout=60,
@@ -147,6 +161,7 @@ class DockerBuilder(ABC):
                 return builder_name
             subprocess.run(
                 [docker_path, "buildx", "rm", builder_name],
+                env=_docker_env(),
                 capture_output=True,
                 text=True,
                 timeout=30,
@@ -164,6 +179,7 @@ class DockerBuilder(ABC):
                     "image=m.daocloud.io/docker.io/moby/buildkit:buildx-stable-1",
                     "--bootstrap",
                 ],
+                env=_docker_env(),
                 capture_output=True,
                 text=True,
                 timeout=120,
@@ -178,6 +194,7 @@ class DockerBuilder(ABC):
         try:
             result = subprocess.run(
                 [docker_path, "buildx", "ls"],
+                env=_docker_env(),
                 capture_output=True,
                 text=True,
                 timeout=10,
@@ -224,6 +241,7 @@ class DockerBuilder(ABC):
                     "docker-container",
                     "--use",
                 ],
+                env=_docker_env(),
                 capture_output=True,
                 text=True,
                 timeout=30,
@@ -302,6 +320,7 @@ class DockerBuilder(ABC):
         try:
             result = subprocess.run(
                 [docker_path, "buildx", "version"],
+                env=_docker_env(),
                 capture_output=True,
                 timeout=5,
             )
@@ -434,11 +453,6 @@ class DockerBuilder(ABC):
 
         # 启动构建进程
         try:
-            # 准备环境变量（继承当前环境，包括 DOCKER_HOST）
-            # 参考: https://github.com/docker/build-push-action
-            # buildx 会读取 DOCKER_HOST 环境变量来连接远程 Docker
-            env = os.environ.copy()
-
             # 使用 PIPE 分别捕获 stdout 和 stderr，以便更好地处理错误
             process = subprocess.Popen(
                 cmd,
@@ -447,7 +461,7 @@ class DockerBuilder(ABC):
                 text=True,
                 bufsize=1,
                 cwd=build_context,
-                env=env,  # 传递环境变量，确保 DOCKER_HOST 被使用
+                env=_docker_env(),
             )
 
             # 使用线程同时读取 stdout 和 stderr
@@ -559,7 +573,7 @@ class LocalDockerBuilder(DockerBuilder):
                 return
 
             # 尝试连接本地 Docker
-            self.client = docker.from_env()
+            self.client = docker.DockerClient(base_url=DOCKER_SOCKET)
             self.client.ping()
             self.available = True
             print("✅ 本地 Docker 连接成功")
@@ -684,513 +698,9 @@ class LocalDockerBuilder(DockerBuilder):
 
     def get_connection_info(self) -> str:
         """获取连接信息"""
-        return "本地 Docker (unix:///var/run/docker.sock)"
-
-
-class RemoteDockerBuilder(DockerBuilder):
-    """远程 Docker 构建器"""
-
-    def __init__(self, config: Dict[str, Any]):
-        """初始化时保存认证信息"""
-        self.auth_config = None
-        # 从配置中获取认证信息
-        if config.get("username") and config.get("password"):
-            self.auth_config = {
-                "username": config.get("username"),
-                "password": config.get("password"),
-            }
-            if config.get("registry"):
-                self.auth_config["serveraddress"] = config.get("registry")
-        super().__init__(config)
-
-    def _initialize(self):
-        """初始化远程 Docker 客户端"""
-        try:
-            try:
-                import docker
-            except ImportError as e:
-                if "distutils" in str(e).lower():
-                    error_msg = "Docker 库导入失败: distutils 模块不可用（Python 3.12+ 已移除 distutils）。请安装 setuptools: pip install setuptools"
-                    print(f"⚠️ {error_msg}")
-                else:
-                    error_msg = f"Docker 库导入失败: {e}"
-                    print(f"⚠️ {error_msg}")
-                self.available = False
-                self.client = None
-                self._connection_info = "远程 Docker (导入失败)"
-                self._connection_error = error_msg
-                return
-
-            import warnings
-        except Exception as e:
-            error_msg = f"初始化失败: {str(e)}"
-            print(f"⚠️ {error_msg}")
-            self.available = False
-            self.client = None
-            self._connection_info = "远程 Docker (初始化失败)"
-            self._connection_error = error_msg
-            return
-
-        try:
-            # 忽略凭证助手警告
-            warnings.filterwarnings("ignore", message=".*docker-credential.*")
-
-            # 从配置中获取远程 Docker 信息
-            remote_config = self.config.get("remote", {})
-            host = remote_config.get("host", "")
-            port = remote_config.get("port", 2375)
-            use_tls = remote_config.get("use_tls", False)
-
-            if not host:
-                print("⚠️ 未配置远程 Docker 主机地址")
-                self.available = False
-                self.client = None
-                return
-
-            # 构建连接 URL
-            if use_tls:
-                base_url = f"https://{host}:{port}"
-                # TLS 配置
-                tls_config = None
-                cert_path = remote_config.get("cert_path")
-                if cert_path:
-                    tls_config = docker.tls.TLSConfig(
-                        client_cert=(
-                            os.path.join(cert_path, "cert.pem"),
-                            os.path.join(cert_path, "key.pem"),
-                        ),
-                        ca_cert=os.path.join(cert_path, "ca.pem"),
-                        verify=remote_config.get("verify_tls", True),
-                    )
-                self.client = docker.DockerClient(
-                    base_url=base_url,
-                    tls=tls_config,
-                    use_ssh_client=False,
-                    credstore_env={},  # 禁用凭证存储
-                )
-            else:
-                base_url = f"tcp://{host}:{port}"
-                self.client = docker.DockerClient(
-                    base_url=base_url,
-                    use_ssh_client=False,
-                    credstore_env={},  # 禁用凭证存储
-                )
-
-            # 测试连接
-            self.client.ping()
-            self.available = True
-            self._connection_info = f"远程 Docker ({host}:{port})"
-            print(f"✅ 远程 Docker 连接成功: {host}:{port}")
-
-        except docker.errors.DockerException as e:
-            error_msg = f"远程 Docker 连接失败: {str(e)}"
-            print(f"⚠️ {error_msg}")
-            self.available = False
-            self.client = None
-            self._connection_info = f"远程 Docker (连接失败: {str(e)})"
-            self._connection_error = error_msg
-        except Exception as e:
-            error_msg = f"远程 Docker 连接异常: {str(e)}"
-            print(f"⚠️ {error_msg}")
-            import traceback
-
-            traceback.print_exc()
-            self.available = False
-            self.client = None
-            self._connection_info = f"远程 Docker (连接异常: {str(e)})"
-            self._connection_error = error_msg
-
-    def ping(self) -> bool:
-        """测试 Docker 连接"""
-        if not self.client:
-            self._connection_error = "Docker 客户端未初始化"
-            return False
-        try:
-            self.client.ping()
-            self._connection_error = None  # 清除之前的错误
-            return True
-        except Exception as e:
-            # 保存连接错误信息
-            self._connection_error = f"Docker ping 失败: {str(e)}"
-            return False
-
-    def get_connection_error(self) -> str:
-        """获取连接错误信息"""
-        return getattr(self, "_connection_error", None) or "未知错误"
-
-    def build_image(
-        self, path: str, tag: Union[str, List[str]], **kwargs
-    ) -> Iterator[Dict]:
-        """
-        构建 Docker 镜像（直接使用远程 Docker API，不依赖本地 docker 命令）
-        参考: https://github.com/docker/build-push-action
-        """
-        if not self.available:
-            error_msg = "远程 Docker 不可用"
-            if hasattr(self, "_connection_error") and self._connection_error:
-                error_msg += f": {self._connection_error}"
-            raise RuntimeError(error_msg)
-
-        # 如果有认证信息，先尝试登录
-        if hasattr(self, "auth_config") and self.auth_config:
-            try:
-                # 尝试登录到仓库
-                self.client.login(
-                    username=self.auth_config["username"],
-                    password=self.auth_config["password"],
-                    registry=self.auth_config.get("serveraddress", "docker.io"),
-                )
-                print(
-                    f"✅ 已登录到仓库: {self.auth_config.get('serveraddress', 'docker.io')}"
-                )
-            except Exception as e:
-                print(f"⚠️ 仓库登录失败: {e}")
-
-        # 提取构建参数
-        dockerfile = kwargs.pop("dockerfile", None)
-        target = kwargs.pop("target", None)
-        platform = kwargs.pop("platform", None)
-        platforms = kwargs.pop("platforms", None)
-        build_args = kwargs.pop("buildargs", None) or kwargs.pop("build_args", None)
-        pull = kwargs.pop("pull", False)
-        no_cache = kwargs.pop("no_cache", False)
-        load = kwargs.pop("load", True)  # 远程 Docker 构建后默认加载到远程
-        push = kwargs.pop("push", False)
-
-        # 处理标签（支持多标签）
-        tags = tag if isinstance(tag, list) else [tag]
-
-        # 构建上下文路径（必须是绝对路径）
-        build_context = os.path.abspath(path)
-
-        # 准备 Dockerfile 路径
-        dockerfile_path = None
-        if dockerfile:
-            if os.path.isabs(dockerfile):
-                dockerfile_path = dockerfile
-            else:
-                dockerfile_path = os.path.join(build_context, dockerfile)
-        else:
-            dockerfile_path = os.path.join(build_context, "Dockerfile")
-
-        # 检查 Dockerfile 是否存在
-        if not os.path.exists(dockerfile_path):
-            raise RuntimeError(f"Dockerfile 不存在: {dockerfile_path}")
-
-        # 使用 Docker API 直接构建（不需要本地 docker 命令）
-        # 参考: https://docker-py.readthedocs.io/en/stable/images.html#docker.models.images.ImageCollection.build
-        try:
-            print(f"🔗 使用远程 Docker API 构建镜像: {', '.join(tags)}")
-            print(f"   构建上下文: {build_context}")
-            print(f"   Dockerfile: {dockerfile_path}")
-
-            # 准备构建参数（Docker API 只支持单个标签）
-            primary_tag = tags[0]
-            build_kwargs = {
-                "path": build_context,
-                "tag": primary_tag,  # Docker API 只接受单个标签字符串
-                "dockerfile": os.path.relpath(dockerfile_path, build_context),
-                "decode": True,  # 解码 JSON 响应
-                "pull": pull,
-                "nocache": no_cache,
-            }
-
-            # 添加目标阶段（多阶段构建）
-            if target:
-                build_kwargs["target"] = target
-
-            # 添加平台（注意：Docker API 的 build 方法不支持多平台构建，需要使用 buildx）
-            if platform:
-                build_kwargs["platform"] = platform
-            elif platforms and len(platforms) == 1:
-                build_kwargs["platform"] = platforms[0]
-            elif platforms and len(platforms) > 1:
-                # 多平台构建需要使用 buildx，回退到 buildx 方法
-                print("⚠️ 多平台构建需要使用 buildx，尝试使用 buildx...")
-                return self._build_with_buildx_via_remote(
-                    path=build_context,
-                    tag=tags,
-                    dockerfile=os.path.relpath(dockerfile_path, build_context),
-                    target=target,
-                    platforms=platforms,
-                    build_args=build_args,
-                    load=load,
-                    push=push,
-                    **kwargs,
-                )
-
-            # 添加构建参数
-            if build_args:
-                build_kwargs["buildargs"] = build_args
-
-            # 打印构建参数，方便排查问题
-            print(f"🔧 使用 Docker API 构建镜像:")
-            print(f"   镜像标签: {primary_tag}")
-            print(f"   构建上下文: {build_context}")
-            print(f"   Dockerfile: {build_kwargs['dockerfile']}")
-            if target:
-                print(f"   目标阶段: {target}")
-            if platform or (platforms and len(platforms) == 1):
-                print(f"   平台: {build_kwargs.get('platform', 'default')}")
-            if build_args:
-                print(f"   构建参数: {build_args}")
-            print(f"   完整参数: {build_kwargs}")
-
-            # 使用 Docker API 构建（默认返回生成器，流式返回日志）
-            build_logs = self.client.api.build(**build_kwargs)
-
-            # 流式返回构建日志
-            try:
-                for chunk in build_logs:
-                    if isinstance(chunk, dict):
-                        # Docker API 返回的格式
-                        if "stream" in chunk:
-                            yield {"stream": chunk["stream"]}
-                        elif "error" in chunk:
-                            yield {"error": chunk["error"]}
-                        elif "status" in chunk:
-                            yield {"status": chunk["status"]}
-                        elif "aux" in chunk:
-                            yield {"aux": chunk["aux"]}
-                    else:
-                        # 字符串格式
-                        yield {"stream": str(chunk)}
-            except GeneratorExit:
-                # 生成器被关闭时，清理资源
-                if build_logs:
-                    try:
-                        build_logs.close()
-                    except:
-                        pass
-                raise
-
-            # 构建成功后，如果需要多标签，为其他标签打标签
-            if len(tags) > 1:
-                base_image = primary_tag
-                for tag_name in tags[1:]:
-                    try:
-                        image = self.client.images.get(base_image)
-                        # 解析标签（格式：repository:tag）
-                        if ":" in tag_name:
-                            repo, tag = tag_name.rsplit(":", 1)
-                        else:
-                            repo, tag = tag_name, "latest"
-                        image.tag(repo, tag)
-                        yield {"stream": f"Successfully tagged {tag_name}\n"}
-                    except Exception as e:
-                        yield {"error": f"Failed to tag {tag_name}: {str(e)}\n"}
-
-            # 如果需要推送
-            if push:
-                for tag_name in tags:
-                    # 解析标签（格式：repository:tag）
-                    if ":" in tag_name:
-                        repo, tag = tag_name.rsplit(":", 1)
-                    else:
-                        repo, tag = tag_name, "latest"
-                    yield from self.push_image(repository=repo, tag=tag)
-
-        except Exception as e:
-            import traceback
-
-            error_msg = f"远程 Docker 构建失败: {str(e)}"
-            print(f"❌ {error_msg}")
-            traceback.print_exc()
-            yield {"error": error_msg}
-            raise RuntimeError(error_msg)
-
-    def _build_with_buildx_via_remote(
-        self,
-        path: str,
-        tag: Union[str, List[str]],
-        dockerfile: Optional[str] = None,
-        target: Optional[str] = None,
-        platforms: Optional[list] = None,
-        build_args: Optional[Dict[str, str]] = None,
-        load: bool = True,
-        push: bool = False,
-        **kwargs,
-    ) -> Iterator[Dict]:
-        """
-        通过远程 Docker 使用 buildx 构建（需要远程 Docker 支持 buildx）
-        如果本地没有 docker 命令，尝试通过远程 Docker API 执行 buildx
-        """
-        # 检查本地是否有 docker 命令
-        docker_path = shutil.which("docker")
-        if not docker_path:
-            # 如果没有本地 docker 命令，尝试使用远程 Docker API
-            # 但 buildx 的高级功能（多平台构建）需要通过命令行
-            raise RuntimeError(
-                "多平台构建需要本地 docker buildx 命令，或者使用单平台构建。\n"
-                "请安装 docker 客户端，或使用单平台构建。"
-            )
-
-        # 使用本地 docker 命令，但通过 DOCKER_HOST 连接到远程 Docker
-        remote_config = self.config.get("remote", {})
-        original_docker_host = os.environ.get("DOCKER_HOST")
-
-        try:
-            if remote_config.get("host"):
-                host = remote_config.get("host")
-                port = remote_config.get("port", 2375)
-                use_tls = remote_config.get("use_tls", False)
-
-                if use_tls:
-                    docker_host = f"https://{host}:{port}"
-                else:
-                    docker_host = f"tcp://{host}:{port}"
-
-                os.environ["DOCKER_HOST"] = docker_host
-                print(f"🔗 设置 DOCKER_HOST={docker_host} 用于 buildx 构建")
-
-            return self._build_with_buildx(
-                path=path,
-                tag=tag,
-                dockerfile=dockerfile,
-                target=target,
-                platforms=platforms,
-                build_args=build_args,
-                load=load,
-                push=push,
-                **kwargs,
-            )
-        finally:
-            if original_docker_host is not None:
-                os.environ["DOCKER_HOST"] = original_docker_host
-            elif "DOCKER_HOST" in os.environ:
-                del os.environ["DOCKER_HOST"]
-
-    def push_image(
-        self, repository: str, tag: str = "latest", auth_config: Optional[Dict] = None
-    ) -> Iterator[Dict]:
-        """推送镜像到仓库"""
-        if not self.available:
-            raise RuntimeError("远程 Docker 不可用")
-
-        # 使用低级 API 推送，支持完整的 repository 路径
-        return self.client.api.push(
-            repository=repository,
-            tag=tag,
-            auth_config=auth_config,
-            stream=True,
-            decode=True,
-        )
-
-    def get_image(self, name: str):
-        """获取镜像对象"""
-        if not self.available:
-            raise RuntimeError("远程 Docker 不可用")
-        return self.client.images.get(name)
-
-    def pull_image(
-        self, repository: str, tag: str = "latest", auth_config: Optional[Dict] = None
-    ) -> Iterator[Dict]:
-        """拉取镜像"""
-        if not self.available:
-            raise RuntimeError("远程 Docker 不可用")
-
-        pull_kwargs = {
-            "repository": repository,
-            "tag": tag,
-            "stream": True,
-            "decode": True,
-        }
-        if auth_config:
-            pull_kwargs["auth_config"] = auth_config
-
-        return self.client.api.pull(**pull_kwargs)
-
-    def export_image(self, name: str) -> Iterator[bytes]:
-        """导出镜像为 tar 文件"""
-        if not self.available:
-            error_msg = "远程 Docker 不可用"
-            if hasattr(self, "_connection_error") and self._connection_error:
-                error_msg += f": {self._connection_error}"
-            raise RuntimeError(error_msg)
-
-        return self.client.api.get_image(name)
-
-    def get_connection_info(self) -> str:
-        """获取连接信息"""
-        return getattr(self, "_connection_info", "远程 Docker (未知)")
-
-
-class MockDockerBuilder(DockerBuilder):
-    """模拟 Docker 构建器（用于测试和演示）"""
-
-    def _initialize(self):
-        """初始化模拟客户端"""
-        self.available = True
-        print("⚠️ 使用模拟 Docker 构建器（仅用于测试）")
-
-    def ping(self) -> bool:
-        """测试 Docker 连接"""
-        return True
-
-    def build_image(self, path: str, tag: str, **kwargs) -> Iterator[Dict]:
-        """模拟构建 Docker 镜像"""
-        yield {"stream": "🧪 模拟模式：Docker 服务不可用\n"}
-        yield {"stream": "Step 1/6 : FROM nginx:alpine (模拟)\n"}
-        yield {"stream": "Step 2/6 : ENV TZ=Asia/Shanghai (模拟)\n"}
-        yield {"stream": "Step 3/6 : COPY . /usr/share/nginx/html/ (模拟)\n"}
-        yield {"stream": "Step 4/6 : EXPOSE 9999 (模拟)\n"}
-        yield {"stream": 'Step 5/6 : CMD ["nginx", "-g", "daemon off;"] (模拟)\n'}
-        yield {"stream": "Successfully built 模拟镜像ID12345\n"}
-        yield {"stream": f"Successfully tagged {tag}\n"}
-        yield {"aux": {"ID": "sha256:mock_image_id_12345"}}
-
-    def push_image(
-        self, repository: str, tag: str = "latest", auth_config: Optional[Dict] = None
-    ) -> Iterator[Dict]:
-        """模拟推送镜像"""
-        full_tag = f"{repository}:{tag}"
-        yield {"status": f"模拟推送：推送镜像 {full_tag} (未真实推送)"}
-        yield {"status": "模拟推送完成，耗时 0.01 秒"}
-
-    def get_image(self, name: str):
-        """模拟获取镜像"""
-        return {"Id": "mock_image_id", "Tags": [name]}
-
-    def pull_image(
-        self, repository: str, tag: str = "latest", auth_config: Optional[Dict] = None
-    ) -> Iterator[Dict]:
-        """模拟拉取镜像"""
-        yield {"status": f"模拟拉取：{repository}:{tag}"}
-        yield {"status": "模拟拉取完成"}
-
-    def export_image(self, name: str) -> Iterator[bytes]:
-        """模拟导出镜像"""
-        yield b"mock_tar_data"
-
-    def get_connection_info(self) -> str:
-        """获取连接信息"""
-        return "模拟 Docker (测试模式)"
+        return f"内置 Docker ({DOCKER_SOCKET})"
 
 
 def create_docker_builder(config: Dict[str, Any]) -> DockerBuilder:
-    """
-    工厂函数：根据配置创建合适的 Docker 构建器
-    Args:
-        config: Docker 配置字典
-    Returns:
-        DockerBuilder 实例
-    """
-    # 检查是否配置了远程 Docker
-    use_remote = config.get("use_remote", False)
-
-    if use_remote:
-        # 使用远程 Docker
-        builder = RemoteDockerBuilder(config)
-        if builder.is_available():
-            return builder
-        else:
-            print("⚠️ 远程 Docker 不可用，尝试使用本地 Docker")
-
-    # 尝试使用本地 Docker
-    builder = LocalDockerBuilder(config)
-    if builder.is_available():
-        return builder
-
-    # 都不可用，使用模拟构建器
-    print("⚠️ Docker 不可用，使用模拟构建器")
-    return MockDockerBuilder(config)
+    """Legacy remote settings are ignored. Unavailable Docker must fail builds."""
+    return LocalDockerBuilder(config)

@@ -29,7 +29,9 @@ const pages = {
 };
 const page = defineAsyncComponent(pages[key]);
 const list = key === "run-evidence" ? { name: "pipeline-history", params: { pipelineId } }
-  : { path: "/app/" + section, query: key === "credential-history" ? { tab: "credentials" } : {} };
+  : key === "credential-history" ? { path: "/app/credentials" }
+  : key === "request-info" ? { path: "/app/team", query: { tab: "requests" } }
+  : { path: "/app/" + section };
 const labels = { host: "主机管理", roles: "角色管理", "team-requests": "团队申请", template: "模板管理",
   datasource: "数据源", pipeline: key === "run-evidence" ? "历史构建" : "流水线凭证" };
 const pageProps = computed(() => key === "run-evidence"

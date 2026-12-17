@@ -128,6 +128,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/app/user-center',
+      name: 'user-center',
+      component: WorkspaceLayout,
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/app/:tab',
       name: 'admin',
       component: WorkspaceLayout,
@@ -183,6 +189,11 @@ function needsTeamMembership(authStore, teamStore) {
 }
 
 router.beforeEach(async (to, from, next) => {
+  if (to.path === '/app/team-requests') return next({ path: '/app/team', query: { ...to.query, tab: 'requests' }, replace: true })
+  if (to.path === '/app/pipeline' && to.query.tab === 'credentials') {
+    const { tab, ...query } = to.query
+    return next({ path: '/app/credentials', query, replace: true })
+  }
   if (to.name === 'support' || to.name === 'landing') {
     if (!from.matched.length) await resolveAuthed()
     return next()

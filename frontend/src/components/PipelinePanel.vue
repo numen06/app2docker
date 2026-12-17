@@ -1,12 +1,5 @@
 <template>
   <div class="min-w-0">
-    <UiTabs v-model="pipelineTab" class="mb-4" :items="[
-      { value: 'pipelines', label: '流水线列表' },
-      { value: 'credentials', label: '凭证管理' },
-    ]" />
-    <PipelineCredentials v-if="pipelineTab === 'credentials'"
-      :key="teamStore.activeTeamIdForApi" :team-id="teamStore.activeTeamIdForApi" />
-    <template v-else>
     <PageToolbar title="流水线管理" icon="project-diagram">
       <template #actions>
         <Button
@@ -741,7 +734,6 @@
       :team-id="teamStore.activeTeamId"
       :resource-name="permissionPipeline?.name || ''"
     />
-    </template>
   </div>
 </template>
 <script setup>
@@ -755,7 +747,6 @@ import { showConfirm } from "@/composables/useConfirm";
 import Button from "@/components/ui/button/Button.vue";
 import Input from "@/components/ui/input/Input.vue";
 import PaginationBar from "@/components/ui/PaginationBar.vue";
-import PipelineCredentials from "@/components/pipeline/PipelineCredentials.vue";
 import ResourceMemberPermissionDialog from "@/components/team/ResourceMemberPermissionDialog.vue";
 import { useTeamStore } from "@/stores/team";
 import axios from "axios";
@@ -768,10 +759,6 @@ const projectTypesList = ref(getProjectTypesSync());
 const teamStore = useTeamStore();
 const router = useRouter();
 const route = useRoute();
-const pipelineTab = computed({
-  get: () => route.query.tab === "credentials" ? "credentials" : "pipelines",
-  set: tab => router.replace({ query: { ...route.query, tab: tab === "credentials" ? tab : undefined } }),
-});
 function goToCreate() {
   router.push("/app/pipeline/new");
 }

@@ -14,12 +14,12 @@
           <h1 class="truncate text-base font-semibold tracking-tight">{{ pageTitle }}</h1>
         </div>
         <RouterLink :to="helpPath(sidebarActiveTab, route.name, route.query)" target="_blank" rel="noopener"
-          aria-label="当前模块帮助" title="当前模块帮助" class="flex shrink-0 items-center gap-1.5 rounded-md p-2 text-sm text-muted-foreground hover:bg-muted hover:text-primary hover:no-underline">
+          aria-label="当前模块帮助" title="当前模块帮助" class="hidden shrink-0 items-center gap-1.5 rounded-md p-2 text-sm sm:flex text-muted-foreground hover:bg-muted hover:text-primary hover:no-underline">
           <BookOpen class="size-4"/><span class="hidden lg:inline">技术支持</span>
         </RouterLink>
         <DropdownMenu v-if="teamStore.memberships.length">
           <template #trigger>
-            <Button variant="outline" size="sm" :disabled="teamSwitching" :title="activeTeamMenuTitle" aria-label="切换团队">
+            <Button variant="outline" size="sm" class="max-sm:px-1.5" :disabled="teamSwitching" :title="activeTeamMenuTitle" aria-label="切换团队">
               <UsersRound/><span class="hidden max-w-40 truncate sm:inline">{{ activeTeamDisplayName }}</span><ChevronsUpDown class="hidden sm:block"/>
             </Button>
           </template>
@@ -31,7 +31,7 @@
         <RouterLink v-else-if="!authStore.isGlobalAdmin" class="text-sm text-primary" to="/onboarding">加入团队</RouterLink>
         <DropdownMenu>
           <template #trigger>
-            <Button variant="ghost" size="sm" aria-label="运行任务" :title="'运行任务 '+runningTasksCount"><Activity/>{{ runningTasksCount }}</Button>
+            <Button variant="ghost" size="sm" class="max-sm:px-1" aria-label="运行任务" :title="'运行任务 '+runningTasksCount"><Activity/>{{ runningTasksCount }}</Button>
           </template>
           <DropdownMenuItem v-if="!runningTasksCount" disabled>暂无运行任务</DropdownMenuItem>
           <DropdownMenuItem v-for="task in runningTasksList.slice(0,10)" :key="task.task_id" class="max-w-72 gap-3" @select="openRunningTask(task)">
@@ -40,16 +40,23 @@
           </DropdownMenuItem>
           <DropdownMenuItem v-if="hasPermission('menu.tasks')" @select="goToRunningTasks">查看任务管理</DropdownMenuItem>
         </DropdownMenu>
+        <Button variant="ghost" size="icon" aria-label="消息中心" :title="'消息中心 · ' + unread + ' 条未读'"
+          class="relative shrink-0" :class="activeTab === 'messages' && 'bg-primary/10 text-primary'" @click="goTab('messages')">
+          <Bell />
+          <span v-if="unread" class="absolute -right-1 -top-0.5 rounded-full bg-red-600 px-1 text-[10px] leading-4 text-white">
+            {{ unread > 99 ? '99+' : unread }}
+          </span>
+        </Button>
         <DropdownMenu>
           <template #trigger><Button variant="ghost" size="sm" class="h-10 gap-2 px-1.5 sm:px-2" aria-label="账户菜单">
             <span class="grid size-8 place-items-center rounded-full bg-primary/10 font-semibold text-primary">{{ username.slice(0, 1).toUpperCase() }}</span>
             <span class="hidden max-w-28 truncate md:inline">{{ username }}</span>
             <ChevronDown class="hidden text-muted-foreground md:block"/>
           </Button></template>
-          <DropdownMenuItem @select="openUserCenter('password')">修改密码</DropdownMenuItem>
+          <DropdownMenuItem @select="openUserCenter('password')">用户中心</DropdownMenuItem>
           <DropdownMenuItem @select="openUserCenter('appkeys')">CLI 认证</DropdownMenuItem>
+          <DropdownMenuItem class="sm:hidden" @select="router.push(helpPath(sidebarActiveTab, route.name, route.query))">当前模块帮助</DropdownMenuItem>
           <DropdownMenuItem @select="goTab('logs')">操作日志</DropdownMenuItem>
-          <DropdownMenuItem @select="showConfig=true">系统配置</DropdownMenuItem>
           <DropdownMenuItem class="border-t text-destructive" @select="handleLogout">退出登录</DropdownMenuItem>
         </DropdownMenu>
       </header>
@@ -58,6 +65,7 @@
           <ResourceDetailPage v-if="hasPermission(route.meta.resource.permission)" />
           <p v-else role="alert" class="text-sm text-destructive">当前团队无权查看此页面。</p>
         </template>
+        <UserCenterPage v-if="activeTab === 'user-center'" :username="username" />
         <DashboardPanel
           v-if="
             activeTab === 'dashboard' && hasPermission('menu.dashboard')"
@@ -71,9 +79,6 @@
         />
         <ImageMigrationPanel
           v-if="activeTab === 'image-migration' && hasPermission('menu.migration')"
-        />
-        <TeamApprovalRequestsPanel
-          v-if="activeTab === 'team-requests' && hasPermission('menu.team-requests')"
         />
         <TemplatePanel
           v-if="activeTab === 'template' && hasPermission('menu.template')"
@@ -91,6 +96,10 @@
         <PipelineHistoryPage
           v-if="isPipelineHistoryRoute && hasPermission('menu.pipeline')"
         />
+        <template v-if="activeTab === 'credentials' && permissionsLoaded">
+          <PipelineCredentials v-if="hasPermission('menu.pipeline')" :team-id="teamStore.activeTeamIdForApi" />
+          <p v-else role="alert" class="text-sm text-destructive">当前团队没有查看流水线凭证的权限。</p>
+        </template>
         <PipelinePanel
           v-if="
             activeTab === 'pipeline' &&
@@ -143,7 +152,20 @@
           v-if="activeTab === 'roles' && hasPermission('menu.users')"
         />
         <ApiDocsPanel v-if="activeTab === 'api-docs'" />
-        <TeamSettings v-if="activeTab === 'team'" />
+        <template v-if="activeTab === 'team' && permissionsLoaded">
+          <UiTabs v-if="hasPermission('menu.team-requests')" class="mb-4"
+            :model-value="route.query.tab === 'requests' ? 'requests' : 'settings'"
+            :items="[{ value: 'settings', label: '团队信息' }, { value: 'requests', label: '团队申请' }]"
+            @update:model-value="value => router.replace({ path: '/app/team', query: value === 'requests' ? { tab: value } : {} })" />
+          <template v-if="route.query.tab === 'requests'">
+            <TeamApprovalRequestsPanel v-if="hasPermission('menu.team-requests')" />
+            <p v-else role="alert" class="text-sm text-destructive">没有查看团队申请的权限。</p>
+          </template>
+          <TeamSettings v-else />
+        </template>
+        <MessageCenter v-if="activeTab === 'messages'" :key="teamStore.activeTeamId"
+          :items="messages" :loading="messagesLoading" :error="messagesError" :unread="unread"
+          @refresh="refreshMessages" @read="readMessages" />
       </main>
     </div>
       <FormDialog
@@ -243,14 +265,6 @@
         </template>
       </FormDialog>
 
-      <ConfigModal v-if="showConfig" v-model="showConfig" />
-      <UserCenterModal
-        v-if="showUserCenter"
-        v-model:show="showUserCenter"
-        :username="username"
-        :initial-tab="userCenterInitialTab"
-      />
-
       <ToastHost />
       <ConfirmHost />
 
@@ -279,7 +293,7 @@
 
 <script setup>
 import { helpPath } from "@/help/catalog";
-import { BookOpen, PanelLeft, Activity, ChevronDown, ChevronRight, UsersRound, Check, ChevronsUpDown } from "lucide-vue-next";
+import { Bell, BookOpen, PanelLeft, Activity, ChevronDown, ChevronRight, UsersRound, Check, ChevronsUpDown } from "lucide-vue-next";
 import Button from "@/components/ui/button/Button.vue";
 import DropdownMenu from "@/components/ui/dropdown/DropdownMenu.vue";
 import DropdownMenuItem from "@/components/ui/dropdown/DropdownMenuItem.vue";
@@ -297,8 +311,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useTeamStore } from "@/stores/team";
 import { getToken, getUsername, logout } from "@/utils/auth";
 
-import ConfigModal from "@/components/ConfigModal.vue";
-import UserCenterModal from "@/components/UserCenterModal.vue";
+const UserCenterPage = defineAsyncComponent(() => import("@/pages/UserCenterPage.vue"));
 import { clearPermissionsCache, getUserPermissions } from "@/utils/permissions";
 
 const ApiDocsPanel = defineAsyncComponent(() => import("@/components/ApiDocsPanel.vue"));
@@ -309,6 +322,9 @@ const DockerManager = defineAsyncComponent(() => import("@/components/DockerMana
 const ExportPanel = defineAsyncComponent(() => import("@/components/ExportPanel.vue"));
 const ImageMigrationPanel = defineAsyncComponent(() => import("@/components/ImageMigrationPanel.vue"));
 const OperationLogs = defineAsyncComponent(() => import("@/components/OperationLogs.vue"));
+import { useInbox } from "@/composables/useInbox";
+const MessageCenter = defineAsyncComponent(() => import("@/pages/MessageCenter.vue"));
+const PipelineCredentials = defineAsyncComponent(() => import("@/components/pipeline/PipelineCredentials.vue"));
 const PipelinePanel = defineAsyncComponent(() => import("@/components/PipelinePanel.vue"));
 const PipelineConfigPage = defineAsyncComponent(() => import("@/pages/PipelineConfigPage.vue"));
 const PipelineCreatePage = defineAsyncComponent(() => import("@/pages/PipelineCreatePage.vue"));
@@ -353,12 +369,6 @@ const SIDEBAR_GROUPS = [
         icon:"right-left",
       },
       {
-        id:"team-requests",
-        perm:"menu.team-requests",
-        label:"团队申请",
-        icon:"inbox",
-      },
-      {
         id:"tasks",
         perm:"menu.tasks",
         label:"任务管理",
@@ -370,6 +380,7 @@ const SIDEBAR_GROUPS = [
         label:"流水线",
         icon:"project-diagram",
       },
+      { id: "credentials", perm: "menu.pipeline", label: "流水线凭证", icon: "key" },
     ],
   },
   {
@@ -454,6 +465,9 @@ const SIDEBAR_GROUPS = [
 ];
 
 const PAGE_TITLES = {
+  "user-center": "用户中心",
+  credentials: "流水线凭证",
+  messages: "消息中心",
   dashboard:"仪表盘","step-build":"镜像构建",
   export:"导出镜像","image-migration":"镜像迁移",
   tasks:"任务管理",
@@ -501,6 +515,7 @@ const isPipelinePipelineSubRoute = computed(
 );
 
 const activeTab = computed(() => {
+  if (route.name === "user-center") return "user-center";
   if (route.meta.resource) return "";
   if (isBuildTaskRoute.value || isDeployTaskRoute.value || isDeployConfigRoute.value || isPipelinePipelineSubRoute.value) {
     return"";
@@ -510,6 +525,8 @@ const activeTab = computed(() => {
 });
 
 const sidebarActiveTab = computed(() => {
+  if (route.name === "request-info") return "team";
+  if (route.name === "credential-history") return "credentials";
   if (route.meta.resource) return route.meta.resource.section;
   if (isDeployConfigRoute.value) return "deploy";
   if (isDeployTaskRoute.value) return "tasks";
@@ -559,9 +576,6 @@ function goTab(tabId) {
   }
 }
 
-const showConfig = ref(false);
-const showUserCenter = ref(false);
-const userCenterInitialTab = ref("password");
 const runningTasksCount = ref(0);
 const runningTasksList = ref([]);
 const permissionsLoaded = ref(false);
@@ -664,7 +678,6 @@ const pageTitle = computed(() => {
   if (route.name ==="pipeline-create") return"新建流水线";
   if (route.name ==="pipeline-detail") return"流水线配置";
   if (route.name ==="pipeline-history") return"历史构建";
-  if (activeTab.value ==="team-requests") return"团队申请";
   return PAGE_TITLES[activeTab.value] ||"App2Docker";
 });
 
@@ -676,7 +689,11 @@ const versionDialogOpen = ref(false);
 const updateSnackVisible = ref(false);
 const updateSnackMessage = ref("");
 let updateSnackTimer = null;
+const signingOut = ref(false);
 const taskCompletionWatcher = useTaskCompletionWatcher();
+const { messages, messagesLoading, messagesError, unread, refreshMessages, readMessages } =
+  useInbox(() => permissionsLoaded.value && !signingOut.value && teamStore.activeTeamIdForApi,
+    () => activeTab.value === "messages");
 const updateStatus = ref({
   hasUpdate: false,
   latestVersion: null,
@@ -857,7 +874,7 @@ async function selectTeam(nextId) {
   try {
     await teamStore.setCurrentTeam(nextId);
     if (route.meta.resource) {
-      await router.replace("/app/" + route.meta.resource.section);
+      await router.replace(route.name === "credential-history" ? "/app/credentials" : "/app/" + route.meta.resource.section);
     } else if (isDeployConfigRoute.value || isDeployTaskRoute.value) {
       await router.replace(isDeployConfigRoute.value ? "/app/deploy" : "/app/tasks");
     }
@@ -872,9 +889,10 @@ async function selectTeam(nextId) {
   }
 }
 
-function openUserCenter(tab ="password") {
-  userCenterInitialTab.value = tab ==="appkeys" ?"appkeys" :"password";
-  showUserCenter.value = true;
+function openUserCenter(tab) {
+  const target = { name: "user-center", query: tab === "appkeys" ? { tab } : {} };
+  if (route.name === "user-center") router.replace(target);
+  else router.push(target);
 }
 
 function openRunningTask(task) {
@@ -962,7 +980,6 @@ function stopRunningTasksTimer() {
   }
 }
 
-const signingOut = ref(false);
 async function handleLogout() {
   if (!(await showConfirm({ message:"确定要退出登录吗？", danger: true }))) return;
   // Unmount panels before clearing the team, so their mount hooks cannot refetch after logout.

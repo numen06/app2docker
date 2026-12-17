@@ -1,6 +1,7 @@
 <template>
-  <AuthLayout>
-    <form class="space-y-5" @submit.prevent="handleLogin">
+  <AuthLayout :change-password="showChangePassword">
+    <ChangePasswordForm v-if="showChangePassword" :login-token="loginToken" @password-changed="handlePasswordChangeSuccess" />
+    <form v-else class="space-y-5" @submit.prevent="handleLogin">
       <AuthField id="login-user" v-model="username" label="用户名" autocomplete="username" placeholder="请输入用户名" required/>
       <AuthField id="login-pass" v-model="password" type="password" label="密码" autocomplete="current-password"
         placeholder="请输入密码" :loading="loading" required/>
@@ -16,13 +17,6 @@
       </Button>
     </form>
   </AuthLayout>
-  <UserCenterModal
-    v-if="showChangePassword"
-    v-model:show="showChangePassword"
-    :username="loginUsername || ''"
-    :require-password-change="true"
-    @password-changed="handlePasswordChangeSuccess"
-  />
 </template>
 
 <script setup>
@@ -36,7 +30,7 @@ import { parseLoginRedirect } from "@/utils/auth";
 import { useAuthStore } from "@/stores/auth";
 import { useTeamStore } from "@/stores/team";
 import Button from "@/components/ui/button/Button.vue";
-import UserCenterModal from "@/components/UserCenterModal.vue";
+import ChangePasswordForm from "@/components/ChangePasswordForm.vue";
 
 const router = useRouter();
 const route = useRoute();
@@ -93,7 +87,7 @@ async function handleLogin() {
       if (res.data.require_password_change) {
         loginToken.value = res.data.token;
         loginUsername.value = res.data.username;
-        axios.defaults.headers.common.Authorization = `Bearer ${res.data.token}`;
+        password.value = "";
         showChangePassword.value = true;
         loading.value = false;
         return;

@@ -21,7 +21,6 @@ import yaml
 
 from backend.config import (
     load_config,
-    save_config,
     CONFIG_FILE,
     get_git_config,
     get_registry_by_name,
@@ -688,9 +687,7 @@ class App2DockerHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
 
-        if path == "/get-config":
-            self.handle_get_config()
-        elif path == "/get-logs":
+        if path == "/get-logs":
             # 在 do_GET 中：
             parsed_url = parse.urlparse(self.path)
             query_params = parse.parse_qs(parsed_url.query)  # 返回 dict，值是 list
@@ -828,17 +825,6 @@ class App2DockerHandler(BaseHTTPRequestHandler):
         # JWT 是无状态的，登出主要在客户端删除 token
         self._send_json(200, {"success": True, "message": "登出成功"})
 
-    def handle_get_config(self):
-        try:
-            config = load_config()
-            docker_config = config.get("docker", {})
-            self._send_json(200, {"docker": docker_config})
-        except Exception as e:
-            import traceback
-
-            traceback.print_exc()
-            self._send_json(500, {"error": f"获取配置失败: {str(e)}"})
-
     def handle_list_templates(self):
         try:
             details = self._collect_template_details()
@@ -973,8 +959,6 @@ class App2DockerHandler(BaseHTTPRequestHandler):
             self.handle_logout()
         elif path == "/upload":
             self.handle_upload()
-        elif path == "/save-config":
-            self.handle_save_config()
         elif path == "/suggest-image-name":
             self.handle_suggest_image_name()
         elif path == "/parse-compose":
@@ -1024,84 +1008,6 @@ class App2DockerHandler(BaseHTTPRequestHandler):
 
             traceback.print_exc()
             self._send_json(500, {"error": f"生成镜像名失败: {str(e)}"})
-
-    def handle_save_config(self):
-        try:
-            content_length = int(self.headers["Content-Length"])
-            body = self.rfile.read(content_length)
-
-            boundary = self.headers["Content-Type"].split("boundary=")[1].encode()
-            parts = body.split(b"--" + boundary)
-            form_data = {}
-
-            for part in parts[1:-1]:
-                if b"\r\n\r\n" in part:
-                    header_end = part.find(b"\r\n\r\n")
-                    headers = part[:header_end].decode("utf-8", errors="ignore")
-                    data = part[header_end + 4 :].rstrip(b"\r\n")
-
-                    if 'name="' in headers:
-                        try:
-                            field_name = headers.split('name="')[1].split('"')[0]
-                            form_data[field_name] = data.decode(
-                                "utf-8", errors="ignore"
-                            )
-                        except:
-                            continue
-
-            config = load_config()
-            new_docker_config = {
-                "registry": form_data.get("registry", "docker.io").strip(),
-                "registry_prefix": form_data.get("registry_prefix", "")
-                .strip()
-                .rstrip("/"),
-                "default_push": (form_data.get("default_push") == "on"),
-                "username": form_data.get("username", "").strip(),
-                "password": form_data.get("password", "").strip(),
-                "expose_port": (
-                    int(form_data.get("expose_port", "8080"))
-                    if form_data.get("expose_port", "").isdigit()
-                    else 8080
-                ),
-                # 远程 Docker 配置
-                "use_remote": (form_data.get("use_remote") == "on"),
-                "remote": {
-                    "host": form_data.get("remote_host", "").strip(),
-                    "port": (
-                        int(form_data.get("remote_port", "2375"))
-                        if form_data.get("remote_port", "").isdigit()
-                        else 2375
-                    ),
-                    "use_tls": (form_data.get("remote_use_tls") == "on"),
-                    "cert_path": form_data.get("remote_cert_path", "").strip(),
-                    "verify_tls": (form_data.get("remote_verify_tls", "on") == "on"),
-                },
-            }
-
-            if "docker" not in config:
-                config["docker"] = {}
-            config["docker"].update(new_docker_config)
-
-            save_config(config)
-
-            # 重新初始化 Docker 构建器
-            global docker_builder, DOCKER_AVAILABLE
-            docker_builder = init_docker_builder()
-            DOCKER_AVAILABLE = docker_builder.is_available()
-
-            print(f"✅ 配置已更新: {config['docker']}")
-            self._send_json(
-                200,
-                {"message": "Docker 配置保存成功！", "docker_config": config["docker"]},
-            )
-
-        except Exception as e:
-            import traceback
-
-            traceback.print_exc()
-            error_msg = str(e)
-            clean_error_msg = re.sub(r"[\x00-\x1F\x7F]", " ", error_msg).strip()
-            self._send_json(500, {"error": f"保存配置失败: {clean_error_msg}"})
 
     def _collect_template_details(self):
         """收集所有模板详情（内置 + 用户自定义）"""
@@ -2051,109 +1957,9 @@ class BuildManager:
                 log(f"📦 文件类型: 普通文件\n")
             log(f"\n")
 
-            # === 模拟模式 ===
             if not DOCKER_AVAILABLE:
-                config = load_config()
-                os.makedirs(build_context, exist_ok=True)
+                raise RuntimeError("内置 Docker 未连接，请检查本机 Docker 服务和套接字挂载")
 
-                # 判断文件类型并处理（模拟模式）
-                is_jar = original_filename.lower().endswith(".jar")
-                is_archive = any(
-                    original_filename.lower().endswith(ext)
-                    for ext in [".zip", ".tar", ".tar.gz", ".tgz"]
-                )
-
-                if is_archive:
-                    # 压缩包：根据用户选择决定是否解压
-                    file_path = os.path.join(build_context, original_filename)
-                    log(f"🧪 模拟模式：保存压缩包文件...\n")
-                    log(f"  构建上下文路径: {build_context}\n")
-                    log(f"  压缩包文件路径: {file_path}\n")
-
-                    with open(file_path, "wb") as f:
-                        f.write(file_data)
-
-                    file_size = os.path.getsize(file_path)
-                    if file_size < 1024:
-                        file_size_str = f"{file_size} B"
-                    elif file_size < 1024 * 1024:
-                        file_size_str = f"{file_size / 1024:.2f} KB"
-                    else:
-                        file_size_str = f"{file_size / (1024 * 1024):.2f} MB"
-                    log(f"  文件大小: {file_size_str}\n")
-                    log(f"✅ 模拟模式：压缩包文件保存完成\n\n")
-
-                    if extract_archive:
-                        # 用户选择解压
-                        log(f"🧪 模拟模式：解压选项已启用（将解压到构建根目录）\n")
-                        if do_extract_archive(file_path, build_context):
-                            log(
-                                f"🧪 模拟模式：压缩包已解压到构建上下文根目录（原始文件名: {original_filename}）\n"
-                            )
-                            try:
-                                os.remove(file_path)
-                                log(f"🧪 模拟模式：原始压缩包文件已删除\n\n")
-                            except:
-                                pass
-                        else:
-                            log("⚠️ 模拟模式：解压失败（不支持的格式）\n")
-                    else:
-                        # 用户选择不解压，保持压缩包原样
-                        log(f"🧪 模拟模式：解压选项未启用（保持压缩包原样）\n")
-                        log(
-                            f"🧪 模拟模式：压缩包已保存: {original_filename}（未解压，保持原样）\n"
-                        )
-                        log(f"  构建时将使用压缩包文件本身\n\n")
-                elif is_jar:
-                    # JAR 文件：保存为固定名称 app.jar
-                    with open(os.path.join(build_context, "app.jar"), "wb") as f:
-                        f.write(file_data)
-                    log(
-                        f"🧪 模拟模式：JAR 文件已保存为: app.jar（原始文件名: {original_filename}）\n"
-                    )
-                else:
-                    # 其他文件：保持原文件名
-                    file_path = os.path.join(build_context, original_filename)
-                    with open(file_path, "wb") as f:
-                        f.write(file_data)
-                    log(
-                        f"🧪 模拟模式：文件已保存: {original_filename}（保持原文件名）\n"
-                    )
-
-                for line in [
-                    "🧪 模拟模式：Docker 服务不可用\n",
-                    f"Step 1/4 : FROM {'node:20-alpine' if project_type == 'nodejs' else 'openjdk:17-jre-slim'} (模拟)\n",
-                    "Step 2/4 : COPY . . (模拟)\n",
-                    "Step 3/4 : WORKDIR /app (模拟)\n",
-                    f"Step 4/4 : CMD (模拟)\n",
-                    f"✅ 模拟构建成功: {full_tag}\n",
-                ]:
-                    log(line)
-
-                if should_push:
-                    # 推送时统一使用激活的registry
-                    from backend.config import get_active_registry
-
-                    push_registry_config = get_active_registry()
-
-                    log("🚀 开始模拟推送...\n")
-                    log(
-                        f"🎯 使用激活仓库: {push_registry_config.get('name', 'Unknown')}\n"
-                    )
-                    username = push_registry_config.get("username", None)
-                    log(f"🚀 账号: {username}\n")
-                    for i in range(1, 4):
-                        log(f"📡 Pushing layer {i}/3...\n")
-                    log(
-                        f"✅ 模拟推送完成到 {push_registry_config.get('registry', 'Unknown')}\n"
-                    )
-                else:
-                    log("🚀 模拟推送跳过（未启用推送）\n")
-
-                log("\n✅✅✅ 所有操作已完成（模拟）✅✅✅\n")
-                return
-
-            # === 真实构建 ===
             os.makedirs(build_context, exist_ok=True)
 
             # 判断文件类型并处理
@@ -2227,20 +2033,13 @@ class BuildManager:
             with open(template_file, "r", encoding="utf-8") as f:
                 dockerfile_content = f.read()
 
-            # 替换模板变量
-            config = load_config()
-
             # 准备变量替换字典
             template_vars = template_params or {}
 
             # 自动添加上传的文件名变量（供模板判断使用）
             template_vars["UPLOADED_FILENAME"] = original_filename
 
-            # 如果没有传入 EXPOSE_PORT，使用配置中的默认值
-            if "EXPOSE_PORT" not in template_vars:
-                template_vars["EXPOSE_PORT"] = str(
-                    config.get("docker", {}).get("expose_port", 8080)
-                )
+            template_vars.setdefault("EXPOSE_PORT", "8080")
 
             # 替换所有变量
             from backend.template_parser import replace_template_variables
@@ -2317,8 +2116,6 @@ class BuildManager:
                         "not found" in last_error.lower()
                         or "unknown" in last_error.lower()
                     ):
-                        import re
-
                         image_match = re.search(
                             r"manifest for ([^\s]+) not found", last_error
                         )
@@ -2343,8 +2140,6 @@ class BuildManager:
                     if "manifest" in err_msg.lower() and (
                         "not found" in err_msg.lower() or "unknown" in err_msg.lower()
                     ):
-                        import re
-
                         image_match = re.search(
                             r"manifest for ([^\s]+) not found", err_msg
                         )
@@ -3849,8 +3644,6 @@ logs/
                                         or "unknown" in error_msg.lower()
                                     ):
                                         # 提取镜像名称
-                                        import re
-
                                         image_match = re.search(
                                             r"manifest for ([^\s]+) not found",
                                             error_msg,
@@ -5269,8 +5062,6 @@ def replace_tag_date_placeholders(tag: str) -> str:
     now = datetime.now()
 
     # 替换 ${DATE:FORMAT} 格式（自定义格式）
-    import re
-
     date_format_pattern = r"\$\{DATE:([^}]+)\}"
 
     def replace_date_format(match):

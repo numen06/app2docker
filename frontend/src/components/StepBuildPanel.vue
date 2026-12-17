@@ -1780,8 +1780,6 @@ const loadingPackages = ref(false);
 const selectedResourcePackages = ref([]); // 选中的资源包ID列表
 const resourcePackagePaths = ref({}); // 资源包路径映射 {package_id: target_dir}
 
-// Docker 信息相关
-const dockerInfo = ref(null);
 const showBuildJson = ref(false);
 
 // 上传进度相关
@@ -4088,48 +4086,6 @@ function selectBatchRegistry(registry) {
 }
 
 
-async function loadDockerInfo() {
-  try {
-    const res = await axios.get("/api/docker/info");
-    dockerInfo.value = res.data;
-  } catch (error) {
-    console.error("加载 Docker 信息失败:", error);
-  }
-}
-
-// 获取构建模式标签
-function getBuildModeLabel() {
-  if (!dockerInfo.value) return"未知";
-
-  if (dockerInfo.value.builder_type ==="local") {
-    return"容器内编译（本地 Docker）";
-  } else if (dockerInfo.value.builder_type ==="remote") {
-    // 优先使用 remote_config，如果没有则从 remote_host 解析
-    const remoteConfig = dockerInfo.value.remote_config;
-    if (remoteConfig) {
-      // 统一显示为"远程 Docker"
-      const protocol = remoteConfig.use_tls ?"TLS" :"TCP";
-      const port = remoteConfig.port || (remoteConfig.use_tls ? 2376 : 2375);
-      return `远程 Docker (${protocol}://${remoteConfig.host}:${port})`;
-    } else {
-      // 兼容旧格式：从 remote_host 解析
-      const remoteHost = dockerInfo.value.remote_host ||"";
-      const portMatch = remoteHost.match(/:(\d+)$/);
-      if (portMatch) {
-        const port = parseInt(portMatch[1]);
-        const protocol = port === 2376 ?"TLS" :"TCP";
-        return `远程 Docker (${protocol}://${remoteHost})`;
-      }
-      return remoteHost
-        ? `远程 Docker (${remoteHost})`
-        :"远程 Docker";
-    }
-  } else if (dockerInfo.value.builder_type ==="mock") {
-    return"模拟模式";
-  }
-  return"未知";
-}
-
 watch(
   () => newSourceForm.value.git_url,
   () => {
@@ -4169,7 +4125,6 @@ function onTeamContextChanged() {
 onMounted(() => {
   loadProjectTypes();
   reloadTeamScopedData();
-  loadDockerInfo();
   window.addEventListener("team-context-changed", onTeamContextChanged);
 });
 

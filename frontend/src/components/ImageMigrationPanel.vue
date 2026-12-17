@@ -385,7 +385,7 @@
     >
       <form class="space-y-4" @submit.prevent="submitTagRequest">
         <AlertBanner
-          message="提交后将进入团队申请中心，团队管理员同意后会立即执行打标。"
+          message="提交后将进入「我的团队 → 团队申请」，团队管理员同意后会立即执行打标。"
         />
         <div class="space-y-2">
           <Label>镜像仓库 <span class="text-red-600">*</span></Label>
@@ -1034,6 +1034,7 @@ async function submitTagRequest() {
       request_type: "image_tag",
       payload,
     });
+    window.dispatchEvent(new Event("approvalChanged"));
     toastSuccess("打标申请已提交");
     showTagRequestDialog.value = false;
     await loadTasks();
