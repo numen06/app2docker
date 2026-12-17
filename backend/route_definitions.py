@@ -1790,6 +1790,7 @@ def _log_details(value):
     if isinstance(value, list):
         return [_log_details(item) for item in value]
     if isinstance(value, str):
+        value = re.sub(r"(?i)(https?://)[^/\s]+@", r"\1***@", value)
         return re.sub(r"(?i)(bearer |[?&](?:token|secret|code|api_key)=)[^&\s]+", r"\1***", value)
     return value
 
@@ -1802,24 +1803,28 @@ async def get_operation_logs(
     username: Optional[str] = Query(None, description="过滤用户名"),
     operation: Optional[str] = Query(None, description="过滤操作类型"),
     auth_events: bool = Query(False, description="仅系统管理员可查看登录和登出"),
+    system_events: bool = Query(False, description="仅系统管理员可查看未归属团队的其他操作，与 auth_events 互斥"),
     start_date: Optional[CalendarDate] = Query(None, description="起始日期，含当天"),
     end_date: Optional[CalendarDate] = Query(None, description="结束日期，含当天"),
     team_id: Optional[str] = Query(None, description="按团队过滤"),
 ):
-    """获取操作日志（支持分页）"""
+    """获取操作日志，默认按团队分页。关联的构建任务仍存在时返回 build_task_id。"""
     try:
         from backend.database import get_db_session
-        from backend.models import OperationLog
+        from backend.models import OperationLog, Task
 
         auth_username = require_auth(request)
         db = get_db_session()
         try:
-            if auth_events:
+            if auth_events or system_events:
                 from backend.auth import check_role
                 if not check_role(auth_username, "admin"):
-                    raise HTTPException(403, "仅系统管理员可查看认证日志")
+                    raise HTTPException(403, "仅系统管理员可查看全局日志")
+                if auth_events and system_events:
+                    raise HTTPException(400, "请选择一种日志范围")
+                login = OperationLog.action.in_(("login", "logout"))
                 query = db.query(OperationLog).filter(
-                    OperationLog.team_id.is_(None), OperationLog.action.in_(("login", "logout"))
+                    OperationLog.team_id.is_(None), login if auth_events else ~login
                 )
             else:
                 scoped_team_id = resolve_team_scope_from_request(db, auth_username, team_id)
@@ -1848,6 +1853,18 @@ async def get_operation_logs(
             )
             logs = logs_query.all()
 
+            # A task may expire before its audit record. Resolve links in one scoped query.
+            task_ids = {row.details["task_id"] for row in logs
+                        if isinstance(row.details, dict) and isinstance(row.details.get("task_id"), str)}
+            available = set()
+            if task_ids and not auth_events:
+                tasks = db.query(Task.task_id).filter(
+                    Task.task_type.in_(("build", "build_from_source")), Task.task_id.in_(task_ids)
+                )
+                if not system_events:
+                    tasks = tasks.filter(Task.team_id == scoped_team_id)
+                available = {row.task_id for row in tasks}
+
             # 转换为字典列表
             logs_list = [
                 {
@@ -1859,6 +1876,12 @@ async def get_operation_logs(
                 }
                 for log in logs
             ]
+
+            for entry in logs_list:
+                details = entry["details"]
+                task_id = details.get("task_id") if isinstance(details, dict) else None
+                if isinstance(task_id, str) and task_id in available:
+                    entry["build_task_id"] = task_id
 
             total_pages = (total + page_size - 1) // page_size if total > 0 else 0
 
@@ -8712,6 +8735,8 @@ async def delete_pipeline(pipeline_id: str, http_request: Request):
         db = get_db_session()
         try:
             require_resource_permission(db, user_id, "pipeline", pipeline_id, "admin")
+            from backend.models import Pipeline
+            owner = db.query(Pipeline.team_id, Pipeline.name).filter_by(pipeline_id=pipeline_id).first()
         finally:
             db.close()
         manager = PipelineManager()
@@ -8721,7 +8746,9 @@ async def delete_pipeline(pipeline_id: str, http_request: Request):
             raise HTTPException(status_code=404, detail="流水线不存在")
 
         # 记录操作日志
-        OperationLogger.log(username, "pipeline_delete", {"pipeline_id": pipeline_id})
+        OperationLogger.log(username, "pipeline_delete", {
+            "pipeline_id": pipeline_id, "pipeline_name": owner.name if owner else None
+        }, team_id=owner.team_id if owner else None)
 
         return JSONResponse({"message": "流水线已删除"})
     except HTTPException:

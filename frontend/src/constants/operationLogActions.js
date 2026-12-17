@@ -55,6 +55,7 @@ export const OPERATION_LOG_LABELS = {
   docker_container_restart:"重启容器",
   docker_container_remove:"删除容器",
   docker_containers_prune:"清理已停止容器",
+  pipeline_copy: "复制流水线",
   pipeline_create:"创建流水线",
   pipeline_update:"更新流水线",
   pipeline_delete:"删除流水线",

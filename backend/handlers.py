@@ -7943,6 +7943,15 @@ class OperationLogger:
 
         db = get_db_session()
         try:
+            # Resolve ownership at write time. Never reassign history using current owners.
+            if not team_id and operation.startswith("pipeline_") and log_details.get("pipeline_id"):
+                from backend.models import Pipeline
+                owner = db.query(Pipeline.team_id, Pipeline.name).filter_by(
+                    pipeline_id=log_details["pipeline_id"]
+                ).first()
+                if owner:
+                    team_id = owner.team_id
+                    log_details.setdefault("pipeline_name", owner.name)
             log_entry = OperationLog(
                 username=username,
                 action=operation,

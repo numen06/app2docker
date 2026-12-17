@@ -2,13 +2,13 @@
   <div class="min-w-0 space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <UiTabs v-if="auth.isGlobalAdmin" v-model="scope" :items="[
-        { value: 'team', label: '团队操作' }, { value: 'auth', label: '登录与退出' }
+        { value: 'team', label: '团队操作' }, { value: 'system', label: '系统操作' }, { value: 'auth', label: '登录与退出' }
       ]" />
       <div class="ml-auto flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" :disabled="loading" @click="loadLogs()">
           <AppIcon name="sync-alt" :spin="loading" />刷新
         </Button>
-        <DropdownMenu v-if="!authEvents && team.canManageTeam">
+        <DropdownMenu v-if="scope === 'team' && team.canManageTeam">
           <template #trigger>
             <Button variant="outline" size="sm"><AppIcon name="trash-alt" />清理日志<AppIcon name="chevron-down" /></Button>
           </template>
@@ -19,7 +19,7 @@
     </div>
     <div class="panel space-y-3 p-4">
       <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span class="text-muted-foreground">{{ authEvents ? "全局认证日志 · 仅系统管理员可见" : "当前团队 · 保留最近 90 天" }}</span>
+        <span class="text-muted-foreground">{{ authEvents ? "全局认证日志 · 仅系统管理员可见" : systemEvents ? "未归属团队的操作 · 仅系统管理员可见" : "当前团队 · 保留最近 90 天" }}</span>
         <span class="tabular-nums" role="status">{{ loading ? "正在查询…" : "共 " + totalLogs + " 条" }}</span>
       </div>
       <div class="grid min-w-0 grid-cols-1 gap-3 @min-[32rem]/workspace:grid-cols-2 @min-[64rem]/workspace:grid-cols-[1fr_1.15fr_1.15fr_1.15fr_auto]">
@@ -59,6 +59,8 @@
             <TableCell data-label="详情" class="min-w-0">
               <details v-if="log.details && Object.keys(log.details).length" class="min-w-0 max-w-full">
                 <summary class="cursor-pointer text-sm text-muted-foreground hover:text-primary">{{ summary(log.details) }}</summary>
+                <RouterLink v-if="log.build_task_id" :to="{ name: 'build-task', params: { taskId: log.build_task_id } }"
+                  class="mt-2 inline-flex text-sm font-medium text-primary hover:underline">查看构建任务</RouterLink>
                 <pre class="mt-2 max-h-60 overflow-auto whitespace-pre-wrap rounded-md bg-muted p-3 text-xs [overflow-wrap:anywhere]">{{ JSON.stringify(log.details, null, 2) }}</pre>
               </details>
               <span v-else class="text-muted-foreground">—</span>
@@ -105,6 +107,7 @@ const filterOperation = ref("");
 const team = useTeamStore();
 const auth = useAuthStore();
 const scope = ref("team");
+const systemEvents = computed(() => auth.isGlobalAdmin && scope.value === "system");
 const authEvents = computed(() => auth.isGlobalAdmin && scope.value === "auth");
 const options = computed(() => OPERATION_LOG_FILTER_OPTIONS.filter(o => ["login","logout"].includes(o.value) === authEvents.value));
 const start = ref("");
@@ -126,8 +129,14 @@ function tone(action) {
   return "bg-blue-50 text-blue-700";
 }
 function summary(details) {
+  if (typeof details.task_id === "string") {
+    const context = [details.pipeline_name, details.tag_name || details.branch, details.profile]
+      .filter(v => typeof v === "string" && v).join(" · ");
+    return [context.length > 54 ? context.slice(0, 53) + "…" : context,
+      "#" + details.task_id.slice(0, 8)].filter(Boolean).join(" · ");
+  }
   const parts = [details.host_type, details.name || details.app_name || details.pipeline_name ||
-    details.image || details.username || details.task_id || details.host_id || details.message];
+    details.image || details.username || details.task_id || details.host_id || details.message || details.pipeline_id || details.ip];
   const value = parts.filter(v => typeof v === "string" && v).join(" · ");
   return value ? value.slice(0, 65) + (value.length > 65 ? "…" : "") : "查看 " + Object.keys(details).length + " 项详情";
 }
@@ -156,7 +165,7 @@ async function loadLogs(page = currentPage.value) {
   error.value = "";
   try {
     const params = { page, page_size: pageSize, username: filterUsername.value.trim() || undefined,
-      auth_events: authEvents.value, operation: filterOperation.value || undefined,
+      auth_events: authEvents.value, system_events: systemEvents.value, operation: filterOperation.value || undefined,
       start_date: start.value || undefined, end_date: end.value || undefined };
     const { data } = await axios.get("/api/operation-logs", { params, signal });
     if (signal.aborted) return;
