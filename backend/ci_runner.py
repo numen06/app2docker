@@ -380,7 +380,9 @@ class Worker:
                     "sha256sum", folder + "/" + names[0]]).decode().split()[0])
                 with tempfile.TemporaryFile() as stream:
                     write_tar(self.exec + ["tar", "-C", folder, "-cf", "-", *names], stream)
-                    self.log("归档 " + store.archive(spec, stream)["id"])
+                    artifact = store.archive(spec, stream)
+                    self.log("归档 " + artifact["id"])
+                    return artifact
 
 
 def write_tar(cmd, output):
@@ -436,7 +438,11 @@ def run_task(manager, task, cfg):
             if cfg["project_type"] == ACTIONS:
                 worker.workflow(store)
             else:
-                worker.native(store)
+                artifact = worker.native(store)
+                if cfg["project_type"] == APK:
+                    from backend.android_qa_release import release
+                    release(worker, store, artifact, active,
+                            lambda: prepare(dict(cfg, source_commit=None), preview=True), command)
             if active():
                 manager.update_task_status(task, "completed")
     except Exception as exc:
