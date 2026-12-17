@@ -538,6 +538,8 @@ const sidebarActiveTab = computed(() => {
 // 勿将 activeTeamId 编入 key：403 时拦截器可能短暂清空团队导致整页反复重挂载；切换团队由 team-context-changed 刷新数据
 // 流水线子路由的 query.tab 仅作 UI 状态，勿编入 key，否则切换配置 Tab 会 remount 并清空未保存表单
 const panelContentKey = computed(() => {
+  // 个人页切换标签时仅替换表单，保持账号栏、返回按钮和标签焦点稳定。
+  if (route.name === "user-center") return route.path;
   if (
     route.meta.resource || isBuildTaskRoute.value || isDeployTaskRoute.value || isDeployConfigRoute.value ||
     isPipelineDetailRoute.value ||

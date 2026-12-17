@@ -1,5 +1,5 @@
 <template>
-  <div class="mx-auto space-y-4" :class="tab === 'password' ? 'max-w-xl' : 'max-w-6xl'">
+  <div class="mx-auto w-full max-w-6xl space-y-4">
     <div class="flex items-center justify-between gap-3">
       <div class="flex min-w-0 items-center gap-3">
         <span class="grid size-11 shrink-0 place-items-center rounded-full bg-primary/10 text-lg font-semibold text-primary">
@@ -18,7 +18,7 @@
     ]" />
     <Card>
       <CardContent class="p-4 sm:p-6">
-        <ChangePasswordForm v-if="tab === 'password'" />
+        <ChangePasswordForm workspace v-if="tab === 'password'" />
         <CliCredentialsPanel v-else />
       </CardContent>
     </Card>

@@ -2,15 +2,13 @@
   <section class="min-w-0">
     <AlertBanner :message="error" class="mb-3" />
     <AlertBanner :message="success" variant="success" class="mb-3" />
-    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <h4 class="flex items-center gap-2 text-sm font-semibold text-foreground">
-        <AppIcon name="fingerprint" class="text-primary" />
-        唯一证书凭证
-      </h4>
-      <Button size="sm" type="button" @click="showCredentialForm = !showCredentialForm">
-        <AppIcon name="plus" /> 上传公钥
-      </Button>
-    </div>
+    <PageToolbar title="证书凭证" icon="fingerprint">
+      <template #actions>
+        <Button size="sm" type="button" @click="showCredentialForm = !showCredentialForm">
+          <AppIcon name="plus" /> 上传公钥
+        </Button>
+      </template>
+    </PageToolbar>
     <p class="mb-3 text-xs text-muted-foreground">
       上传本机 SSH 公钥（.pub），私钥只保留在本机。同一公钥只能绑定一个账号。
     </p>
@@ -84,21 +82,14 @@
     </Table>
 
     <div class="my-5 border-t border-border"></div>
-    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <h4 class="flex items-center gap-2 text-sm font-semibold text-foreground">
-        <AppIcon  name="fingerprint" class="text-primary" />
-        API Key（可选）
-      </h4>
-      <Button
-        size="sm"
-        type="button"
-        :disabled="appKeysLoading"
-        @click="showCreateForm = !showCreateForm"
-      >
-        <AppIcon  name="plus" />
-        创建 API Key
-      </Button>
-    </div>
+    <PageToolbar title="API Key" icon="key">
+      <template #actions>
+        <Button size="sm" type="button" :disabled="appKeysLoading" @click="showCreateForm = !showCreateForm">
+          <AppIcon name="plus" /> 创建 API Key
+        </Button>
+      </template>
+    </PageToolbar>
+    <p class="mb-3 text-xs text-muted-foreground">按需创建个人 API 密钥，密钥明文仅在创建时显示一次。</p>
 
     <Card v-if="showCreateForm" class="mb-4">
       <CardContent class="space-y-3 p-4">
@@ -196,6 +187,7 @@ import { showConfirm } from "@/composables/useConfirm";
 import { onMounted, ref } from "vue";
 import axios from "axios";
 import EmptyState from "@/components/ui/EmptyState.vue";
+import PageToolbar from "@/components/ui/PageToolbar.vue";
 import AlertBanner from "@/components/ui/AlertBanner.vue";
 import Button from "@/components/ui/button/Button.vue";
 import Input from "@/components/ui/input/Input.vue";
