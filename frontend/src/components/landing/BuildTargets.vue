@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import { ArrowUpRight, Triangle, Coffee, Braces, Rabbit, Cog, Smartphone, Cpu, Binary, FileArchive, ChevronRight } from 'lucide-vue-next'
+import { ArrowUpRight, Triangle, Coffee, Braces, Rabbit, Cog, Smartphone, Cpu, Binary, FileArchive, ChevronRight, CircleCheck } from 'lucide-vue-next'
 
 const targets = [
   { name: 'Vue', icon: Triangle, color: '#099669', output: '静态站点', mode:'静态网站模板', title:'把 Vue 站点打成 Nginx 镜像', desc:'构建前端项目，把 dist 中的文件交给静态网站模板，或在仓库 Dockerfile 中完成编译和托管。', result:'dist / Nginx 镜像' },
@@ -38,6 +38,10 @@ const selected = ref(0)
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 class="font-semibold sm:text-lg">{{ targets[selected].title }}</h3>
         <span class="rounded-md bg-blue-100/70 px-2 py-1 text-xs text-blue-700">{{ targets[selected].mode }}</span>
+        <RouterLink :to="targets[selected].name === 'Android' ? '/support/validation#step-1' : '/support/validation#step-2'"
+          class="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+          <CircleCheck class="size-4"/>{{ targets[selected].name === 'Android' ? '项目打包已验证' : '样例打包已验证' }}
+        </RouterLink>
       </div>
       <p class="mt-2 max-w-4xl text-sm leading-6 text-slate-600">{{ targets[selected].desc }}</p>
       <div class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
