@@ -611,11 +611,8 @@ const navigation = computed(() => [
   ] },
   ...visibleSidebarGroups.value,
 ]);
-const expandedGroupIds = ref(/** @type {string[]} */ ([]));
-
-function isGroupExpanded(groupId) {
-  return expandedGroupIds.value.includes(groupId);
-}
+// 权限刷新只决定哪些菜单可见，保留用户主动收起的分组。
+const expandedGroupIds = ref(SIDEBAR_GROUPS.map(group => group.id));
 
 function toggleGroup(groupId) {
   const cur = expandedGroupIds.value;
@@ -633,24 +630,6 @@ function expandGroupForTab(tab) {
     expandedGroupIds.value = [...expandedGroupIds.value, g.id];
   }
 }
-
-function groupHasActiveChild(group) {
-  return group.children.some((c) => c.id === sidebarActiveTab.value);
-}
-
-/** 默认展开所有仍有可见子项的分组，避免菜单藏在折叠分组里 */
-function syncExpandedSidebarGroups() {
-  if (!permissionsLoaded.value) return;
-  const ids = visibleSidebarGroups.value.map((g) => g.id);
-  const activeGroup = SIDEBAR_GROUPS.find((grp) =>
-    grp.children.some((c) => c.id === sidebarActiveTab.value)
-  );
-  const next = new Set(ids);
-  if (activeGroup?.id) next.add(activeGroup.id);
-  expandedGroupIds.value = [...next];
-}
-
-watch(visibleSidebarGroups, syncExpandedSidebarGroups);
 
 watch(
   sidebarActiveTab,
@@ -1028,7 +1007,6 @@ onMounted(async () => {
     userPermissions.value = new Set();
   } finally {
     permissionsLoaded.value = true;
-    syncExpandedSidebarGroups();
   }
 
   if (unmounted || signingOut.value) return;

@@ -1,16 +1,21 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { ArrowRight, Menu, X } from "lucide-vue-next";
 import { useAuthStore } from "@/stores/auth";
 import BrandLink from "@/components/BrandLink.vue";
 import Button from "@/components/ui/button/Button.vue";
 
-defineProps({ registerLink: { type: String, default: "/register" } });
+defineProps({ accountLink: { type: String, default: "/register" } });
 const auth = useAuthStore();
 const route = useRoute();
 const open = ref(false);
 const toggle = ref(null);
+const isAuthPage = computed(() => ["/login", "/register"].includes(route.path));
+const accountLabel = computed(() => {
+  if (auth.isAuthenticated) return "工作台";
+  return route.path === "/register" ? "登录" : "注册账号";
+});
 const section = ref("/" + route.hash);
 let scrollTimer;
 const links = [
@@ -40,6 +45,14 @@ function onScroll() {
   // Skip intermediate sections while a menu click scrolls through the page.
   clearTimeout(scrollTimer);
   scrollTimer = setTimeout(updateSection, 120);
+}
+async function toggleMenu(event) {
+  toggle.value = event.currentTarget;
+  open.value = !open.value;
+  if (open.value && event.detail === 0) {
+    await nextTick();
+    document.querySelector("#public-menu a")?.focus();
+  }
 }
 function dismiss() {
   if (open.value) toggle.value?.focus();
@@ -71,7 +84,7 @@ onBeforeUnmount(() => {
       <BrandLink class="mr-auto lg:mr-6" @click="open = false"/>
       <nav id="public-menu" aria-label="公开导航"
         :class="open ? 'flex' : 'hidden'"
-        class="absolute inset-x-0 top-full flex-col border-y bg-white p-3 shadow-md lg:static lg:mr-auto lg:flex lg:flex-row lg:items-center lg:gap-6 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
+        class="absolute inset-x-0 top-full max-h-[calc(100dvh-73px)] flex-col overflow-y-auto overscroll-contain lg:max-h-none lg:overflow-visible border-y bg-white p-3 shadow-md lg:static lg:mr-auto lg:flex lg:flex-row lg:items-center lg:gap-6 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
         <RouterLink v-for="[to,label] in links" :key="to" :to="to" custom
           :replace="route.name === 'landing' && (to === '/' || to.startsWith('/#'))" v-slot="{ href, navigate }">
           <a :href="href" :aria-current="active === to ? 'page' : undefined"
@@ -79,16 +92,18 @@ onBeforeUnmount(() => {
             :class="active === to ? 'bg-blue-50 text-blue-700 lg:bg-transparent' : 'text-slate-600'"
             @click="open = false; navigate($event)">{{ label }}</a>
         </RouterLink>
+        <RouterLink v-if="!auth.isAuthenticated && !isAuthPage" to="/register"
+          class="rounded-lg px-3 py-3 text-sm font-medium text-primary sm:hidden" @click="open = false">注册账号</RouterLink>
       </nav>
       <div class="flex items-center gap-3 whitespace-nowrap text-sm font-medium sm:gap-5">
-        <RouterLink v-if="!auth.isAuthenticated && route.path !== '/login'" to="/login" class="text-slate-800 hover:text-primary hover:no-underline">登录</RouterLink>
-        <RouterLink v-if="route.path !== '/register'" :to="auth.isAuthenticated ? '/app' : registerLink"
+        <RouterLink v-if="!auth.isAuthenticated && !isAuthPage" to="/login" class="text-slate-800 hover:text-primary hover:no-underline">登录</RouterLink>
+        <RouterLink :to="auth.isAuthenticated ? '/app' : accountLink"
           class="items-center gap-2 rounded-lg bg-primary px-3 py-2 text-white hover:bg-blue-700 hover:no-underline sm:px-4 sm:py-2.5"
-          :class="auth.isAuthenticated || route.path === '/login' ? 'flex' : 'hidden sm:flex'">
-          {{ auth.isAuthenticated ? '工作台' : '注册账号' }}<ArrowRight class="hidden size-4 sm:block"/>
+          :class="auth.isAuthenticated || isAuthPage ? 'flex' : 'hidden sm:flex'">
+          {{ accountLabel }}<ArrowRight class="hidden size-4 sm:block"/>
         </RouterLink>
         <Button as="button" size="icon" variant="ghost" class="lg:hidden" aria-controls="public-menu"
-          :aria-expanded="open" :aria-label="open ? '关闭菜单' : '打开菜单'" @click="toggle = $event.currentTarget; open = !open">
+          :aria-expanded="open" :aria-label="open ? '关闭菜单' : '打开菜单'" @click="toggleMenu">
           <X v-if="open"/><Menu v-else/>
         </Button>
       </div>
