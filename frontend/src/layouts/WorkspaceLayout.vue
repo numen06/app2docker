@@ -929,11 +929,6 @@ async function updateRunningTasksCount() {
 let globalTaskCreatedDebounce = null;
 
 function handleGlobalTaskCreated() {
-  try {
-    sessionStorage.setItem("tasksNeedRefresh","1");
-  } catch {
-    /* ignore */
-  }
   if (globalTaskCreatedDebounce) clearTimeout(globalTaskCreatedDebounce);
   globalTaskCreatedDebounce = setTimeout(() => {
     globalTaskCreatedDebounce = null;

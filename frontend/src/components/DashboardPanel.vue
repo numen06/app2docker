@@ -5,7 +5,7 @@
         <AppIcon  name="chart-line" class="text-primary" />
         {{ dashboardTitle }}
       </h2>
-      <Button variant="outline" size="sm" :disabled="loading" @click="loadDashboard">
+      <Button variant="outline" size="sm" :disabled="loading" @click="loadDashboard(true)">
         <AppIcon name="sync-alt" />
         刷新
       </Button>
@@ -271,11 +271,11 @@ const defaultStats = () => ({
   totalStorage: 0,
 });
 
-async function loadDashboard() {
+async function loadDashboard(force = false) {
   loading.value = true;
   try {
     const [dashboardRes, dockerInfoRes] = await Promise.all([
-      axios.get("/api/dashboard/stats"),
+      axios.get("/api/dashboard/stats", { params: { force_refresh: force } }),
       axios.get("/api/docker/info").catch(() => ({ data: null })),
     ]);
 

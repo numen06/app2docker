@@ -2012,16 +2012,8 @@ onMounted(async () => {
     statusFilter.value = statusFilterFromStorage;
     sessionStorage.removeItem("taskStatusFilter"); // 使用后清除
   }
-  if (sessionStorage.getItem("tasksNeedRefresh")) {
-    sessionStorage.removeItem("tasksNeedRefresh");
-  }
-  const highlightId = sessionStorage.getItem("highlightTaskId");
-  if (highlightId) sessionStorage.removeItem("highlightTaskId");
   await ensureTeamContextForTasks();
   await loadTasks();
-  if (highlightId && tasks.value.some(t => t.task_id === highlightId && t.task_category === "build")) {
-    router.push(taskLocation(highlightId));
-  }
   loadSystemQueueSettings();
   // 启动定时刷新（如果有运行中的任务）
   startRefreshInterval();

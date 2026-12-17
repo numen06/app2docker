@@ -3,7 +3,10 @@ use crate::host;
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
 use std::{process::Stdio, time::Duration};
-use tokio::{io::AsyncWriteExt, time::timeout};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    time::timeout,
+};
 
 pub fn status(msg: &Value, status: &str, reason: &str) -> Value {
     let mut result = json!({"type":"deploy_result","task_id":msg["task_id"],"target_name":msg["target_name"],
@@ -299,15 +302,121 @@ fn plan(c: &Value, ctx: &Value) -> Result<Operation> {
     })
 }
 
+// Foreground runs report the process exit code. Detached runs only return an ID.
+fn detached(args: &[String]) -> bool {
+    if args.first().map(String::as_str) != Some("run") {
+        return false;
+    }
+    let mut options = args.iter().skip(1);
+    let mut detach = false;
+    while let Some(arg) = options.next() {
+        let (flag, value) = arg
+            .split_once('=')
+            .map_or((arg.as_str(), None), |(k, v)| (k, Some(v)));
+        if !flag.starts_with('-') || flag == "--" {
+            break;
+        }
+        if flag == "--detach"
+            || (flag.starts_with('-')
+                && !flag.starts_with("--")
+                && flag.contains('d')
+                && flag[1..].chars().all(|c| "ditP".contains(c)))
+        {
+            detach = !matches!(value, Some("false" | "0"));
+        } else if value.is_none()
+            && !matches!(
+                flag,
+                "--rm"
+                    | "--init"
+                    | "--read-only"
+                    | "--privileged"
+                    | "--interactive"
+                    | "--tty"
+                    | "--publish-all"
+                    | "--no-healthcheck"
+                    | "--sig-proxy"
+                    | "--oom-kill-disable"
+                    | "--disable-content-trust"
+                    | "--use-api-socket"
+                    | "-i"
+                    | "-t"
+                    | "-it"
+                    | "-ti"
+                    | "-P"
+                    | "-q"
+                    | "--quiet"
+            )
+            && (flag.starts_with("--") || flag.len() == 2)
+        {
+            // e.g. --name demo, -p 80:80. Stop at the image, never parse its arguments.
+            options.next();
+        }
+    }
+    detach
+}
+
+#[derive(Debug)]
+struct StartupFailure(String);
+
+impl std::fmt::Display for StartupFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+impl std::error::Error for StartupFailure {}
+
+fn ready(state: &str) -> Result<bool, StartupFailure> {
+    let fields: Vec<_> = state.split_whitespace().collect();
+    match fields.as_slice() {
+        ["exited" | "dead", code, _, _] if code.parse::<i32>().is_ok() => {
+            Err(StartupFailure(format!("容器启动后退出，退出码 {code}")))
+        }
+        ["restarting", ..] => Err(StartupFailure("容器启动后反复重启".into())),
+        ["running", _, "0", "none" | "healthy"] => Ok(true),
+        ["running", _, "0", "starting"] => Ok(false),
+        ["running", _, _, "unhealthy"] => Err(StartupFailure("容器健康检查失败".into())),
+        ["running", _, _, _] => Err(StartupFailure("容器启动期间发生重启或健康状态异常".into())),
+        _ => Err(StartupFailure("未确认容器运行状态".into())),
+    }
+}
+
+async fn verify_startup(id: &str) -> Result<()> {
+    if id.len() != 64 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(StartupFailure("Docker 未返回有效容器 ID".into()).into());
+    }
+    // Use only the new container's immutable ID, even when --name is omitted or reused.
+    let format = "{{.State.Status}} {{.State.ExitCode}} {{.RestartCount}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}";
+    let started = tokio::time::Instant::now();
+    let mut observed = false;
+    loop {
+        let state = host::output(&["container", "inspect", "--format", format, id])
+            .await
+            .ok_or_else(|| StartupFailure("新容器已被移除或无法查询状态".into()))?;
+        if ready(&state)? && observed && started.elapsed() >= Duration::from_secs(3) {
+            return Ok(());
+        }
+        observed = true;
+        if started.elapsed() >= Duration::from_secs(120) {
+            return Err(StartupFailure("等待容器健康检查超时".into()).into());
+        }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+}
+
 async fn apply(op: Operation, dir: Option<&std::path::Path>) -> Result<()> {
     let mut command = host::docker();
     if let Some(path) = dir {
         command.env("DOCKER_CONFIG", path);
     }
+    let verify = detached(&op.args);
     let mut child = command
         .args(&op.args)
         .stdin(Stdio::piped())
-        .stdout(Stdio::null())
+        .stdout(if verify {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stderr(Stdio::null())
         .spawn()?;
     if let Some(mut input) = child.stdin.take() {
@@ -315,7 +424,14 @@ async fn apply(op: Operation, dir: Option<&std::path::Path>) -> Result<()> {
             input.write_all(text.as_bytes()).await?;
         }
     }
+    let mut id = String::new();
+    if let Some(stdout) = child.stdout.take() {
+        stdout.take(66).read_to_string(&mut id).await?;
+    }
     ensure!(child.wait().await?.success(), "Docker 命令失败");
+    if verify {
+        verify_startup(id.trim()).await?;
+    }
     Ok(())
 }
 
@@ -406,7 +522,14 @@ async fn perform(msg: &Value) -> Result<()> {
 pub async fn execute(msg: &Value) -> Value {
     match timeout(Duration::from_secs(900), perform(msg)).await {
         Ok(Ok(())) => status(msg, "completed", "部署完成"),
-        Ok(Err(_)) => status(msg, "failed", "Docker 执行失败或配置不支持，请检查目标主机"),
+        Ok(Err(error)) => {
+            // Only these state messages are safe to return. Do not expose raw Docker errors.
+            let reason = error
+                .downcast_ref::<StartupFailure>()
+                .map(|e| e.0.as_str())
+                .unwrap_or("Docker 执行失败或配置不支持，请检查目标主机");
+            status(msg, "failed", reason)
+        }
         Err(_) => status(msg, "failed", "Docker 执行超时"),
     }
 }
@@ -414,6 +537,43 @@ pub async fn execute(msg: &Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn detect_background_services() {
+        for cmd in [
+            "-d image",
+            "--name site --detach image",
+            "-itd --rm img",
+            "--network=none --read-only -d img",
+        ] {
+            assert!(detached(&split_command(cmd).unwrap()));
+        }
+        for cmd in [
+            "--rm image tool -d",
+            "--detach=false image",
+            "-i --name one image --detach",
+        ] {
+            assert!(!detached(&split_command(cmd).unwrap()));
+        }
+    }
+
+    #[test]
+    fn service_readiness() {
+        assert!(ready("running 0 0 none").unwrap());
+        assert!(ready("running 0 0 healthy").unwrap());
+        assert!(!ready("running 0 0 starting").unwrap());
+        assert!(ready("exited 127 0 none").unwrap_err().0.contains("127"));
+        for state in [
+            "exited 0 0 none",
+            "restarting 1 1 none",
+            "running 0 1 healthy",
+            "running 0 0 unhealthy",
+            "paused 0 0 none",
+            "",
+        ] {
+            assert!(ready(state).is_err());
+        }
+    }
+
     #[test]
     fn render_args_without_shell() {
         let c = json!({"command":"docker run --name=demo 'app:{{ tag }}'"});

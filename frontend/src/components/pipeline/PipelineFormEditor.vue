@@ -995,7 +995,12 @@
                             <AppIcon  name="sync-alt" /> 重新生成
                           </Button>
                         </div>
-                        <span class="pipeline-webhook-field__hint">{{ isFileCI(formData) ? '启用推送触发前必须设置密钥。支持 GitHub、Codeup 和 GitLab。' : '用于验证 Webhook 签名（可选）' }}</span>
+                        <span class="pipeline-webhook-field__hint">
+                          <template v-if="isFileCI(formData)">
+                            启用推送触发前必须设置密钥。支持 GitHub、<template v-if="formData.project_type === 'github_actions'">Gitee、</template>Codeup 和 GitLab。
+                          </template>
+                          <template v-else>用于验证 Webhook 签名（可选）</template>
+                        </span>
                       </div>
                     </div>
                   </section>

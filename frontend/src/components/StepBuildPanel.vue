@@ -1,6 +1,11 @@
 <template>
   <div class="step-build-panel min-w-0">
 
+    <div v-if="submittedBuild && currentStep === 1" role="status"
+      class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 p-3 text-sm">
+      <span class="break-all">已提交构建 {{ submittedBuild.name }}</span>
+      <Button as="RouterLink" size="sm" variant="outline" :to="taskLocation(submittedBuild.id)">查看本次任务</Button>
+    </div>
     <Stepper
       :steps="buildStepIndicators"
       :current-step="currentStep"
@@ -1593,8 +1598,7 @@
       </div>
     </div>
 
-    <!-- 构建配置JSON模态框 -->
-<!-- 上传进度对话框 -->
+    <!-- 上传进度对话框 -->
     <UiDialog :model-value="showUploadProgressModal" persistent title="上传进度">
       <div class="relative z-10 mx-auto w-full max-w-md">
         <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
@@ -1642,6 +1646,7 @@ import Button from "@/components/ui/button/Button.vue";
 import { Badge } from "@/components/ui/badge";
 import { getUsername } from "@/utils/auth";
 import { Input } from "@/components/ui/input";
+import { taskLocation } from "@/composables/useTaskNavigation";
 import { registerTask } from "@/composables/useTaskCompletionWatcher";
 import { showToast } from "@/composables/useToast";
 import { useTeamStore } from "@/stores/team";
@@ -1665,6 +1670,7 @@ import {
 
 const teamStore = useTeamStore();
 
+const submittedBuild = ref(null);
 const currentStep = ref(1);
 const buildStepIndicators = [
   { num: 1, label:"选择数据源" },
@@ -3717,13 +3723,7 @@ async function startBuild() {
       currentStep.value = 1;
       resetBuildConfig();
 
-      try {
-        sessionStorage.setItem("tasksNeedRefresh","1");
-        sessionStorage.setItem("highlightTaskId", taskId);
-      } catch {
-        /* ignore */
-      }
-
+      submittedBuild.value = { id: taskId, name: `${imageName}:${tag}` };
       window.dispatchEvent(
         new CustomEvent("taskCreated", {
           detail: {

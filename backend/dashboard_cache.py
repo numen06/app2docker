@@ -55,6 +55,15 @@ class DashboardCacheManager:
         Returns:
             统计数据字典
         """
+        from backend.database import get_db_session
+
+        # Inventory may be cached, but the task list and its permissions are live.
+        with get_db_session() as db:
+            counts = self._task_stats(db, team_id, user_id)
+        result = self._resource_stats(team_id, user_id, force_refresh)
+        return {**result, "stats": {**result["stats"], **counts}}
+
+    def _resource_stats(self, team_id, user_id, force_refresh):
         cache_key = self._cache_key(team_id)
         if team_id and user_id:
             cache_key = f"{cache_key}:{user_id}"
@@ -80,21 +89,39 @@ class DashboardCacheManager:
 
             return self._caches[cache_key].copy()
 
-    def _team_task_filter(self, db, team_id: str):
-        """构建团队任务查询过滤条件"""
-        from sqlalchemy import or_
-        from backend.models import Task, Pipeline, DeployConfig
+    @staticmethod
+    def _task_stats(db, team_id, user_id):
+        """Match the task list's team precedence and creator visibility, including exports."""
+        from sqlalchemy import func
+        from backend.models import DeployConfig, ExportTask, Pipeline, Task
+        from backend.team_permissions import require_team_member
 
-        pipeline_ids = db.query(Pipeline.pipeline_id).filter(
-            Pipeline.team_id == team_id
-        )
-        deploy_ids = db.query(DeployConfig.config_id).filter(
-            DeployConfig.team_id == team_id
-        )
-        return or_(
-            Task.pipeline_id.in_(pipeline_ids),
-            Task.deploy_config_id.in_(deploy_ids),
-        )
+        tasks = db.query(Task.status.label("status"))
+        exports = db.query(ExportTask.status.label("status"))
+        if team_id:
+            # Legacy records may only have a related resource or embedded team ID.
+            # An explicit task owner always takes precedence over these fallbacks.
+            tasks = tasks.outerjoin(Pipeline, Pipeline.pipeline_id == Task.pipeline_id)
+            tasks = tasks.outerjoin(DeployConfig, DeployConfig.config_id == Task.deploy_config_id)
+            effective = func.coalesce(
+                func.nullif(Task.team_id, ""),
+                func.nullif(Pipeline.team_id, ""),
+                func.nullif(DeployConfig.team_id, ""),
+                Task.task_config["team_id"].as_string(),
+            )
+            tasks = tasks.filter(effective == team_id)
+            exports = exports.filter(ExportTask.team_id == team_id)
+            if user_id and require_team_member(db, team_id, user_id).role not in ("owner", "admin"):
+                tasks = tasks.filter(Task.created_by == user_id)
+                exports = exports.filter(ExportTask.created_by == user_id)
+
+        rows = tasks.union_all(exports).subquery()
+        counts = dict(db.query(rows.c.status, func.count()).group_by(rows.c.status).all())
+        return {
+            "totalTasks": sum(counts.values()),
+            "runningTasks": counts.get("running", 0),
+            "completedTasks": counts.get("completed", 0),
+        }
 
     def _calculate_stats(
         self, team_id: Optional[str] = None, user_id: Optional[str] = None
@@ -102,19 +129,14 @@ class DashboardCacheManager:
         """计算仪表盘统计数据"""
         from backend.database import get_db_session
         from backend.models import (
-            Task,
             Pipeline,
             GitSource,
             Host,
             AgentHost,
             ResourcePackage,
-            ExportTask,
         )
 
         stats = {
-            "totalTasks": 0,
-            "runningTasks": 0,
-            "completedTasks": 0,
             "pipelines": 0,
             "enabledPipelines": 0,
             "disabledPipelines": 0,
@@ -132,42 +154,6 @@ class DashboardCacheManager:
 
         db = get_db_session()
         try:
-            try:
-                if team_id:
-                    task_filter = self._team_task_filter(db, team_id)
-                    stats["totalTasks"] = db.query(Task).filter(task_filter).count()
-                    stats["runningTasks"] = (
-                        db.query(Task)
-                        .filter(task_filter, Task.status == "running")
-                        .count()
-                    )
-                    stats["completedTasks"] = (
-                        db.query(Task)
-                        .filter(task_filter, Task.status == "completed")
-                        .count()
-                    )
-                else:
-                    stats["totalTasks"] = (
-                        db.query(Task).count() + db.query(ExportTask).count()
-                    )
-                    stats["runningTasks"] = (
-                        db.query(Task).filter(Task.status == "running").count()
-                        + db.query(ExportTask)
-                        .filter(ExportTask.status == "running")
-                        .count()
-                    )
-                    stats["completedTasks"] = (
-                        db.query(Task).filter(Task.status == "completed").count()
-                        + db.query(ExportTask)
-                        .filter(ExportTask.status == "completed")
-                        .count()
-                    )
-            except Exception as e:
-                print(f"⚠️ 获取任务统计失败: {e}")
-                import traceback
-
-                traceback.print_exc()
-
             try:
                 pipeline_q = db.query(Pipeline)
                 if team_id:
