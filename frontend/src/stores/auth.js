@@ -12,13 +12,14 @@ import {
 export const useAuthStore = defineStore('auth', {
   state: () => ({
     username: getUsername() || '',
+    hasStoredToken: !!getToken(),
     /** 已通过 /api/auth/me 校验：适用于仅有 httpOnly Cookie、localStorage 无 token 时 */
     cookieSessionOk: false,
     isGlobalAdmin: false,
   }),
   getters: {
     isAuthenticated(state) {
-      return !!getToken() || state.cookieSessionOk
+      return state.hasStoredToken || state.cookieSessionOk
     },
   },
   actions: {
@@ -32,6 +33,7 @@ export const useAuthStore = defineStore('auth', {
     },
     applyAxiosAuthHeader() {
       const token = getToken()
+      this.hasStoredToken = !!token
       if (token) {
         axios.defaults.headers.common.Authorization = `Bearer ${token}`
       } else {
@@ -42,7 +44,7 @@ export const useAuthStore = defineStore('auth', {
       saveAuth(token, username, remember)
       this.username = username || ''
       this.applyAxiosAuthHeader()
-      this.cookieSessionOk = !!getToken()
+      this.cookieSessionOk = this.hasStoredToken
     },
     async login({ username, password, remember = true }) {
       const { data } = await axios.post('/api/login', { username, password })
@@ -90,6 +92,7 @@ export const useAuthStore = defineStore('auth', {
     clearSession() {
       clearAuth()
       this.username = ''
+      this.hasStoredToken = false
       this.cookieSessionOk = false
       this.isGlobalAdmin = false
       delete axios.defaults.headers.common.Authorization
