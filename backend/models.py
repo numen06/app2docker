@@ -19,6 +19,14 @@ import uuid
 Base = declarative_base()
 
 
+class FlowImport(Base):
+    """Original configuration is encrypted and never included in pipeline responses."""
+    __tablename__ = "flow_imports"
+    pipeline_id = Column(String(36), primary_key=True)
+    config_sha256 = Column(String(64), nullable=False)
+    sealed_config = Column(Text, nullable=False)
+
+
 class Pipeline(Base):
     """流水线表"""
 

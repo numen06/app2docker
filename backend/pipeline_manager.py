@@ -568,7 +568,7 @@ class PipelineManager:
                 total = cursor.fetchone()[0]
 
                 select_sql = (
-                    f"SELECT * FROM pipelines{where_sql} ORDER BY created_at DESC"
+                    f"SELECT * FROM pipelines{where_sql} ORDER BY (config_source='flow_import'), created_at DESC, pipeline_id"
                 )
                 if offset is not None and limit is not None:
                     select_sql += " LIMIT ? OFFSET ?"
@@ -662,6 +662,8 @@ class PipelineManager:
 
             # 刷新对象，确保与数据库同步
             db.refresh(pipeline)
+            if pipeline.config_source == "flow_import":
+                raise ValueError("云效导入版本仅供核验，不能直接启用或修改")
 
             from backend.ci_runner import validate
             if config_source is not None:
@@ -938,6 +940,9 @@ class PipelineManager:
             if not pipeline:
                 return False
 
+            if pipeline.config_source == "flow_import":
+                from backend.models import FlowImport
+                db.query(FlowImport).filter_by(pipeline_id=pipeline_id).delete()
             db.delete(pipeline)
             db.commit()
             return True

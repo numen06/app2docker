@@ -1,5 +1,6 @@
 <template>
-  <div class="pipeline-config-page">
+  <FlowImport v-if="pipeline?.config_source === 'flow_import' && pipeline.pipeline_id === pipelineId" :pipeline="pipeline" @back="goBack" />
+  <div v-else class="pipeline-config-page">
     <div class="pipeline-config-toolbar">
       <div class="pipeline-config-toolbar__main">
         <Button type="button" variant="outline" size="sm" class="shrink-0" @click="goBack">
@@ -75,6 +76,7 @@
 </template>
 
 <script setup>
+import FlowImport from "@/components/FlowImport.vue";
 import Tabs from "@/components/ui/tabs/Tabs.vue";
 import { isFileCI } from "@/utils/fileCI";
 import { computed, onMounted, provide, ref, watch } from "vue";

@@ -2838,6 +2838,11 @@ function generateUUID() {
         toastError("流水线不存在");
         return false;
       }
+      if (pipeline.config_source === "flow_import") {
+        editingPipeline.value = pipeline;
+        loadedPipelineId.value = pipelineId;
+        return true;
+      }
       applyPipelineToForm(pipeline, {
         resetActiveTab: false,
         preserveBranchTagMapping: !force,

@@ -64,6 +64,7 @@
           @change="handleFilterChange"
         >
           <option value="">全部类型</option>
+          <option value="flow_import">云效导入</option>
           <option
             v-for="pt in projectTypesList"
             :key="pt.value"
@@ -87,6 +88,8 @@
         :key="pipeline.pipeline_id"
         class="panel pipeline-card"
       >
+          <FlowImport v-if="pipeline.config_source === 'flow_import'" :pipeline="pipeline" compact @open="goToDetail(pipeline)" />
+          <template v-else>
           <!-- 卡片头部 -->
           <div class="pipeline-card-head rounded-t-xl border-b border-border bg-card px-4 py-3">
             <div class="pipeline-card-title mb-2">
@@ -513,6 +516,7 @@
               </div>
             </div>
           </div>
+      </template>
       </div>
     </div>
 
@@ -737,6 +741,7 @@
   </div>
 </template>
 <script setup>
+import FlowImport from "./FlowImport.vue";
 import CardDescriptionPopover from "@/components/ui/CardDescriptionPopover.vue";
 import EmptyState from "@/components/ui/EmptyState.vue";
 import PageToolbar from "@/components/ui/PageToolbar.vue";

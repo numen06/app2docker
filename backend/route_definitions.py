@@ -8856,6 +8856,9 @@ async def run_pipeline(
         if not pipeline:
             raise HTTPException(status_code=404, detail="流水线不存在")
 
+        if pipeline.get("config_source") == "flow_import":
+            raise HTTPException(409, "云效导入版本仅供核验，不能执行")
+
         # 获取请求中的分支参数（如果提供则覆盖流水线配置）
         # 如果请求体存在且有branch字段，使用请求的分支；否则使用流水线配置的分支
         selected_branch = None
