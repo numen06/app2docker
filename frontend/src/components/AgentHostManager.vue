@@ -57,246 +57,18 @@
 
     <!-- 主机列表标签页 -->
     <div v-show="activeTab === 'hosts'">
-      <!-- 统一显示所有主机（当filterType为all时） -->
-      <template v-if="filterType === 'all'">
-        <div v-if="allHostsLoading" class="host-manager-empty">
-          <AppIcon  name="spinner" spin /> 加载中...
-        </div>
-        <div v-else-if="!localAgent && allHosts.length === 0" class="host-manager-panel__section host-manager-empty">
-          <AppIcon  name="server" class="host-manager-empty__icon" />
-          <p class="mb-0">当前团队暂无主机</p>
-        </div>
-        <div v-else class="host-cards-grid">
-          <BuiltinAgentCard v-if="localAgent" :agent="localAgent" :status="getStatusText(localAgent.status)"
-            :heartbeat="localAgent.last_heartbeat && formatTime(localAgent.last_heartbeat)" />
-          <div
-            v-for="host in allHosts" class="host-entry"
-            :key="`${host.host_type || 'ssh'}-${host.host_id}`"
-          >
-            <!-- SSH主机卡片 -->
-            <div v-if="!host.host_type || host.host_type === 'ssh'" class="host-card panel">
-              <div class="host-card__header">
-                <div class="host-card__headline">
-                  <div class="host-card__headline-main">
-                    <h5 class="host-card__title">{{ host.name }}</h5>
-                    <div class="host-card__meta">
-                      <AppIcon  name="network-wired" class="me-1" />{{ host.host }}:{{ host.port }}
-                    </div>
-                  </div>
-                  <div class="host-card__tools">
-                    <Button variant="ghost" size="sm" title="测试连接" @click="handleSshHostAction('test', host)">
-                      <AppIcon  name="plug" />
-                    </Button>
-                    <Button variant="ghost" size="sm" title="编辑" @click="handleSshHostAction('edit', host)">
-                      <AppIcon  name="edit" />
-                    </Button>
-                    <Button variant="ghost" size="sm" class="text-red-600 hover:text-red-700" title="删除" @click="handleSshHostAction('delete', host)">
-                      <AppIcon  name="trash" />
-                    </Button>
-                  </div>
-                </div>
-                <div class="host-card__badges">
-                  <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground"><AppIcon  name="server" class="me-1" />SSH</span>
-                  <Badge variant="secondary">部署</Badge>
-                  <span v-if="host.has_private_key" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-50 text-sky-800"><AppIcon  name="key" class="me-1" />密钥</span>
-                  <span v-else-if="host.has_password" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground"><AppIcon  name="lock" class="me-1" />密码</span>
-                  <CardDescriptionPopover :text="host.description" />
-                </div>
-              </div>
-              <div class="host-card__body">
-                <div class="host-card__body-main">
-                  <div class="host-card__info-row flex items-start gap-2 text-muted-foreground">
-                    <AppIcon  name="user" class="mt-0.5 w-4 shrink-0 text-muted-foreground" />
-                    <span class="truncate">{{ host.username }}</span>
-                  </div>
-                  <div class="host-card__docker-row">
-                    <template v-if="host.docker_version">
-                      <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-emerald-50 text-emerald-800"><AppIcon  name="docker" class="me-1" />Docker可用</span>
-                      <div class="text-sm text-muted-foreground mt-1">Docker {{ host.docker_version }}</div>
-                    </template>
-                    <span v-else class="host-card__placeholder"><AppIcon  name="docker" class="me-1" />未检测</span>
-                  </div>
-                </div>
-                <div class="host-card__footer-meta">
-                  <div v-if="host.created_at"><AppIcon  name="clock" class="me-1" />{{ formatTime(host.created_at) }}</div>
-                  <span v-else class="host-card__placeholder">—</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Agent主机卡片 -->
-            <div v-else class="host-card panel">
-              <div class="host-card__header">
-                <div class="host-card__headline">
-                  <div class="host-card__headline-main">
-                    <h5 class="host-card__title">{{ host.name }}</h5>
-                    <div class="host-card__meta" :class="{ 'host-card__meta--empty': !(host.host_info && host.host_info.ip) }">
-                      <template v-if="host.host_info && host.host_info.ip">
-                        <AppIcon  name="network-wired" class="me-1" />{{ host.host_info.ip }}
-                      </template>
-                    </div>
-                  </div>
-                  <div class="host-card__tools">
-                    <Button variant="ghost" size="sm" title="查看详情" as="RouterLink" :to="{name:'host-info', params:{resourceId:host.host_id}}">
-                      <AppIcon  name="info-circle" />
-                    </Button>
-                    <Button variant="ghost" size="sm" title="编辑" @click="editHost(host)">
-                      <AppIcon  name="edit" />
-                    </Button>
-                    <Button variant="ghost" size="sm" class="text-red-600 hover:text-red-700" title="删除" @click="deleteHost(host)">
-                      <AppIcon  name="trash" />
-                    </Button>
-                  </div>
-                </div>
-                <div class="host-card__badges">
-                  <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium" :class="host.host_type === 'portainer' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'">
-                    <AppIcon  name="network-wired" class="me-1" />{{ host.host_type === 'portainer' ? 'Portainer' : 'Agent' }}
-                  </span>
-                  <Badge v-if="host.purpose === 'build'" variant="secondary" class="bg-blue-50 text-blue-700">{{ host.status === 'online' && host.host_info?.building ? '构建中' : '构建' }}</Badge>
-                  <Badge v-else variant="secondary">部署</Badge>
-                  <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ms-1" :class="getStatusBadgeClass(host.status)">
-                    <AppIcon :name="getStatusIcon(host.status)" :spin="host.status === 'connecting'" /> {{ getStatusText(host.status) }}
-                  </span>
-                  <CardDescriptionPopover :text="host.description" />
-                </div>
-              </div>
-              <div class="host-card__body">
-                <div class="host-card__body-main">
-                  <div class="host-card__info-row">
-                    <div v-if="host.host_info && host.host_info.os" class="flex items-start gap-2 text-muted-foreground">
-                      <AppIcon  name="desktop" class="mt-0.5 w-4 shrink-0 text-muted-foreground" />
-                      <span class="line-clamp-2">{{ host.host_info.os }}</span>
-                      <Badge v-if="host.host_info.agent_runtime === 'rust'" variant="secondary">Rust {{ host.host_info.agent_version }}</Badge>
-                      <span v-if="host.host_info.deploy_enabled === false" class="text-xs">业务发布关闭</span>
-                    </div>
-                    <span v-else class="host-card__placeholder"><AppIcon  name="exclamation-circle" class="me-1" />{{ host.host_type === 'portainer' ? '未上报系统信息' : '未连接' }}</span>
-                  </div>
-                  <div class="host-card__docker-row">
-                    <span v-if="host.docker_info && host.docker_info.version" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-50 text-sky-800">
-                      <AppIcon  name="docker" class="me-1" />{{ host.docker_info.version }}
-                    </span>
-                    <span v-else class="host-card__placeholder"><AppIcon  name="exclamation-circle" class="me-1" />未检测</span>
-                  </div>
-                </div>
-                <div class="host-card__footer-meta">
-                  <div v-if="host.last_heartbeat" class="mb-1">
-                    <AppIcon  name="heartbeat" class="me-1" />最后心跳: {{ formatTime(host.last_heartbeat) }}
-                  </div>
-                  <div v-if="host.created_at"><AppIcon  name="clock" class="me-1" />{{ formatTime(host.created_at) }}</div>
-                  <span v-if="!host.last_heartbeat && !host.created_at" class="host-card__placeholder">—</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </template>
-
-      <!-- Agent / Portainer 主机列表 -->
-      <div v-else-if="filterType === 'agent' || filterType === 'portainer'">
-          <div v-if="loading" class="host-manager-empty">
-            <AppIcon  name="spinner" spin /> 加载中...
-          </div>
-          <div v-else-if="filteredHosts.length === 0 && !(localAgent && filterType === 'agent')" class="host-manager-panel__section host-manager-empty">
-            <AppIcon :name="filterType === 'portainer' ? 'docker' : 'network-wired'" class="host-manager-empty__icon" />
-            <p class="mb-0">当前团队暂无 {{ filterType === 'portainer' ? 'Portainer' : 'Agent' }} 主机</p>
-          </div>
-          <div v-else class="host-cards-grid">
-            <BuiltinAgentCard v-if="localAgent && filterType === 'agent'" :agent="localAgent" :status="getStatusText(localAgent.status)"
-              :heartbeat="localAgent.last_heartbeat && formatTime(localAgent.last_heartbeat)" />
-            <div v-for="host in filteredHosts" :key="host.host_id" class="host-entry">
-              <div class="host-card panel">
-                <div class="host-card__header">
-                  <div class="host-card__headline">
-                    <div class="host-card__headline-main">
-                      <h5 class="host-card__title">{{ host.name }}</h5>
-                      <div class="host-card__meta" :class="{ 'host-card__meta--empty': !(host.host_info && host.host_info.ip) }">
-                        <template v-if="host.host_info && host.host_info.ip">
-                          <AppIcon  name="network-wired" class="me-1" />{{ host.host_info.ip }}
-                        </template>
-                      </div>
-                    </div>
-                    <div class="host-card__tools">
-                      <Button variant="ghost" size="sm" title="查看详情" as="RouterLink" :to="{name:'host-info', params:{resourceId:host.host_id}}">
-                        <AppIcon  name="info-circle" />
-                      </Button>
-                      <Button v-if="!host.quick_join && host.host_type !== 'portainer'" variant="ghost" size="sm" title="部署命令" @click="showDeployCommand(host)">
-                        <AppIcon  name="code" />
-                      </Button>
-                      <Button variant="ghost" size="sm" title="刷新状态" @click="refreshHostStatus(host)">
-                        <AppIcon  name="sync-alt" />
-                      </Button>
-                      <Button variant="ghost" size="sm" title="编辑" @click="editHost(host)">
-                        <AppIcon  name="edit" />
-                      </Button>
-                      <Button variant="ghost" size="sm" class="text-red-600 hover:text-red-700" title="删除" @click="deleteHost(host)">
-                        <AppIcon  name="trash" />
-                      </Button>
-                    </div>
-                  </div>
-                  <div class="host-card__badges">
-                    <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium" :class="host.host_type === 'portainer' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'">
-                      <AppIcon  name="network-wired" class="me-1" />{{ host.host_type === 'portainer' ? 'Portainer' : 'Agent' }}
-                    </span>
-                    <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ms-1" :class="getStatusBadgeClass(host.status)">
-                      <AppIcon :name="getStatusIcon(host.status)" :spin="host.status === 'connecting'" /> {{ getStatusText(host.status) }}
-                    </span>
-                    <CardDescriptionPopover :text="host.description" />
-                  </div>
-                </div>
-                <div class="host-card__body">
-                  <div class="host-card__body-main">
-                    <div class="host-card__info-row">
-                      <template v-if="host.host_info && Object.keys(host.host_info).length > 0">
-                        <div v-if="host.host_info.ip" class="font-medium text-foreground truncate">{{ host.host_info.ip }}</div>
-                        <div v-if="host.host_info.agent_runtime === 'rust'" class="flex flex-wrap gap-1 items-center text-xs">
-                          <Badge variant="secondary">Rust {{ host.host_info.agent_version }}</Badge>
-                          <span>{{ host.host_info.deploy_enabled ? '允许部署' : '业务发布关闭' }}</span>
-                        </div>
-                        <div v-if="host.host_info.os" class="mt-1 text-muted-foreground line-clamp-2">
-                          <AppIcon  name="desktop" class="me-1" />{{ host.host_info.os }}
-                        </div>
-                        <div v-if="host.host_info.cpu_usage !== undefined || host.host_info.cpu_percent !== undefined" class="mt-2 text-muted-foreground">
-                          <div class="flex justify-between gap-2">
-                            <span>CPU: {{ Math.round(host.host_info.cpu_usage ?? host.host_info.cpu_percent ?? 0) }}%</span>
-                            <span>内存: {{ Math.round(host.host_info.memory_usage ?? host.host_info.memory_percent ?? 0) }}%</span>
-                          </div>
-                          <div>磁盘: {{ Math.round(host.host_info.disk_usage ?? host.host_info.disk_percent ?? 0) }}%</div>
-                        </div>
-                      </template>
-                      <span v-else class="host-card__placeholder"><AppIcon  name="exclamation-circle" class="me-1" />{{ host.host_type === 'portainer' ? '未上报系统信息' : '未连接' }}</span>
-                    </div>
-                    <div class="host-card__docker-row">
-                      <template v-if="host.docker_info && Object.keys(host.docker_info).length > 0">
-                        <span v-if="host.docker_info.version" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-50 text-sky-800">
-                          <AppIcon  name="docker" class="me-1" />{{ host.docker_info.version }}
-                        </span>
-                        <div class="mt-1 text-muted-foreground">
-                          <span v-if="host.docker_info.containers !== undefined">容器: {{ host.docker_info.containers }}</span>
-                          <span v-if="host.docker_info.images !== undefined" class="ms-2">镜像: {{ host.docker_info.images }}</span>
-                        </div>
-                      </template>
-                      <span v-else class="host-card__placeholder"><AppIcon  name="exclamation-circle" class="me-1" />未检测</span>
-                    </div>
-                  </div>
-                  <div class="host-card__footer-meta">
-                    <div v-if="host.last_heartbeat" class="mb-1">
-                      <AppIcon  name="heartbeat" class="me-1" />最后心跳: {{ formatTime(host.last_heartbeat) }}
-                    </div>
-                    <div v-if="host.created_at"><AppIcon  name="clock" class="me-1" />{{ formatTime(host.created_at) }}</div>
-                    <span v-if="!host.last_heartbeat && !host.created_at" class="host-card__placeholder">—</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-      <!-- SSH 列表与编辑弹窗（始终挂载，避免「全部」里点编辑时切换筛选导致页面跳动） -->
-      <HostManager
-        ref="hostManager"
-        filter-type="ssh"
-        :show-list="filterType === 'ssh'"
-      />
+      <div v-if="loading && !visibleHosts.length" class="host-manager-empty">
+        <AppIcon name="spinner" spin /> 加载中…
+      </div>
+      <div v-else-if="!visibleHosts.length" class="host-manager-panel__section host-manager-empty">
+        <AppIcon name="server" class="host-manager-empty__icon" />
+        <p>当前团队暂无匹配的主机</p>
+      </div>
+      <div v-else class="host-cards-grid">
+        <HostCard v-for="host in visibleHosts" :key="host.host_type + ':' + host.host_id"
+          :host="host" :testing="testingSsh === host.host_id" @action="hostAction($event, host)" />
+      </div>
+      <HostManager ref="hostManager" @changed="refreshSsh" />
     </div>
 
     <!-- 密钥管理标签页 -->
@@ -1022,23 +794,21 @@
 <script>
 import { ref } from "vue";
 import { useTaskListState } from "@/composables/useTaskNavigation";
-import Badge from "@/components/ui/badge/Badge.vue";
 import { toastSuccess, toastError, toastInfo, toastApiError } from "@/utils/notify";
 import { showConfirm } from "@/composables/useConfirm";
 
 import Button from "@/components/ui/button/Button.vue";
-import CardDescriptionPopover from "@/components/ui/CardDescriptionPopover.vue";
 import FormDialog from "@/components/ui/dialog/FormDialog.vue";
 import axios from 'axios';
 import HostJoin from "./HostJoin.vue";
-import BuiltinAgentCard from "./BuiltinAgentCard.vue";
+import HostCard from "./HostCard.vue";
 import HostManager from './HostManager.vue';
 import { copyToClipboard as doCopy } from '../utils/clipboard.js';
 
 export default {
   name: 'AgentHostManager',
   components: {
-    HostJoin, BuiltinAgentCard, CardDescriptionPopover, Badge,
+    HostJoin, HostCard,
     HostManager,
     Button,
     FormDialog,
@@ -1054,7 +824,8 @@ export default {
       localAgent: null,
       hosts: [], // Agent主机列表
       sshHosts: [], // SSH主机列表
-      allHostsLoading: false, // 加载所有主机时的loading状态
+      sshProbes: {},
+      testingSsh: null,
       loading: false,
       showAddModal: false,
       showEditModal: false,
@@ -1081,7 +852,7 @@ export default {
       testingConnection: false,
       loadingEndpoints: false,
       availableEndpoints: [],
-      wsConnections: {}, // WebSocket连接管理
+      refreshing: false,
       refreshInterval: null, // 定期刷新定时器
       // 密钥管理
       secrets: [],
@@ -1114,24 +885,12 @@ export default {
     }
   },
   computed: {
-    allHosts() {
-      if (this.filterType !== 'all') return [];
-      // 合并SSH和Agent主机
-      const ssh = (this.sshHosts || []).map(h => ({ ...h, host_type: 'ssh' }));
-      const agent = (this.hosts || []).map(h => ({ ...h, host_type: h.host_type || 'agent' }));
-      return [...ssh, ...agent];
-    },
-    filteredHosts() {
-      if (this.filterType === 'ssh') {
-        return this.sshHosts || [];
-      }
-      if (this.filterType === 'agent') {
-        return (this.hosts || []).filter((h) => h.host_type !== 'portainer');
-      }
-      if (this.filterType === 'portainer') {
-        return (this.hosts || []).filter((h) => h.host_type === 'portainer');
-      }
-      return [];
+    visibleHosts() {
+      const local = this.localAgent ? [{ ...this.localAgent, name: '本地主机', host_type: 'agent',
+        host_id: 'builtin', builtin: true }] : []
+      const ssh = this.sshHosts.map(h => ({ ...h, host_type: 'ssh', probe: this.sshProbes[h.host_id] }))
+      const agents = this.hosts.map(h => ({ ...h, host_type: h.host_type || 'agent' }))
+      return [...local, ...ssh, ...agents].filter(h => this.filterType === 'all' || h.host_type === this.filterType)
     },
     pendingHostsCount() {
       return this.pendingHosts.length
@@ -1166,22 +925,17 @@ export default {
     this.loadHosts()
     this.loadSecrets()
     this.loadPendingHosts()
-    // 启动WebSocket连接以实时更新状态
-    this.initWebSocketConnections()
-    // 定期刷新主机列表（每30秒）
+    let ticks = 0
     this.refreshInterval = setInterval(() => {
-      this.loadHosts()
-      if (this.activeTab === 'pending') {
-        this.loadPendingHosts()
-      }
-    }, 30000)
+      ticks = (ticks + 1) % 6
+      if (document.hidden) return
+      if (!ticks && this.activeTab === 'pending') this.loadPendingHosts()
+      if (this.activeTab !== 'hosts' || this.refreshing) return
+      if (!ticks) this.loadHosts()
+      else if (this.visibleHosts.some(h => h.purpose === 'build')) this.loadHosts(false)
+    }, 5000)
   },
   watch: {
-    filterType(newVal) {
-      if (newVal === 'all' && this.activeTab === 'hosts') {
-        this.loadSshHosts()
-      }
-    },
     activeTab(newTab) {
       if (newTab === 'pending') {
         this.loadPendingHosts()
@@ -1195,12 +949,6 @@ export default {
     if (this.refreshInterval) {
       clearInterval(this.refreshInterval)
     }
-    // 清理WebSocket连接
-    Object.values(this.wsConnections).forEach(ws => {
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.close()
-      }
-    })
   },
   methods: {
     handleAddHost(type) {
@@ -1217,29 +965,29 @@ export default {
           this.sshHosts = res.data.hosts || []
         }
       } catch (error) {
+        this.sshHosts = []
         console.error('加载SSH主机列表失败:', error)
       }
     },
-    async loadHosts() {
-      this.loading = !this.localAgent && !this.hosts.length
-      this.allHostsLoading = this.loading && !this.sshHosts.length && this.filterType === 'all'
+    async loadHosts(includeSsh = true) {
+      this.refreshing = true
+      this.loading = !this.visibleHosts.length
+      const sshRequest = includeSsh ? this.loadSshHosts() : null
       try {
         const res = await axios.get('/api/agent-hosts')
         this.localAgent = res.data.local_agent ?? null
         if (res.data.hosts) {
           this.hosts = res.data.hosts || []
         }
-        // 如果筛选器是all，同时加载SSH主机
-        if (this.filterType === 'all') {
-          await this.loadSshHosts()
-        }
       } catch (error) {
         this.localAgent = null
+        this.hosts = []
         console.error('加载Agent主机列表失败:', error)
         toastError('加载Agent主机列表失败: ' + (error.response?.data?.detail || error.message))
       } finally {
+        await sshRequest
+        this.refreshing = false
         this.loading = false
-        this.allHostsLoading = false
       }
     },
     showSshAddModal() {
@@ -1266,20 +1014,31 @@ export default {
       }
       this.availableEndpoints = []
     },
-    handleSshHostAction(action, host) {
-      const hostManager = this.$refs.hostManager
-      if (!hostManager) return
-      if (action === 'test') {
-        hostManager.testConnection(host)
-      } else if (action === 'edit') {
-        hostManager.editHost(host)
-      } else if (action === 'delete') {
-        hostManager.deleteHost(host)
-      }
+    refreshSsh() {
+      this.sshProbes = {}
+      this.loadSshHosts()
     },
-    initWebSocketConnections() {
-      // 为每个在线的主机建立WebSocket连接（如果需要实时更新）
-      // 这里可以简化，只通过轮询更新状态
+    async hostAction(action, host) {
+      if (host.host_type === 'ssh') {
+        const manager = this.$refs.hostManager
+        if (action === 'test') {
+          if (this.testingSsh) return
+          this.testingSsh = host.host_id
+          try {
+            this.sshProbes[host.host_id] = await manager.testConnection(host)
+            await this.loadSshHosts()
+          } finally {
+            this.testingSsh = null
+          }
+        } else if (action === 'permissions') manager.openResourcePermission(host)
+        else if (action === 'edit') manager.editHost(host)
+        else if (action === 'delete') manager.deleteHost(host)
+        return
+      }
+      if (action === 'command') this.showDeployCommand(host)
+      else if (action === 'refresh') this.refreshHostStatus(host)
+      else if (action === 'edit') this.editHost(host)
+      else if (action === 'delete') this.deleteHost(host)
     },
     closeModal() {
       this.showAddModal = false
@@ -1678,30 +1437,6 @@ docker stack deploy -c docker-compose.yml app2docker-agent`
         toastInfo(message)
       }
       return success
-    },
-    getStatusBadgeClass(status) {
-      const statusMap = {
-        'online': 'bg-emerald-50 text-emerald-800',
-        'offline': 'bg-muted text-muted-foreground',
-        'connecting': 'bg-amber-50 text-amber-900'
-      }
-      return statusMap[status] || 'bg-muted text-muted-foreground'
-    },
-    getStatusIcon(status) {
-      const iconMap = {
-        'online': 'circle',
-        'offline': 'circle',
-        'connecting': 'spinner'
-      }
-      return iconMap[status] || 'circle'
-    },
-    getStatusText(status) {
-      const textMap = {
-        'online': '在线',
-        'offline': '离线',
-        'connecting': '连接中'
-      }
-      return textMap[status] || '未知'
     },
     formatTime(timeStr) {
       if (!timeStr) return '-'

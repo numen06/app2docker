@@ -113,6 +113,17 @@ class Job:
         self.result.close()
 
 
+def worker_state(host_id):
+    """Read current scheduler state instead of trusting a previous heartbeat."""
+    with _lock:
+        slot = _slots.get(host_id)
+        if slot is None:
+            return "offline"
+        if slot.job is not None:
+            return "busy"
+        return "ready" if slot.ready else "waiting"
+
+
 def _claim(task_id, job):
     with _lock:
         if not _slots:

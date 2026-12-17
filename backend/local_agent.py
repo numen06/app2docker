@@ -50,12 +50,24 @@ def admin_summary(hosts, *, is_admin):
         info = host.get("host_info") or {}
         if info.get("agent_runtime") != "rust":
             continue
-        return {
+        docker = host.get("docker_info") or {}
+        summary = {
             "status": host.get("status"),
             "last_heartbeat": host.get("last_heartbeat"),
             "version": info.get("agent_version"),
             "deploy_enabled": info.get("deploy_enabled"),
         }
+        # Only surface capacity and runtime facts. Never forward the raw host report.
+        for key, source, allowed in (
+            ("host_info", info, ("os", "arch", "cpu_count", "cpu_percent", "memory_total",
+                                 "memory_percent", "disk_total", "disk_percent")),
+            ("docker_info", docker, ("version", "connected", "compose_supported", "swarm_mode",
+                                    "containers", "images")),
+        ):
+            fields = {k: source[k] for k in allowed if isinstance(source.get(k), (str, bool, int, float))}
+            if fields:
+                summary[key] = fields
+        return summary
     return None
 
 

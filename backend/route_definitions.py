@@ -12183,6 +12183,8 @@ async def list_agent_hosts(
         manager = AgentHostManager()
         hosts = manager.list_agent_hosts()
         from backend.local_agent import admin_summary
+        from backend.build_workers import worker_state
+        from backend.handlers import docker_builder as local_builder
         from backend.auth import check_role
 
         local_status = admin_summary(
@@ -12205,12 +12207,15 @@ async def list_agent_hosts(
                     h["my_permission"] = get_effective_permission(
                         db, user_id, "agent_host", hid
                     )
+                    if h.get("purpose") == "build":
+                        h["worker_state"] = worker_state(hid)
                     filtered.append(h)
             hosts = filtered
         finally:
             db.close()
         result = {"hosts": hosts}
         if local_status is not None:
+            local_status["local_builder"] = bool(local_builder and local_builder.is_available())
             result["local_agent"] = local_status
         return JSONResponse(result)
     except HTTPException:

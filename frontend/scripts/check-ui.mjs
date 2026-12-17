@@ -6,6 +6,21 @@ import assert from 'node:assert/strict'
 import { filePayload, isFileCI } from '../src/utils/fileCI.js'
 
 import { matchTargetHost, targetAlias, targetHost } from '../src/utils/deployTarget.js'
+import { hostCapabilities } from '../src/utils/hostCapabilities.js'
+
+const agent = { status: 'online', host_type: 'agent', docker_info: { connected: true } }
+const worker = { ...agent, purpose: 'build', worker_state: 'ready' }
+assert.equal(hostCapabilities(worker).build.text, '可接单')
+assert.equal(hostCapabilities(worker).deploy.text, '不参与')
+assert.equal(hostCapabilities({ ...worker, worker_state: 'busy' }).build.text, '构建中')
+assert.equal(hostCapabilities({ ...worker, worker_state: 'offline' }).build.text, '离线')
+assert.equal(hostCapabilities({ ...worker, docker_info: { connected: false } }).build.text, 'Docker 不可用')
+assert.equal(hostCapabilities({ ...agent, host_info: { deploy_enabled: false } }).deploy.text, '发布关闭')
+assert.equal(hostCapabilities({ ...agent, host_info: { deploy_enabled: true } }).deploy.text, '可部署')
+assert.equal(hostCapabilities({ ...agent, builtin: true, local_builder: true }).build.text, '本机执行')
+assert.equal(hostCapabilities({ host_type: 'ssh', has_password: true, docker_version: '24' }).deploy.text, '待验证')
+assert.equal(hostCapabilities({ host_type: 'portainer', status: 'online' }).deploy.text, '端点在线')
+
 
 const inventory = [
   { name: 'shared', host_type: 'portainer', host_id: 'one' },

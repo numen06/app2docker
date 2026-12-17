@@ -35,7 +35,10 @@ class WorkerTests(unittest.IsolatedAsyncioTestCase):
             slot = workers.Slot({"team_id": team, "name": name})
             workers._slots[name] = slot
             slot.ready = True
+        self.assertEqual(workers.worker_state("missing"), "offline")
+        self.assertEqual(workers.worker_state("same"), "ready")
         self.assertEqual(workers._claim("work", object()), slot)
+        self.assertEqual(workers.worker_state("same"), "busy")
         await asyncio.sleep(0)
         self.assertTrue(slot.wake.is_set())
         self.assertIsNone(workers._claim("work", object()))
@@ -60,6 +63,17 @@ class WorkerTests(unittest.IsolatedAsyncioTestCase):
         factory.agent_manager.list_agent_hosts.return_value = [
             {"name": "builder", "host_type": "agent", "purpose": "build"}]
         self.assertIsNone(factory.create_executor("agent", "builder"))
+
+    def test_builtin_summary_only_shares_resource_metrics(self):
+        from backend.local_agent import admin_summary
+        host = {"name": "本地主机", "host_type": "agent", "token": "private",
+                "host_info": {"agent_runtime": "rust", "cpu_count": 8, "ip": "private"},
+                "docker_info": {"connected": True, "credentials": "private"}}
+        self.assertIsNone(admin_summary([host], is_admin=False))
+        result = admin_summary([host], is_admin=True)
+        self.assertEqual(result["host_info"], {"cpu_count": 8})
+        self.assertEqual(result["docker_info"], {"connected": True})
+        self.assertNotIn("private", str(result))
 
     def test_context_excludes_git_and_ignored_files(self):
         with tempfile.TemporaryDirectory() as root:

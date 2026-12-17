@@ -1,83 +1,5 @@
 <template>
   <div class="host-manager-root">
-  <div v-show="shouldShow && showList" class="host-manager-panel">
-    <div v-if="loading" class="py-12 text-center text-muted-foreground">
-      <AppIcon  name="spinner" spin /> 加载中...
-    </div>
-    <EmptyState v-else-if="filteredHosts.length === 0" message="暂无 SSH 主机" icon="server" />
-    <div v-else class="host-cards-grid">
-      <Card
-        v-for="host in filteredHosts"
-        :key="host.host_id"
-        class="flex h-full min-h-[15rem] flex-col transition hover:shadow-md"
-      >
-        <CardHeader class="space-y-2 border-b border-border pb-3">
-          <div class="flex items-start justify-between gap-2">
-            <CardTitle class="min-w-0 flex-1 truncate text-base">{{ host.name }}</CardTitle>
-            <div class="host-card__tools flex shrink-0 flex-wrap justify-end gap-0">
-              <Button
-                variant="ghost"
-                size="sm"
-                :disabled="testingConnection === host.host_id"
-                title="测试连接"
-                @click="testConnection(host)"
-              >
-                <AppIcon v-if="testingConnection === host.host_id"  name="spinner" spin />
-                <AppIcon v-else  name="plug" />
-              </Button>
-              <Button variant="ghost" size="sm" title="编辑" @click="editHost(host)">
-                <AppIcon  name="edit" />
-              </Button>
-              <Button variant="ghost" size="sm" title="成员授权" @click="openResourcePermission(host)">
-                <AppIcon  name="user-shield" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                class="text-red-600 hover:text-red-700"
-                title="删除"
-                @click="deleteHost(host)"
-              >
-                <AppIcon  name="trash" />
-              </Button>
-            </div>
-          </div>
-          <div class="flex flex-wrap gap-1">
-            <Badge><AppIcon  name="server" class="mr-1" />SSH</Badge>
-            <Badge v-if="host.has_private_key" variant="info"><AppIcon  name="key" class="mr-1" />密钥</Badge>
-            <Badge v-else-if="host.has_password">密码</Badge>
-            <Badge v-else variant="warning">未配置</Badge>
-            <CardDescriptionPopover :text="host.description" />
-          </div>
-        </CardHeader>
-        <CardContent class="flex flex-1 flex-col space-y-3 p-4 text-sm">
-          <div class="flex items-start gap-2 text-muted-foreground">
-            <AppIcon  name="network-wired" class="mt-0.5 w-4 text-muted-foreground" />
-            <div>
-              <div><strong>{{ host.host }}</strong><span class="text-muted-foreground">:{{ host.port }}</span></div>
-              <div class="mt-1 text-muted-foreground"><AppIcon  name="user" class="mr-1" />{{ host.username }}</div>
-            </div>
-          </div>
-          <div>
-            <div v-if="host.checking_docker" class="text-muted-foreground"><AppIcon  name="spinner" spin /> 检测中...</div>
-            <template v-else>
-              <Badge v-if="host.docker_available" variant="success" class="mb-1">
-                <AppIcon  name="docker" class="mr-1" />Docker 可用
-              </Badge>
-              <Badge v-else class="mb-1"><AppIcon  name="docker" class="mr-1" />Docker 不可用</Badge>
-              <p v-if="host.docker_version" class="text-xs text-muted-foreground">
-                <AppIcon  name="info-circle" class="mr-1" />{{ host.docker_version }}
-              </p>
-            </template>
-          </div>
-          <p class="mt-auto min-h-11 border-t border-border pt-2 text-xs text-muted-foreground">
-            <AppIcon  name="clock" class="mr-1" />{{ formatTime(host.created_at) }}
-          </p>
-        </CardContent>
-      </Card>
-    </div>
-  </div>
-
     <FormDialog
       :model-value="showAddModal || showEditModal"
       :title="editingHost ? '编辑主机' : '添加主机'"
@@ -194,15 +116,8 @@ import { showConfirm } from "@/composables/useConfirm";
 import axios from "axios";
 import FormDialog from "@/components/ui/dialog/FormDialog.vue";
 import Button from "@/components/ui/button/Button.vue";
-import CardDescriptionPopover from "@/components/ui/CardDescriptionPopover.vue";
 import Input from "@/components/ui/input/Input.vue";
 import Label from "@/components/ui/label/Label.vue";
-import Badge from "@/components/ui/badge/Badge.vue";
-import Card from "@/components/ui/card/Card.vue";
-import CardHeader from "@/components/ui/card/CardHeader.vue";
-import CardTitle from "@/components/ui/card/CardTitle.vue";
-import CardContent from "@/components/ui/card/CardContent.vue";
-import EmptyState from "@/components/ui/EmptyState.vue";
 import AlertBanner from "@/components/ui/AlertBanner.vue";
 import ResourceMemberPermissionDialog from "@/components/team/ResourceMemberPermissionDialog.vue";
 import { useTeamStore } from "@/stores/team";
@@ -210,36 +125,22 @@ import { useTeamStore } from "@/stores/team";
 export default {
   name:"HostManager",
   components: {
-    CardDescriptionPopover,
     FormDialog,
     Button,
     Input,
     Label,
-    Badge,
-    Card,
-    CardHeader,
-    CardTitle,
-    CardContent,
-    EmptyState,
     AlertBanner,
     ResourceMemberPermissionDialog,
   },
-  props: {
-    filterType: { type: String, default:"all" },
-    /** 为 false 时仅保留弹窗能力（供「全部」视图委托 SSH 编辑，不切换筛选） */
-    showList: { type: Boolean, default: true },
-  },
+  emits: ["changed"],
   data() {
     return {
-      hosts: [],
-      loading: false,
       showAddModal: false,
       showEditModal: false,
       permissionDialogOpen: false,
       permissionTarget: null,
       editingHost: null,
       saving: false,
-      testingConnection: null,
       testingConnectionForm: false,
       testResult: null,
       authType:"password",
@@ -257,56 +158,11 @@ export default {
     };
   },
   computed: {
-    shouldShow() {
-      return this.filterType ==="all" || this.filterType ==="ssh";
-    },
-    filteredHosts() {
-      return this.shouldShow ? this.hosts : [];
-    },
     activeTeamId() {
       return useTeamStore().activeTeamId ||"";
     },
   },
-  mounted() {
-    this.loadHosts();
-  },
   methods: {
-    async loadHosts() {
-      this.loading = true;
-      try {
-        const res = await axios.get("/api/hosts");
-        if (res.data.hosts) {
-          this.hosts = res.data.hosts || [];
-          this.checkDockerForAllHosts();
-        }
-      } catch (error) {
-        toastError("加载主机列表失败:" + (error.response?.data?.detail || error.message));
-      } finally {
-        this.loading = false;
-      }
-    },
-    async checkDockerForAllHosts() {
-      for (const host of this.hosts) {
-        if (host.docker_version || (!host.has_password && !host.has_private_key)) continue;
-        this.$set(host,"checking_docker", true);
-        try {
-          const res = await axios.post(`/api/hosts/${host.host_id}/test-ssh`);
-          if (res.data.success && res.data.docker_available) {
-            this.$set(host,"docker_available", true);
-            if (res.data.docker_version) {
-              this.$set(host,"docker_version", res.data.docker_version);
-              await axios.put(`/api/hosts/${host.host_id}`, { docker_version: res.data.docker_version });
-            }
-          } else {
-            this.$set(host,"docker_available", false);
-          }
-        } catch {
-          this.$set(host,"docker_available", false);
-        } finally {
-          this.$set(host,"checking_docker", false);
-        }
-      }
-    },
     closeModal() {
       this.showAddModal = false;
       this.showEditModal = false;
@@ -384,22 +240,17 @@ export default {
       }
     },
     async testConnection(host) {
-      this.testingConnection = host.host_id;
       try {
         const res = await axios.post(`/api/hosts/${host.host_id}/test-ssh`);
         if (res.data.success) {
           toastSuccess(`连接成功！\n${res.data.message}${res.data.docker_available ?"\nDocker:" + res.data.docker_version :"\nDocker 不可用"}`);
-          if (res.data.docker_available && res.data.docker_version) {
-            await axios.put(`/api/hosts/${host.host_id}`, { docker_version: res.data.docker_version });
-          }
-          this.loadHosts();
         } else {
           toastError(`连接失败：${res.data.message}`);
         }
+        return res.data;
       } catch (error) {
-        toastError("测试连接失败:" + (error.response?.data?.detail || error.message));
-      } finally {
-        this.testingConnection = null;
+        toastError("测试连接失败：" + (error.response?.data?.detail || error.message));
+        return { success: false };
       }
     },
     async saveHost() {
@@ -454,7 +305,7 @@ export default {
         if (res.data.success) {
           toastSuccess(this.editingHost ?"主机更新成功" :"主机添加成功");
           this.closeModal();
-          this.loadHosts();
+          this.$emit("changed");
         }
       } catch (error) {
         toastError("保存主机失败:" + (error.response?.data?.detail || error.message));
@@ -468,15 +319,11 @@ export default {
         const res = await axios.delete(`/api/hosts/${host.host_id}`);
         if (res.data.success) {
           toastSuccess("主机已删除");
-          this.loadHosts();
+          this.$emit("changed");
         }
       } catch (error) {
         toastError("删除主机失败:" + (error.response?.data?.detail || error.message));
       }
-    },
-    formatTime(timeStr) {
-      if (!timeStr) return"-";
-      return new Date(timeStr).toLocaleString("zh-CN");
     },
   },
 };
