@@ -3,10 +3,14 @@
 SSH 部署执行器
 通过 SSH 连接执行 Docker 部署
 """
-import paramiko
 import logging
-from typing import Dict, Any, Optional
+import re
 from io import StringIO
+from typing import Any, Dict, Optional
+
+import paramiko
+
+from backend import deployment_health as health
 
 logger = logging.getLogger(__name__)
 
@@ -359,12 +363,11 @@ class SSHDeployExecutor:
                     redeploy_strategy = docker_config.get("redeploy_strategy", "update_existing")
                     redeploy = docker_config.get("redeploy", False)
                     
-                    # 生成 Stack/项目名称（优先使用应用名称，否则使用配置的 stack_name）
-                    app_name = docker_config.get("app_name") or docker_config.get("stack_name", "app")
-                    # 确保名称符合 Docker 命名规范（小写字母、数字、连字符）
-                    import re
-                    project_name = re.sub(r'[^a-z0-9-]', '-', app_name.lower())
-                    
+                    expected = health.expected_services(compose_content)
+                    project_name = health.ssh_project_name(docker_config)
+                    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", project_name):
+                        raise ValueError("Compose 项目名称无效")
+
                     # 对于 docker-compose，使用 project_name；对于 docker-stack，使用 project_name 作为 stack_name
                     stack_name = project_name
                     
@@ -729,12 +732,12 @@ class SSHDeployExecutor:
                         except: pass
                         # #endregion
                         
-                        command = docker_config.get("command", "up -d")
+                        command = docker_config.get("command") or "up -d"
                         # 确保文件存在后再执行命令
                         # 使用绝对路径，并确保工作目录正确
                         import shlex
                         cmd_parts = shlex.split(command)
-                        if "-p" not in cmd_parts and "--project-name" not in cmd_parts:
+                        if not health.option(cmd_parts, "-p", "--project-name"):
                             # 添加项目名称参数
                             # docker compose v2 使用 --project-name，docker-compose v1 使用 -p
                             project_flag = "--project-name" if use_docker_compose_v2 else "-p"
@@ -769,6 +772,13 @@ class SSHDeployExecutor:
                         logger.warning(f"SSH {compose_mode} stderr: {stderr_text[:500]}")
                     
                     if exit_status == 0:
+                        verification = health.wait_ready(
+                            lambda: health.ssh_project(
+                                ssh_client, project_name, expected, compose_mode == "docker-stack"
+                            )
+                        )
+                        if verification and not verification["success"]:
+                            return {**verification, "error": verification["message"]}
                         return {
                             "success": True,
                             "message": f"{'Stack' if compose_mode == 'docker-stack' else 'Compose'} 部署成功",
@@ -849,7 +859,6 @@ class SSHDeployExecutor:
                         command_str = " ".join(cmd_parts)
                     
                     # 处理多行命令和反斜杠续行符
-                    import re
                     command_str = re.sub(r'\\\s*\n\s*', ' ', command_str)
                     command_str = re.sub(r'\\\\\s*\n\s*', ' ', command_str)
                     command_str = re.sub(r'\s+', ' ', command_str).strip()
@@ -914,6 +923,9 @@ class SSHDeployExecutor:
                         logger.warning(f"SSH 命令 stderr: {stderr_text[:500]}")  # 限制长度
                     
                     if exit_status == 0:
+                        verification = health.ssh_run(ssh_client, command_str, stdout_text)
+                        if verification and not verification["success"]:
+                            return {**verification, "error": verification["message"]}
                         return {
                             "success": True,
                             "message": "容器部署成功",

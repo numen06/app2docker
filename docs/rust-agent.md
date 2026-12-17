@@ -7,8 +7,8 @@
 在能访问 Docker 的 Linux 构建机上执行。默认依赖源优先使用阿里云，失败后按锁文件回退。
 
 ```sh
-docker build -f agent.Dockerfile -t local/app2docker-agent:3.1.2 .
-docker run --rm --network none local/app2docker-agent:3.1.2 --version
+docker build -f agent.Dockerfile -t local/app2docker-agent:3.1.3 .
+docker run --rm --network none local/app2docker-agent:3.1.3 --version
 ```
 
 主 Dockerfile 中的 `app2docker-agent` 目标也可单独构建。未推送仓库时，其他主机需要使用同架构的离线镜像或在目标机上构建。原生二进制可在对应操作系统和架构上用 `cargo build --manifest-path agent/Cargo.toml --locked --release` 生成。客户端以 Linux 为目标，依赖 Docker CLI，Compose 操作需要 Compose 插件。主程序默认从 PATH 寻找二进制，也可以设置 `A2D_AGENT_BIN`。设置 `A2D_LOCAL_AGENT_ENABLED=0` 可禁用内置客户端。
@@ -29,8 +29,8 @@ docker run --rm --network none local/app2docker-agent:3.1.2 --version
 
 ```sh
 sha256sum -c SHA256SUMS
-docker load --input agent-3.1.2-linux-amd64.tar.gz
-docker run --rm --network none local/app2docker-agent:3.1.2 --version
+docker load --input agent-3.1.3-linux-amd64.tar.gz
+docker run --rm --network none local/app2docker-agent:3.1.3 --version
 ```
 
 用受限权限的 `/etc/app2docker/agent.env` 配置服务地址、认证和开关。以下示例中的地址和密钥需替换为实际值。保留旧主机身份时，按表格填写原来的 `AGENT_TOKEN`。
@@ -49,7 +49,7 @@ chmod 600 /etc/app2docker/agent.env
 docker run -d --name app2docker-agent-rust --restart=unless-stopped \
   --env-file /etc/app2docker/agent.env \
   -v /var/run/docker.sock:/var/run/docker.sock \
-  local/app2docker-agent:3.1.2
+  local/app2docker-agent:3.1.3
 ```
 
 新主机审批后会自动重连。主机管理应显示 Rust 版本和业务发布关闭，约 30 秒后心跳时间应更新。内置客户端由主程序启动，同一主机身份无需再运行上述独立容器。
@@ -66,7 +66,7 @@ docker run -d --name app2docker-agent-rust --restart=unless-stopped \
 3.1.1 支持通过标准输入按行读取 JSON，每行是一个包含 `deploy_config` 和可选 `context` 的 Agent 请求。检查只解析参数，不连接服务器、不读取 Docker、不拉取镜像、不输出原始参数。标准输出每行给出 `valid`，解析成功时还会返回步骤数 `steps`。有任何一条不支持或输入为空，退出码非零。
 
 ```sh
-printf '%s\n' '{"deploy_config":{"deploy_mode":"docker_run","command":"-d --name demo example:v1"}}' | docker run --rm -i --network none local/app2docker-agent:3.1.2 --check-config
+printf '%s\n' '{"deploy_config":{"deploy_mode":"docker_run","command":"-d --name demo example:v1"}}' | docker run --rm -i --network none local/app2docker-agent:3.1.3 --check-config
 ```
 
 ## 能力边界
@@ -82,3 +82,9 @@ printf '%s\n' '{"deploy_config":{"deploy_mode":"docker_run","command":"-d --name
 3.1.2 起，独立客户端与内置客户端按本次后台启动返回的容器 ID 检查状态。启动观察至少 3 秒。有 Docker 健康检查时，客户端会等待健康状态变为 healthy，等待上限为 120 秒。容器退出、重启、状态不可读或健康检查失败都会使任务失败。前台一次性命令沿用进程退出码。没有健康检查的服务只能判定进程在运行，建议在镜像中定义能反映业务就绪状态的 HEALTHCHECK。
 
 升级主程序会更新内置客户端。独立部署的主机需加载新版镜像并使用原主机身份重新启动客户端。部署授权继续使用原设置。
+
+## Compose 与 Stack 启动判定
+
+3.1.3 起，Agent 在执行 Compose 前用 `docker compose config --format json` 解析生效的服务和副本数。部署后按项目标签查找容器，排除一次性容器，逐个核对运行状态、重启次数和 Docker 健康状态。全部副本连续就绪至少 3 秒才成功，最多等待 120 秒。检查也覆盖多步骤中的每次 Compose 部署。复查部署状态时读取当前快照。
+
+Docker Stack 从管理节点读取各服务的运行和期望副本数。执行 Compose 或 Stack 时主机需安装支持 JSON 配置输出的 Compose 插件。没有配置健康探针时，进程存活无法证明业务接口可用。探针应覆盖服务自己的就绪条件。独立 Agent 使用 3.1.3 后才具备上述检查。

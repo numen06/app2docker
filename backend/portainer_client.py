@@ -4,6 +4,7 @@ Portainer API 客户端
 用于连接 Portainer 和 Portainer Agent，执行部署操作
 """
 import copy
+from backend import deployment_health as health
 import base64
 import re
 import requests
@@ -715,6 +716,7 @@ class PortainerClient:
         self._request(
             "PUT",
             f"/stacks/{stack_id}",
+            timeout=120,
             params={"endpointId": self.endpoint_id},
             json=payload,
         )
@@ -840,6 +842,7 @@ class PortainerClient:
                     create_response = self._request(
                         "POST",
                         "/stacks",
+                        timeout=120,
                         params={
                             "endpointId": self.endpoint_id,
                             "type": 2,
@@ -863,13 +866,14 @@ class PortainerClient:
                             create_response = self._request(
                                 "POST",
                                 "/stacks/create/standalone/string",
+                                timeout=120,
                                 params={"endpointId": self.endpoint_id},
                                 json=fallback_payload,
                             )
                         except Exception:
                             # 部分环境会返回 500 但实际已创建，二次查询确认。
                             created = self.get_stack_by_name(name)
-                            if created:
+                            if created and self.stack_content_matches(created["Id"], compose_content):
                                 create_response = {"Id": created.get("Id")}
                             else:
                                 raise
@@ -963,7 +967,7 @@ class PortainerClient:
         return self._request(
             "GET",
             f"/endpoints/{self.endpoint_id}/docker/services",
-            params={"filters": json.dumps(filters)},
+            params={"filters": json.dumps(filters), "status": "true"},
         )
 
     def force_update_stack_workloads(
@@ -1418,6 +1422,12 @@ class PortainerClient:
             )
 
         return {
+            "running_tasks": [
+                (task.get("ServiceID"), task.get("ID") or task.get("Id"))
+                for task in tasks
+                if task.get("DesiredState") == "running"
+                and (task.get("Status") or {}).get("State") == "running"
+            ],
             "success": not failures,
             "checked": True,
             "message": (
@@ -1481,27 +1491,87 @@ class PortainerClient:
 
     def get_stack_services(self, stack_name: str) -> List[Dict[str, Any]]:
         """返回 Stack 关联工作负载：优先 Swarm service，否则 Compose 容器。"""
+        stack = self.get_stack_by_name(stack_name)
+        if not stack or stack.get("Status") not in (None, 1, "1", "Active", "active"):
+            return []
+        if stack.get("Type") == 2:
+            return self._compose_containers_as_workloads(self.get_stack_compose_containers(stack_name))
         try:
             swarm_services = self.get_swarm_stack_services(stack_name)
         except Exception as exc:
+            if stack.get("Type") == 1:
+                raise
             logger.info(
                 "Unable to list Swarm services for %s, falling back to Compose containers: %s",
                 stack_name,
                 exc,
             )
             swarm_services = []
-        if swarm_services:
+        if swarm_services or stack.get("Type") == 1:
             for service in swarm_services:
                 service["workload_kind"] = "swarm"
             return swarm_services
         compose_containers = self.get_stack_compose_containers(stack_name)
         return self._compose_containers_as_workloads(compose_containers)
 
+    def stack_content_matches(self, stack_id, expected_content):
+        response = self._request(
+            "GET", f"/stacks/{int(stack_id)}/file", params={"endpointId": self.endpoint_id}
+        )
+        return yaml.safe_load(response["StackFileContent"]) == yaml.safe_load(expected_content)
+
+    def _compose_health(self, services, expected):
+        items = []
+        for service in services:
+            cid = service.get("ID") or ""
+            if not re.fullmatch(r"[a-zA-Z0-9]+", cid):
+                return health.result("无法确定 Compose 容器 ID", checked=False)
+            data = self._request(
+                "GET", f"/endpoints/{self.endpoint_id}/docker/containers/{cid}/json", timeout=10
+            )
+            if data.get("Id") != cid:
+                return health.result("Compose 容器 ID 不匹配", checked=False)
+            # Only keep runtime fields. Inspect also contains environment and health logs.
+            items.append(dict(Id=cid, State=data.get("State"), RestartCount=data.get("RestartCount"),
+                              Config={"Labels": service["Spec"]["Labels"]}))
+        return health.containers_ready(items, expected)
+
+    @staticmethod
+    def _swarm_health(stack_name, services, diagnostics, expected):
+        if not diagnostics.get("checked") or not diagnostics.get("success"):
+            return health.result(diagnostics["message"], checked=bool(diagnostics.get("checked")))
+        instances = []
+        seen = set()
+        for service in services:
+            spec = service["Spec"]
+            name = spec["Name"].removeprefix(stack_name + "_")
+            if expected is not None and name not in expected:
+                continue
+            seen.add(name)
+            update = (service.get("UpdateStatus") or {}).get("State")
+            if update and update != "completed":
+                return health.result(f"{name} 更新状态 {update}", pending=update == "updating")
+            mode = spec.get("Mode") or {}
+            desired = (mode.get("Replicated") or {}).get("Replicas", 1)
+            if "Global" in mode:
+                desired = (service.get("ServiceStatus") or {}).get("DesiredTasks")
+                if not desired:
+                    return health.result(f"{name} 无法确认全局任务数量", checked=False)
+            sid = service.get("ID") or service.get("Id")
+            ids = [tid for svc, tid in diagnostics["running_tasks"] if svc == sid and tid]
+            if len(set(ids)) != desired or desired < (expected or {}).get(name, 0):
+                return health.result(f"{name} 运行副本 {len(ids)}/{desired}", pending=True)
+            instances.extend(ids)
+        if not instances or set(expected or {}) - seen:
+            return health.result("等待 Swarm 服务就绪", pending=True)
+        return dict(health.result("Swarm 服务已就绪", success=True), instances=sorted(instances))
+
     def verify_stack_services(
         self,
         stack_name: str,
         expected_revision: Optional[str] = None,
         min_revision_services: int = 0,
+        expected_services: Optional[Dict[str, int]] = None,
     ) -> Dict[str, Any]:
         try:
             services = self.get_stack_services(stack_name)
@@ -1522,6 +1592,7 @@ class PortainerClient:
                     "(checked Swarm namespace and Compose project labels)"
                 ),
                 "service_count": 0,
+                "pending": True,
             }
 
         workload_kind = services[0].get("workload_kind") or "swarm"
@@ -1546,49 +1617,19 @@ class PortainerClient:
                     )
 
         missing_revision_count = max(0, min_revision_services - matching_revision_services)
-        # standalone Compose 历史上只注入 deploy.labels，运行态可能没有 revision 标签
-        if (
-            expected_revision
-            and min_revision_services > 0
-            and matching_revision_services == 0
-            and workload_kind == "compose"
-            and images
-        ):
-            missing_revision_count = 0
-            logger.info(
-                "Compose Stack %s has %s container(s) but no revision labels; "
-                "accepting image-based verification",
-                stack_name,
-                len(services),
-            )
-
-        task_diagnostics: Optional[Dict[str, Any]] = None
-        if workload_kind == "swarm":
-            task_diagnostics = self.collect_swarm_stack_task_failures(stack_name, services)
-
-        has_task_failures = bool(
-            task_diagnostics
-            and task_diagnostics.get("checked")
-            and not task_diagnostics.get("success")
-        )
-        success = (
-            not mismatched_revision_services
-            and missing_revision_count == 0
-            and not has_task_failures
-        )
-        kind_label = "container(s)" if workload_kind == "compose" else "service(s)"
+        task_diagnostics = None
+        try:
+            if workload_kind == "compose":
+                runtime = self._compose_health(services, expected_services)
+            else:
+                task_diagnostics = self.collect_swarm_stack_task_failures(stack_name, services)
+                runtime = self._swarm_health(stack_name, services, task_diagnostics, expected_services)
+        except Exception:
+            runtime = health.result("无法读取 Portainer 服务运行状态", checked=False)
+        if runtime["success"] and (mismatched_revision_services or missing_revision_count):
+            runtime = health.result("Stack 发布版本不匹配", pending=True)
         return {
-            "success": success,
-            "checked": True,
-            "message": (
-                f"Verified {len(services)} {kind_label} for Stack: {stack_name}"
-                if success
-                else (
-                    task_diagnostics.get("message")
-                    if has_task_failures and task_diagnostics
-                    else "Some Stack services did not receive the expected deploy revision"
-                )
-            ),
+            **runtime,
             "service_count": len(services),
             "workload_kind": workload_kind,
             "images": images,

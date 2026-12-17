@@ -152,45 +152,25 @@ pub async fn check(msg: &Value) -> Value {
     let Ok(name) = target(c, &msg["context"]) else {
         return check_failure(msg, "无法解析目标名称");
     };
-    let (exists, running) = if compose(c) && c["compose_mode"] == "docker-stack" {
-        let Some(lines) =
-            host::output(&["stack", "services", &name, "--format", "{{.Replicas}}"]).await
-        else {
-            return check_failure(msg, "无法读取 Stack 状态");
+    let (exists, running) = if compose(c) {
+        let result = async {
+            let op = plan(c, &msg["context"])?;
+            let project = Project::from_op(&op).await?;
+            project.snapshot().await.map(|ids| ids.is_some())
         };
-        (
-            !lines.is_empty(),
-            lines
-                .lines()
-                .all(|s| s.split_once('/').is_some_and(|(a, b)| a == b && a != "0")),
-        )
+        match timeout(Duration::from_secs(20), result).await {
+            Ok(Ok(true)) => (true, true),
+            Ok(Ok(false)) => (false, false),
+            Ok(Err(e)) if e.is::<StartupFailure>() => (true, false),
+            _ => return check_failure(msg, "无法确认项目服务状态"),
+        }
     } else {
-        let filter = if compose(c) {
-            format!("label=com.docker.compose.project={name}")
-        } else {
-            format!("name=^/{name}$")
-        };
-        let Some(lines) = host::output(&[
-            "ps",
-            "-a",
-            "--filter",
-            &filter,
-            "--format",
-            "{{.Names}} {{.State}}",
-        ])
-        .await
+        let Some(state) =
+            host::output(&["container", "inspect", "--format", STATE_FORMAT, &name]).await
         else {
-            return check_failure(msg, "Docker 状态读取失败");
+            return check_failure(msg, "无法检查目标容器");
         };
-        let states: Vec<_> = lines
-            .lines()
-            .filter_map(|s| s.split_once(' '))
-            .filter(|(n, _)| compose(c) || *n == name)
-            .collect();
-        (
-            !states.is_empty(),
-            states.iter().all(|(_, s)| *s == "running"),
-        )
+        (true, ready(&state).unwrap_or(false))
     };
     let ok = exists && running;
     json!({"type":"check_deploy_result","check_id":msg["check_id"],"success":ok,"checked":true,
@@ -365,6 +345,8 @@ impl std::fmt::Display for StartupFailure {
 }
 impl std::error::Error for StartupFailure {}
 
+const STATE_FORMAT: &str = "{{.State.Status}} {{.State.ExitCode}} {{.RestartCount}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}";
+
 fn ready(state: &str) -> Result<bool, StartupFailure> {
     let fields: Vec<_> = state.split_whitespace().collect();
     match fields.as_slice() {
@@ -380,22 +362,173 @@ fn ready(state: &str) -> Result<bool, StartupFailure> {
     }
 }
 
+type ReplicaCounts = std::collections::BTreeMap<String, u64>;
+
+struct Project {
+    name: String,
+    swarm: bool,
+    expected: ReplicaCounts,
+}
+
+impl Project {
+    async fn from_op(op: &Operation) -> Result<Self> {
+        let swarm = op.args[0] == "stack";
+        let name = if swarm {
+            op.args.last().unwrap()
+        } else {
+            &op.args[2]
+        };
+        // Render the same project and profiles as "up". Never log expanded secrets.
+        let mut child = host::docker()
+            .args([
+                "compose", "-p", name, "-f", "-", "config", "--format", "json",
+            ])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()?;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(op.stdin.as_ref().context("缺少项目配置")?.as_bytes())
+            .await?;
+        let output = child.wait_with_output().await?;
+        ensure!(output.status.success(), "无法解析服务清单");
+        let doc: Value = serde_json::from_slice(&output.stdout)?;
+        let mut expected = ReplicaCounts::new();
+        for (key, spec) in doc["services"].as_object().context("缺少服务清单")? {
+            let count = spec["deploy"]["replicas"]
+                .as_u64()
+                .or(spec["scale"].as_u64())
+                .unwrap_or(1);
+            expected.insert(key.clone(), count);
+        }
+        ensure!(expected.values().any(|v| *v > 0), "没有待启动服务");
+        Ok(Self {
+            name: name.clone(),
+            swarm,
+            expected,
+        })
+    }
+
+    fn assess(&self, lines: &str) -> Result<bool> {
+        let mut seen = ReplicaCounts::new();
+        let mut healthy = true;
+        for line in lines.lines() {
+            let (name, state) = line.split_once(' ').context("无效的服务状态")?;
+            if self.swarm {
+                let name = name
+                    .strip_prefix(&format!("{}_", self.name))
+                    .context("Stack 服务名称不匹配")?;
+                let (up, total) = state.split_once('/').context("无法解析副本数")?;
+                let desired = total
+                    .split_whitespace()
+                    .next()
+                    .context("缺少副本数")?
+                    .parse::<u64>()?;
+                let up = up.parse::<u64>()?;
+                if self.expected.contains_key(name) {
+                    healthy &= up == desired && desired >= self.expected[name];
+                    seen.insert(name.to_owned(), up);
+                }
+            } else if self.expected.contains_key(name) {
+                let (oneoff, state) = state.split_once(' ').context("无效的容器状态")?;
+                if oneoff.eq_ignore_ascii_case("true") {
+                    continue;
+                }
+                healthy &= ready(state).map_err(|e| StartupFailure(format!("服务 {name}：{e}")))?;
+                *seen.entry(name.into()).or_default() += 1;
+            }
+        }
+        Ok(healthy
+            && self
+                .expected
+                .iter()
+                .all(|(name, n)| seen.get(name).copied().unwrap_or(0) >= *n))
+    }
+
+    async fn snapshot(&self) -> Result<Option<Vec<String>>> {
+        if self.swarm {
+            let lines = host::output(&[
+                "stack",
+                "services",
+                &self.name,
+                "--format",
+                "{{.Name}} {{.Replicas}}",
+            ])
+            .await
+            .context("无法读取 Stack 服务")?;
+            return Ok(self.assess(&lines)?.then(|| vec![lines]));
+        }
+        let filter = format!("label=com.docker.compose.project={}", self.name);
+        let ids = host::output(&["ps", "-aq", "--no-trunc", "--filter", &filter])
+            .await
+            .context("无法读取项目容器")?;
+        if ids.is_empty() {
+            return Ok(None);
+        }
+        let fmt = r#"{{index .Config.Labels "com.docker.compose.service"}} {{index .Config.Labels "com.docker.compose.oneoff"}} {{.State.Status}} {{.State.ExitCode}} {{.RestartCount}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}"#;
+        let mut args = vec!["container", "inspect", "--format", fmt];
+        args.extend(ids.lines());
+        let lines = host::output(&args)
+            .await
+            .ok_or_else(|| StartupFailure("无法检查 Compose 容器".into()))?;
+        let mut instances: Vec<_> = ids.lines().map(String::from).collect();
+        instances.sort();
+        Ok(self.assess(&lines)?.then_some(instances))
+    }
+
+    async fn wait_ready(&self) -> Result<()> {
+        let started = tokio::time::Instant::now();
+        let mut since = None;
+        let mut previous = Vec::new();
+        loop {
+            if let Some(instances) = self.snapshot().await? {
+                if instances != previous {
+                    previous = instances;
+                    since = None;
+                }
+                if since
+                    .get_or_insert_with(tokio::time::Instant::now)
+                    .elapsed()
+                    >= Duration::from_secs(3)
+                {
+                    return Ok(());
+                }
+            } else {
+                since = None;
+            }
+            if started.elapsed() >= Duration::from_secs(120) {
+                return Err(StartupFailure("等待服务副本就绪或健康检查超时".into()).into());
+            }
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+    }
+}
+
 async fn verify_startup(id: &str) -> Result<()> {
     if id.len() != 64 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(StartupFailure("Docker 未返回有效容器 ID".into()).into());
     }
     // Use only the new container's immutable ID, even when --name is omitted or reused.
-    let format = "{{.State.Status}} {{.State.ExitCode}} {{.RestartCount}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}";
     let started = tokio::time::Instant::now();
-    let mut observed = false;
+    let mut since = None;
     loop {
-        let state = host::output(&["container", "inspect", "--format", format, id])
+        let state = host::output(&["container", "inspect", "--format", STATE_FORMAT, id])
             .await
             .ok_or_else(|| StartupFailure("新容器已被移除或无法查询状态".into()))?;
-        if ready(&state)? && observed && started.elapsed() >= Duration::from_secs(3) {
-            return Ok(());
+        if ready(&state)? {
+            if since
+                .get_or_insert_with(tokio::time::Instant::now)
+                .elapsed()
+                >= Duration::from_secs(3)
+            {
+                return Ok(());
+            }
+        } else {
+            since = None;
         }
-        observed = true;
         if started.elapsed() >= Duration::from_secs(120) {
             return Err(StartupFailure("等待容器健康检查超时".into()).into());
         }
@@ -515,7 +648,15 @@ async fn perform(msg: &Value) -> Result<()> {
     let ctx = &msg["context"];
     let credentials = login(msg.get("registry_auth").unwrap_or(&ctx["registry_auth"])).await?;
     for op in operations {
+        let project = if matches!(op.args[0].as_str(), "compose" | "stack") {
+            Some(Project::from_op(&op).await?)
+        } else {
+            None
+        };
         apply(op, credentials.as_ref().map(|d| d.0.as_path())).await?;
+        if let Some(project) = project {
+            project.wait_ready().await?;
+        }
     }
     Ok(())
 }
@@ -554,6 +695,26 @@ mod tests {
         ] {
             assert!(!detached(&split_command(cmd).unwrap()));
         }
+    }
+
+    #[test]
+    fn project_requires_all_replicas() {
+        let mut p = Project {
+            name: "test".into(),
+            swarm: false,
+            expected: [("web".into(), 2)].into(),
+        };
+        let ok = "web False running 0 0 healthy";
+        assert!(!p.assess(ok).unwrap());
+        assert!(p.assess(&format!("{ok}\n{ok}")).unwrap());
+        assert!(!p
+            .assess(&format!("{ok}\nweb True running 0 0 healthy"))
+            .unwrap());
+        assert!(p.assess("web False exited 127 0 none").is_err());
+        assert!(p.assess("web False running 0 0 unhealthy").is_err());
+        p.swarm = true;
+        assert!(!p.assess("test_web 1/2").unwrap());
+        assert!(p.assess("test_web 2/2").unwrap());
     }
 
     #[test]

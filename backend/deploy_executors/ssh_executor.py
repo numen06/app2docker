@@ -6,6 +6,7 @@ SSH 主机执行器
 import asyncio
 import logging
 import shlex
+from backend import deployment_health as health
 from typing import Dict, Any, Optional, Callable
 
 from backend.deploy_executors.base import DeployExecutor
@@ -130,7 +131,8 @@ class SSHExecutor(DeployExecutor):
                         f"[SSH] 开始执行多步骤部署，共 {len(steps)} 个步骤..."
                     )
 
-                result = self._execute_multi_steps(
+                result = await asyncio.to_thread(
+                    self._execute_multi_steps,
                     host_config=host_config,
                     steps=steps,
                     redeploy=deploy_config.get("redeploy", False),
@@ -170,7 +172,8 @@ class SSHExecutor(DeployExecutor):
                     update_status_callback(f"[SSH] 正在执行部署到 {self.host_name}...")
 
                 # 使用 SSH 部署执行器执行部署
-                result = self.ssh_executor.execute_deploy(
+                result = await asyncio.to_thread(
+                    self.ssh_executor.execute_deploy,
                     host_config=host_config,
                     docker_config=deploy_config,
                     deploy_mode=deploy_mode,
@@ -378,7 +381,6 @@ class SSHExecutor(DeployExecutor):
                                         break
                                     else:
                                         logger.info(f"[SSH] 步骤 {idx} 重试后成功")
-                                        continue
                                 except Exception as cleanup_error:
                                     logger.error(f"[SSH] 自动清理失败: {cleanup_error}")
                                     failed_step = step_output
@@ -395,8 +397,10 @@ class SSHExecutor(DeployExecutor):
                             failed_step = step_output
                             break
 
-                # 关闭SSH连接
-                ssh_client.close()
+                    verification = health.ssh_run(ssh_client, step_command, step_output["stdout"])
+                    if verification and not verification["success"]:
+                        return {**verification, "steps": all_outputs,
+                                "error": verification["message"]}
 
                 # 构建结果
                 if failed_step:
@@ -432,9 +436,8 @@ class SSHExecutor(DeployExecutor):
                         "steps": all_outputs,
                     }
 
-            except Exception as e:
+            finally:
                 ssh_client.close()
-                raise
 
         except Exception as e:
             import traceback
@@ -448,8 +451,7 @@ class SSHExecutor(DeployExecutor):
         deploy_config: Dict[str, Any],
         context: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        """SSH 上执行 docker inspect / 解析 compose 中的容器名做检查。"""
-        ctx = context or {}
+        """按实际部署项目或容器复查运行状态。"""
         out: Dict[str, Any] = {
             "success": False,
             "checked": True,
@@ -467,48 +469,6 @@ class SSHExecutor(DeployExecutor):
             out["message"] = "多步骤 SSH 部署无法自动确认状态"
             return out
 
-        def _remote_inspect_container(ssh_client, container_name: str) -> Dict[str, Any]:
-            qname = shlex.quote(container_name)
-            cmd = (
-                "docker inspect -f '{{.State.Running}}|{{.State.ExitCode}}|{{.State.Status}}' "
-                + qname
-            )
-            stdin, stdout, stderr = ssh_client.exec_command(cmd)
-            exit_status = stdout.channel.recv_exit_status()
-            so = stdout.read().decode("utf-8", errors="ignore").strip()
-            se = stderr.read().decode("utf-8", errors="ignore").strip()
-            if exit_status != 0:
-                return {
-                    "exists": False,
-                    "success": False,
-                    "message": f"容器不存在或 inspect 失败: {container_name} ({se or so})",
-                }
-            parts = so.split("|", 2)
-            running = (parts[0].strip().lower() == "true") if parts else False
-            try:
-                ec = int(parts[1].strip()) if len(parts) > 1 else 0
-            except ValueError:
-                ec = -1
-            status_s = parts[2].strip() if len(parts) > 2 else ""
-            if running:
-                return {
-                    "exists": True,
-                    "success": True,
-                    "running": True,
-                    "message": f"容器运行中: {container_name} ({status_s})",
-                }
-            if ec == 0:
-                return {
-                    "exists": True,
-                    "success": True,
-                    "message": f"容器已退出(0): {container_name}",
-                }
-            return {
-                "exists": True,
-                "success": False,
-                "message": f"容器未运行或异常退出: {container_name}, exit={ec}",
-            }
-
         def _sync_check() -> Dict[str, Any]:
             host_config = self._get_host_config()
             ssh_client = self.ssh_executor._create_ssh_client(
@@ -520,62 +480,21 @@ class SSHExecutor(DeployExecutor):
                 key_password=host_config.get("key_password"),
             )
             try:
-                deploy_mode = deploy_config.get("deploy_mode", "docker_run")
-                if deploy_mode == "docker_run":
-                    name = (deploy_config.get("container_name") or "").strip()
-                    if not name:
-                        cmd_str = (deploy_config.get("command") or "").strip()
-                        if cmd_str:
-                            import re
-
-                            cmd_str = re.sub(r"\\\s*\n\s*", " ", cmd_str)
-                            cmd_str = re.sub(r"\s+", " ", cmd_str).strip()
-                            try:
-                                parts = shlex.split(cmd_str)
-                            except ValueError:
-                                parts = cmd_str.split()
-                            if "--name" in parts:
-                                ni = parts.index("--name")
-                                if ni + 1 < len(parts):
-                                    name = parts[ni + 1]
-                    if not name:
-                        return {**out, "message": "无法解析 SSH docker run 容器名"}
-                    r = _remote_inspect_container(ssh_client, name)
-                    return {**out, **r}
-
-                if deploy_mode == "docker_compose":
-                    import yaml
-
-                    content = deploy_config.get("compose_content") or ""
-                    names: list = []
-                    try:
-                        cfg = yaml.safe_load(content) if content else None
-                        if isinstance(cfg, dict):
-                            for _, svc in (cfg.get("services") or {}).items():
-                                if isinstance(svc, dict) and svc.get("container_name"):
-                                    names.append(str(svc["container_name"]))
-                    except Exception as e:
-                        logger.debug("解析 compose_content 失败: %s", e)
-                    if not names:
-                        return {
-                            **out,
-                            "message": "SSH Compose 无法从 compose 解析 container_name，无法自动检查",
-                        }
-                    worst = {"success": True, "message": ""}
-                    msgs = []
-                    for n in names:
-                        r = _remote_inspect_container(ssh_client, n)
-                        msgs.append(r.get("message", ""))
-                        if not r.get("success"):
-                            worst["success"] = False
-                    worst["message"] = "; ".join(msgs)
-                    return {**out, **worst}
-
-                return {**out, "message": f"不支持的 SSH 部署模式: {deploy_mode}"}
+                if deploy_config.get("deploy_mode") == "docker_compose":
+                    return health.ssh_project(
+                        ssh_client, health.ssh_project_name(deploy_config),
+                        health.expected_services(deploy_config["compose_content"]),
+                        deploy_config.get("compose_mode") == "docker-stack",
+                    )
+                args = shlex.split(deploy_config.get("command") or "")
+                name = health.option(args, "--name") or deploy_config.get("container_name")
+                if not name:
+                    return health.result("无法解析 SSH docker run 容器名", checked=False)
+                return health.ssh_containers(ssh_client, [name])
             finally:
-                try:
-                    ssh_client.close()
-                except Exception:
-                    pass
+                ssh_client.close()
 
-        return await asyncio.to_thread(_sync_check)
+        try:
+            return {**out, **await asyncio.to_thread(_sync_check)}
+        except Exception:
+            return {**out, **health.result("无法读取 SSH 部署状态", checked=False)}

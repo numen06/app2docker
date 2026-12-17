@@ -34,7 +34,9 @@ class FakePortainerClient(PortainerClient):
                 },
             }
         ]
-        self.tasks = []
+        self.tasks = [{"ID": "task1", "ServiceID": "svc1", "DesiredState": "running",
+                       "Status": {"State": "running"}}]
+        self.container_state = {"Status": "running", "Health": {"Status": "healthy"}}
         self.nodes = [
             {
                 "ID": "node1",
@@ -65,6 +67,8 @@ class FakePortainerClient(PortainerClient):
         ]
 
     def _request(self, method, endpoint, **kwargs):
+        if method == "GET" and endpoint == "/endpoints/7/docker/containers/ctr1/json":
+            return {"Id": "ctr1", "State": self.container_state, "RestartCount": 0}
         self.calls.append((method, endpoint, kwargs))
         if method == "GET" and endpoint == "/stacks":
             return list(self.stacks)
@@ -454,6 +458,33 @@ services:
 
         self.assertEqual(len(workloads), 1)
         self.assertEqual(workloads[0]["workload_kind"], "compose")
+
+    def test_active_compose_needs_all_replicas_and_health(self):
+        client = FakePortainerClient()
+        client.stacks[0].update(Type=2, Status=1)
+        check = client.verify_stack_services
+        self.assertTrue(check("demo", expected_services={"web": 2})["pending"])
+        self.assertTrue(check("demo", expected_services={"other": 1})["pending"])
+        for state in ({"Status": "exited", "ExitCode": 0},
+                      {"Status": "running", "Health": {"Status": "unhealthy"}}):
+            client.container_state = state
+            self.assertFalse(check("demo")["success"])
+        client.compose_containers[0]["Id"] = "missing"
+        self.assertFalse(check("demo")["checked"])
+
+    def test_swarm_waits_for_current_tasks_and_rejects_rollback(self):
+        client = FakePortainerClient()
+        client.services[0]["Spec"]["Mode"] = {"Replicated": {"Replicas": 2}}
+        client.tasks.append(dict(client.tasks[0], ID="old", DesiredState="shutdown"))
+        self.assertTrue(client.verify_stack_services("demo")["pending"])
+        client.tasks.append(dict(client.tasks[0], ID="new"))
+        self.assertTrue(client.verify_stack_services("demo")["success"])
+        client.services[0]["UpdateStatus"] = {"State": "rollback_completed"}
+        self.assertFalse(client.verify_stack_services("demo")["success"])
+        client.get_swarm_service_tasks = lambda ids: 1 / 0
+        result = client.verify_stack_services("demo")
+        self.assertFalse(result["checked"])
+        self.assertFalse(result["success"])
 
     def test_verify_stack_services_accepts_compose_containers(self):
         client = FakePortainerClient()

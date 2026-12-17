@@ -5,6 +5,7 @@ Portainer 主机执行器
 """
 import logging
 import asyncio
+from backend import deployment_health as health
 from typing import Dict, Any, Optional, Callable
 
 from backend.deploy_executors.base import DeployExecutor
@@ -105,13 +106,27 @@ class PortainerExecutor(DeployExecutor):
         ]
         return any(k in msg for k in retryable_keywords)
 
+    @staticmethod
+    async def _verify(client, result, stack_name, expected):
+        actual_name = result.get("stack_name") or stack_name
+        state = await asyncio.to_thread(
+            health.wait_ready,
+            lambda: client.verify_stack_services(actual_name, expected_services=expected),
+        )
+        result["verification"] = state
+        if not state.get("success") or not state.get("checked"):
+            result["success"] = False
+            result["message"] = result["error"] = f"部署健康检查失败，{state['message']}"
+        return state
+
     async def _confirm_stack_after_retryable_error(
         self,
         client: PortainerClient,
         stack_name: str,
+        compose_content: str,
         selected_stack_id: Optional[str] = None,
         update_status_callback: Optional[Callable[[str], None]] = None,
-    ) -> Optional[Dict[str, Any]]:
+    ) -> Dict[str, Any]:
         """Portainer 发布请求超时后，确认远端 Stack 是否已经实际生效。"""
         if update_status_callback:
             update_status_callback(
@@ -131,38 +146,25 @@ class PortainerExecutor(DeployExecutor):
                     continue
 
                 actual_stack_name = stack.get("Name") or stack_name
-                verification = await asyncio.to_thread(
-                    client.verify_stack_services,
-                    actual_stack_name,
-                    None,
-                    0,
+                stack_id = stack.get("Id") or stack.get("ID") or selected_stack_id
+                if not await asyncio.to_thread(client.stack_content_matches, stack_id, compose_content):
+                    return health.result("请求超时，远端 Stack 配置与本次部署不一致")
+                result = {
+                    "success": True,
+                    "stack_id": stack_id,
+                    "stack_name": actual_stack_name,
+                    "message": "Stack 发布请求超时，已确认配置和运行状态",
+                }
+                verification = await self._verify(
+                    client, result, actual_stack_name, health.expected_services(compose_content)
                 )
-                if verification.get("success") or not verification.get("checked"):
-                    message = (
-                        "Stack 发布请求超时，但已确认远端 Stack 已生效"
-                        if verification.get("success")
-                        else "Stack 发布请求超时，但已确认远端 Stack 存在"
-                    )
+                if result["success"]:
+                    result["timeout_recovered"] = True
                     if update_status_callback:
                         update_status_callback(
                             f"[Portainer] 超时后确认成功: {verification.get('message') or actual_stack_name}"
                         )
-                    return {
-                        "success": True,
-                        "message": message,
-                        "stack_id": stack.get("Id") or stack.get("ID") or selected_stack_id,
-                        "stack_name": actual_stack_name,
-                        "timeout_recovered": True,
-                        "verification": verification,
-                        "host_type": "portainer",
-                        "deploy_method": "portainer_api",
-                    }
-
-                last_error = verification.get("message") or "Stack 服务校验失败"
-                if update_status_callback and confirm_attempt == 0:
-                    update_status_callback(
-                        f"[Portainer] Stack 已找到，但服务尚未通过校验: {last_error}"
-                    )
+                return result
             except Exception as exc:
                 last_error = str(exc)
                 logger.warning(
@@ -177,8 +179,8 @@ class PortainerExecutor(DeployExecutor):
             stack_name,
             last_error,
         )
-        return None
-    
+        return health.result("请求超时，无法确认远端 Stack 是否已生效", checked=False)
+
     async def execute(
         self,
         deploy_config: Dict[str, Any],
@@ -358,6 +360,7 @@ class PortainerExecutor(DeployExecutor):
                         f"[Portainer] 解析到需拉取的镜像: {image_preview}{more}"
                     )
 
+                expected = health.expected_services(compose_content)
                 compose_content, revision_removed, revision_service_count = (
                     client.strip_deploy_revision(compose_content)
                 )
@@ -366,114 +369,28 @@ class PortainerExecutor(DeployExecutor):
                         f"[Portainer] 已移除历史发布 revision label ({revision_service_count} 个服务)"
                     )
                 
-                # 使用重试机制执行部署
-                result = None
-                max_retries = 5
-                last_error = None
-                
-                for attempt in range(max_retries):
-                    try:
-                        if attempt > 0:
-                            wait_time = min(12, 2 ** attempt)
-                            logger.info(f"第 {attempt + 1} 次尝试部署 Stack（等待 {wait_time} 秒后重试）...")
-                            if update_status_callback:
-                                update_status_callback(f"Stack 部署失败，{wait_time}秒后重试（{attempt + 1}/{max_retries}）...")
-                            await asyncio.sleep(wait_time)
-                        
-                        # 选择“更新已有 Stack”时优先按 stack_id 更新，避免同名 Stack 或名称解析导致更新错目标
-                        if stack_strategy == "update_existing" and selected_stack_id:
-                            result = client.update_stack(
-                                int(selected_stack_id),
-                                compose_content,
-                                stack_name=stack_name,
-                            )
-                        else:
-                            result = client.deploy_stack(stack_name, compose_content)
-                        result.setdefault("stack_name", stack_name)
-                        result["revision_injected"] = False
-                        result["revision_removed"] = revision_removed or bool(
-                            result.get("revision_removed")
+                # 写入超时后仅复查远端配置及运行状态，避免重复创建或更新。
+                update_id = selected_stack_id if stack_strategy == "update_existing" else None
+                try:
+                    if update_id:
+                        result = await asyncio.to_thread(
+                            client.update_stack, int(update_id), compose_content, stack_name=stack_name
                         )
-                        result["revision_service_count"] = max(
-                            revision_service_count,
-                            int(result.get("revision_service_count") or 0),
-                        )
-                        logger.info(f"Docker Compose 部署结果: {result}")
-                        if result.get("success"):
-                            break
+                    else:
+                        result = await asyncio.to_thread(client.deploy_stack, stack_name, compose_content)
+                except Exception as exc:
+                    result = {"success": False, "message": f"Stack 部署失败: {exc}"}
+                if not result.get("success") and self._is_retryable_error(result.get("message")):
+                    result = await self._confirm_stack_after_retryable_error(
+                        client, stack_name, compose_content, update_id, update_status_callback
+                    )
+                result.setdefault("stack_name", stack_name)
+                result["revision_injected"] = False
+                result["revision_removed"] = revision_removed or bool(result.get("revision_removed"))
+                result["revision_service_count"] = max(
+                    revision_service_count, int(result.get("revision_service_count") or 0)
+                )
 
-                        last_error = result.get("message") or "Stack 部署失败"
-                        if self._is_retryable_error(last_error):
-                            confirmed = await self._confirm_stack_after_retryable_error(
-                                client,
-                                stack_name,
-                                selected_stack_id
-                                if stack_strategy == "update_existing"
-                                else None,
-                                update_status_callback,
-                            )
-                            if confirmed:
-                                result = confirmed
-                                break
-                            if attempt < max_retries - 1:
-                                logger.warning(
-                                    f"Stack 部署返回可重试失败（尝试 {attempt + 1}/{max_retries}）: {last_error}"
-                                )
-                                continue
-                            result = {
-                                "success": False,
-                                "message": f"Stack 部署失败：连接超时/网络抖动（已重试 {max_retries} 次），请检查 Portainer 稳定性后重试"
-                            }
-                            break
-
-                        logger.error(f"[Portainer] Stack 部署失败（不可重试的返回）: {last_error}")
-                        break
-                        
-                    except Exception as e:
-                        last_error = str(e)
-                        if self._is_retryable_error(last_error):
-                            confirmed = await self._confirm_stack_after_retryable_error(
-                                client,
-                                stack_name,
-                                selected_stack_id
-                                if stack_strategy == "update_existing"
-                                else None,
-                                update_status_callback,
-                            )
-                            if confirmed:
-                                result = confirmed
-                                break
-                            if attempt < max_retries - 1:
-                                logger.warning(
-                                    f"Stack 部署出现可重试异常（尝试 {attempt + 1}/{max_retries}）: {e}"
-                                )
-                                continue
-                            else:
-                                logger.error(f"Stack 部署失败（{max_retries}次重试后）: {e}")
-                                result = {
-                                    "success": False,
-                                    "message": f"Stack 部署失败：连接超时/网络抖动（已重试 {max_retries} 次），请检查 Portainer 稳定性后重试"
-                                }
-                        else:
-                            logger.error(f"[Portainer] Stack 部署失败（不可重试的错误）: {e}")
-                            result = {
-                                "success": False,
-                                "message": f"Stack 部署失败: {last_error}",
-                                "host_type": "portainer",
-                                "deploy_method": "portainer_api",
-                                "host_name": target_name
-                            }
-                            break
-                
-                if result is None:
-                    result = {
-                        "success": False,
-                        "message": f"Stack 部署失败: {last_error or '未知错误'}",
-                        "host_type": "portainer",
-                        "deploy_method": "portainer_api",
-                        "host_name": target_name
-                    }
-                
                 # 统一结果格式
                 if result:
                     result.setdefault("host_type", "portainer")
@@ -513,19 +430,9 @@ class PortainerExecutor(DeployExecutor):
                                 )
 
                 if result.get("success"):
-                    verification = None
-                    for verify_attempt in range(6):
-                        if verify_attempt > 0:
-                            await asyncio.sleep(2)
-                        verification = await asyncio.to_thread(
-                            client.verify_stack_services,
-                            result.get("stack_name") or stack_name,
-                            None,
-                            0,
-                        )
-                        if verification.get("success") or not verification.get("checked"):
-                            break
-                    result["verification"] = verification
+                    verification = result.get("verification") if result.get("timeout_recovered") else None
+                    if verification is None:
+                        verification = await self._verify(client, result, stack_name, expected)
                     if verification and update_status_callback:
                         update_status_callback(
                             f"[Portainer] Stack 服务校验: {verification.get('message')}"
@@ -540,12 +447,6 @@ class PortainerExecutor(DeployExecutor):
                                 f"state={failure.get('state')}, "
                                 f"error={failure.get('error') or '-'}"
                             )
-                    if verification and verification.get("checked") and not verification.get("success"):
-                        result["success"] = False
-                        result["message"] = (
-                            f"{result.get('message', 'Stack 部署完成')}；但发布后服务校验失败: {verification.get('message')}"
-                        )
-                
                 return result
             else:
                 # Docker Run 部署
@@ -594,8 +495,8 @@ class PortainerExecutor(DeployExecutor):
                                 update_status_callback(f"部署失败，{wait_time}秒后重试（{attempt + 1}/{max_retries}）...")
                             await asyncio.sleep(wait_time)
                         
-                        result = client.deploy_container(
-                            container_name,
+                        result = await asyncio.to_thread(
+                            client.deploy_container, container_name,
                             image_template,
                             command=command if command else None,
                             ports=ports,
@@ -650,8 +551,10 @@ class PortainerExecutor(DeployExecutor):
                     result.setdefault("deploy_method", "portainer_api")
                     result.setdefault("host_name", target_name)
                 
+                if result.get("success"):
+                    await self._verify(client, result, container_name, {container_name: 1})
                 return result
-        
+
         except Exception as e:
             import traceback
             error_msg = f"Portainer 部署失败: {str(e)}"
@@ -719,77 +622,19 @@ class PortainerExecutor(DeployExecutor):
                         if actual_name:
                             stack_name = actual_name
                     except Exception:
-                        pass  # 查不到就用默认名称
+                        return {**out, "checked": False, "message": "无法读取指定 Stack"}
+                expected = health.expected_services(deploy_config["compose_content"])
+            else:
+                stack_name = deploy_config.get("container_name") or (
+                    f"{ctx.get('app', {}).get('name', 'app')}-{target_name}" if target_name else None
+                )
+                if not stack_name:
+                    return {**out, "checked": False, "message": "无法解析容器/Stack 名称"}
+                expected = {stack_name: 1}
 
-                stack = client.get_stack_by_name(stack_name)
-                if not stack:
-                    return {
-                        **out,
-                        "message": f"未找到 Stack: {stack_name}",
-                    }
-                # Portainer Stack.Status: 1=Active, 2=Inactive 等，不同版本可能不同
-                status = stack.get("Status")
-                if status in (1, "1", "Active", "active"):
-                    return {
-                        **out,
-                        "success": True,
-                        "message": f"Stack 存在且为活动状态: {stack_name}",
-                    }
-                return {
-                    **out,
-                    "message": f"Stack 存在但状态异常: {stack_name}, Status={status}",
-                }
-
-            # docker_run：在 Portainer 中通常以与容器名相同的 Stack 发布
-            container_name = deploy_config.get("container_name") or (
-                f"{ctx.get('app', {}).get('name', 'app') if isinstance(ctx.get('app'), dict) else 'app'}-{target_name}"
-                if target_name
-                else None
-            )
-            if not container_name:
-                return {**out, "message": "无法解析容器/Stack 名称"}
-
-            containers = client._request(
-                "GET",
-                f"/endpoints/{self.portainer_endpoint_id}/docker/containers/json",
-                params={"all": True},
-            )
-            found = None
-            for c in containers:
-                names = c.get("Names") or []
-                for n in names:
-                    simple = n.strip("/")
-                    if simple == container_name or simple.endswith(f"/{container_name}"):
-                        found = c
-                        break
-                if found:
-                    break
-            if not found:
-                return {
-                    **out,
-                    "message": f"未找到容器: {container_name}",
-                }
-            state = (found.get("State") or "").lower()
-            status = found.get("Status") or ""
-            if state == "running" or "up" in status.lower():
-                return {
-                    **out,
-                    "success": True,
-                    "running": True,
-                    "exists": True,
-                    "message": f"容器运行中: {container_name} ({status})",
-                }
-            if "exited (0)" in status.lower():
-                return {
-                    **out,
-                    "success": True,
-                    "exists": True,
-                    "message": f"容器已退出(0): {container_name}",
-                }
-            return {
-                **out,
-                "exists": True,
-                "message": f"容器状态异常: {container_name}, State={state}, Status={status}",
-            }
+            stack = client.get_stack_by_name(stack_name)
+            if not stack or stack.get("Status") not in (1, "1", "Active", "active"):
+                return {**out, "message": f"Stack 不存在或未激活: {stack_name}"}
+            return {**out, **client.verify_stack_services(stack_name, expected_services=expected)}
 
         return await asyncio.to_thread(_sync_check)

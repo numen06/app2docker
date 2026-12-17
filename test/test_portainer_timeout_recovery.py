@@ -21,7 +21,11 @@ class FakePortainerClient:
     def get_stack_by_name(self, stack_name):
         return {"Id": 42, "Name": stack_name}
 
-    def verify_stack_services(self, stack_name, _expected_revision=None, _min_revision_services=0):
+    def stack_content_matches(self, stack_id, content):
+        return stack_id == 42 and "nginx:latest" in content
+
+    def verify_stack_services(self, stack_name, expected_services=None):
+        assert expected_services == {"app": 1}
         return {
             "success": True,
             "checked": True,
@@ -72,3 +76,15 @@ def test_portainer_stack_timeout_is_success_when_remote_stack_is_verified():
     assert result["stack_id"] == 42
     assert result["stack_name"] == "demo-stack"
     assert any("超时后确认成功" in item for item in logs)
+
+
+async def test_timeout_cannot_confirm_old_stack_or_unreadable_state():
+    executor = RecoveringPortainerExecutor(dict(host_id="qa", portainer_url="http://localhost",
+                                               portainer_endpoint_id=1))
+    client = FakePortainerClient()
+    for image in ["old", "nginx:latest"]:
+        client.verify_stack_services = lambda *a, **kw: {"success": True, "checked": False}
+        state = await executor._confirm_stack_after_retryable_error(
+            client, "demo", f"services: {{app: {{image: '{image}'}}}}"
+        )
+        assert not state["success"]
