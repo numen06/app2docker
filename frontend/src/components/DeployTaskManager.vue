@@ -4015,6 +4015,7 @@ export default {
 @container workspace (width < 56rem) {
   .deploy-list :deep(tbody tr) {
     grid-template-areas: "name count" "hosts hosts" "time time" "actions actions";
+    grid-template-rows: auto 1fr auto auto;
   }
   .deploy-name { grid-area: name; }
   .deploy-count { grid-area: count; }

@@ -1658,7 +1658,7 @@ onUnmounted(() => {
   .version-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 @container workspace (width < 56rem) {
-  .task-list :deep(tbody tr) { grid-template-areas: "name state" "version version" "source source" "time actions"; }
+  .task-list :deep(tbody tr) { grid-template-areas: "name state" "version version" "source source" "time actions"; grid-template-rows: auto auto 1fr auto; }
   .task-name { grid-area: name; }
   .task-version { grid-area: version; }
   .version-text { overflow-wrap: anywhere; }
@@ -1670,7 +1670,7 @@ onUnmounted(() => {
   .task-list :deep(.task-time), .task-list :deep(.task-actions) { border-top: 1px solid hsl(var(--border)); padding-top: .75rem; }
 }
 @container workspace (width < 20rem) {
-  .task-list :deep(tbody tr) { grid-template-areas: "name state" "version version" "source source" "time time" "actions actions"; }
+  .task-list :deep(tbody tr) { grid-template-areas: "name state" "version version" "source source" "time time" "actions actions"; grid-template-rows: auto; }
   .task-list :deep(.task-actions) { border: 0; padding-top: 0; }
 }
 </style>

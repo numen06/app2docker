@@ -25,8 +25,8 @@
                       <UiLabel class="block text-sm font-medium text-foreground">描述</UiLabel>
                       <UiTextarea
                         v-model="formData.description"
-                        rows="3"
-
+                        rows="1"
+                        class="min-h-9 max-h-40 [field-sizing:content]"
                         placeholder="流水线描述（可选）"
                       />
                     </div>

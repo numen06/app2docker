@@ -29,7 +29,7 @@
         <div
           v-for="m in members"
           :key="m.user_id"
-          class="panel p-3"
+          class="panel flex min-w-0 flex-col gap-1 p-3 [overflow-wrap:anywhere]"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0 flex-1">
@@ -43,7 +43,7 @@
           </div>
           <div
             v-if="canManageMemberRow(m)"
-            class="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3"
+            class="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-3"
           >
             <NativeSelect
               v-if="showRoleDropdown(m)"

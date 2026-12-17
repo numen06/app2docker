@@ -650,7 +650,7 @@
                   </div>
                 </div>
 
-                <div v-if="buildConfig.selectedService" class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <div v-if="buildConfig.selectedService" class="grid grid-cols-1 gap-3 @min-[46rem]/workspace:grid-cols-2 @min-[70rem]/workspace:grid-cols-3">
                   <div>
                     <UiLabel class="block text-sm font-medium text-foreground">
                       镜像前缀 <span class="text-red-500">*</span>
@@ -767,7 +767,7 @@
                   class="mb-3 p-3 bg-muted/50 rounded"
                 >
                   <h6 class="mb-3"><AppIcon  name="cog" /> 全局模板参数</h6>
-                  <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  <div class="grid grid-cols-1 gap-3 @min-[46rem]/workspace:grid-cols-2 @min-[70rem]/workspace:grid-cols-3">
                     <div
                       v-for="param in templateParams"
                       :key="param.name"
@@ -797,7 +797,7 @@
                     <AppIcon  name="magic" /> 批量操作（快速设置已选中的
                     {{ selectedServices.length }} 个服务）
                   </h6>
-                  <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  <div class="grid grid-cols-1 gap-3 @min-[46rem]/workspace:grid-cols-2 @min-[70rem]/workspace:grid-cols-3">
                     <div>
                       <UiLabel class="block text-sm font-medium text-foreground">批量设置镜像前缀</UiLabel>
                       <SearchCombobox v-model="batchRegistrySearchQuery" v-model:open="batchRegistryDropdownOpen"
@@ -868,14 +868,14 @@
                 </div>
 
                 <!-- 服务卡片列表 -->
-                <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <div class="grid grid-cols-1 gap-3 @min-[46rem]/workspace:grid-cols-2 @min-[70rem]/workspace:grid-cols-3">
                   <div
                     v-for="service in services"
                     :key="service.name"
                     class="min-w-0"
                   >
                     <div
-                      class="panel h-full"
+                      class="panel h-full [overflow-wrap:anywhere]"
                       :class="{
                         'border-green-300 bg-green-50/40': selectedServices.includes(
                           service.name
@@ -888,7 +888,7 @@
                       <div
                         class="border-b border-border bg-muted/50 px-4 py-3 flex justify-between items-center"
                       >
-                        <div class="flex items-center gap-2 mb-0">
+                        <div class="flex min-w-0 items-center gap-2 mb-0">
                           <UiCheckbox
                             type="checkbox"
                             :value="service.name"
@@ -898,7 +898,8 @@
                             :id="`service-${service.name}`"
                           />
                           <UiLabel
-                            class="text-sm text-foreground font-semibold mb-0"
+                            class="min-w-0 truncate text-sm text-foreground font-semibold mb-0"
+                            :title="service.name"
                             :for="`service-${service.name}`"
                             style="cursor: pointer"
                           >
@@ -907,7 +908,7 @@
                         </div>
                         <span
                           v-if="selectedServices.includes(service.name)"
-                          class="inline-flex items-center rounded-md border border-green-200 bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700"
+                          class="inline-flex shrink-0 items-center rounded-md border border-green-200 bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700"
                         >
                           <AppIcon  name="check" /> 已选择
                         </span>

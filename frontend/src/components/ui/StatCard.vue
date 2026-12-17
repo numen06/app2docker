@@ -1,5 +1,5 @@
 <template>
-  <Card class="flex h-full min-w-0 flex-col p-3 sm:p-4">
+  <Card class="stat-card flex h-full min-w-0 flex-col p-3 sm:p-4">
     <div class="flex items-center justify-between gap-1.5">
       <p class="text-sm font-medium text-muted-foreground">{{ title }}</p>
       <span :class="cn('grid size-8 shrink-0 place-items-center rounded-lg sm:size-9', accentBg[accent] || accentBg.blue)">
@@ -44,3 +44,15 @@ const accentBg = {
   dark: "bg-indigo-50 text-indigo-600",
 };
 </script>
+
+<style scoped>
+@supports (grid-template-rows: subgrid) {
+  .stat-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: subgrid;
+    grid-row: span 3;
+    row-gap: 0;
+  }
+}
+</style>

@@ -73,11 +73,11 @@
         <div
           v-for="(log, index) in logs"
           :key="logKey(log, index)"
-          class="panel p-3"
+          class="panel min-w-0 p-3"
         >
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex min-w-0 items-center gap-2">
             <Badge variant="info">{{ getOperationLogLabel(log.operation) }}</Badge>
-            <code class="rounded bg-muted px-1.5 py-0.5 text-xs text-foreground">{{
+            <code class="truncate rounded bg-muted px-1.5 py-0.5 text-xs text-foreground" :title="log.username">{{
               log.username
             }}</code>
           </div>

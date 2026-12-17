@@ -32,6 +32,7 @@ defineProps({
   .responsive-list :deep(tbody tr) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
     gap: .625rem;
     align-items: start;
     padding: 1rem;
@@ -41,8 +42,9 @@ defineProps({
   }
   .responsive-list :deep(td) { padding: 0; min-width: 0; }
   .stacked-list :deep(tbody tr) {
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
     gap: .5rem;
   }
   .stacked-list :deep(td[data-label]) {
@@ -59,7 +61,8 @@ defineProps({
     font-size: .75rem;
     line-height: 1.25rem;
   }
-  .stacked-list :deep(td:last-child) {
+  .stacked-list :deep(td:last-child:not([data-label])) {
+    margin-top: auto;
     padding-top: .625rem;
     border-top: 1px solid hsl(var(--border));
   }

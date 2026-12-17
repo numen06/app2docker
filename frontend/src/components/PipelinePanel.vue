@@ -104,13 +104,14 @@
               <div
                 class="pipeline-card-badges mb-1 flex items-center justify-between gap-2 self-start"
               >
-                <div class="shrink-0">
+                <div class="flex shrink-0 items-center gap-1">
                   <span v-if="pipeline.enabled" class="inline-flex items-center gap-1 rounded-md bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
                     <AppIcon name="check-circle" class="h-3.5 w-3.5" /> 已启用
                   </span>
                   <span v-else class="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
                     <AppIcon name="times-circle" class="h-3.5 w-3.5" /> 已禁用
                   </span>
+                  <CardDescriptionPopover :text="pipeline.description" />
                 </div>
                 <span
                   class="pipeline-type-badge inline-flex min-w-0 max-w-full items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium"
@@ -120,12 +121,6 @@
                   <span class="truncate">{{ fileModes[pipeline.project_type] || getProjectTypeLabel(pipeline.project_type) }}</span>
                 </span>
               </div>
-              <p
-                class="mt-1 text-sm text-muted-foreground"
-                v-if="pipeline.description"
-              >
-                {{ pipeline.description }}
-              </p>
             </div>
             <!-- 操作按钮行 -->
             <div class="pipeline-card-actions flex w-full flex-wrap items-center gap-1.5 text-sm">
@@ -750,6 +745,7 @@
   </div>
 </template>
 <script setup>
+import CardDescriptionPopover from "@/components/ui/CardDescriptionPopover.vue";
 import EmptyState from "@/components/ui/EmptyState.vue";
 import PageToolbar from "@/components/ui/PageToolbar.vue";
 import { taskLocation, useTaskListState } from "@/composables/useTaskNavigation";
@@ -1602,10 +1598,10 @@ function isLastBuildRunning(pipeline) {
     row-gap: 0;
   }
   .pipeline-cards { row-gap: 0; }
-  .pipeline-card { grid-row: span 8; margin-bottom: 1rem; }
-  .pipeline-card-head, .pipeline-card-body { grid-row: span 4; }
-  .pipeline-card-title { grid-row: span 3; }
-  .pipeline-card-build { grid-row: span 2; }
+  .pipeline-card { grid-row: span 7; margin-bottom: 1rem; }
+  .pipeline-card-head { grid-row: span 3; }
+  .pipeline-card-body { grid-row: span 4; }
+  .pipeline-card-title, .pipeline-card-build { grid-row: span 2; }
   .pipeline-card-actions { align-self: end; }
   .pipeline-stats { align-self: end; }
 }

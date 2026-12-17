@@ -18,7 +18,7 @@
       <div
         v-for="team in teams"
         :key="team.team_id"
-        class="panel p-3"
+        class="panel flex min-w-0 flex-col gap-1 p-3 [overflow-wrap:anywhere]"
       >
         <div class="font-medium text-foreground">{{ team.name }}</div>
         <div class="mt-0.5 text-xs text-muted-foreground">{{ team.slug }}</div>
@@ -29,7 +29,7 @@
           <span>并发 {{ team.max_concurrent_tasks ?? 10 }}</span>
         </div>
         <p class="mt-1 text-xs text-muted-foreground">{{ formatDate(team.created_at) }}</p>
-        <div class="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
+        <div class="mt-auto flex flex-wrap gap-2 border-t border-border pt-3">
           <Button variant="outline" size="sm" title="编辑" @click="editTeam(team)">
             <AppIcon  name="edit" />
           </Button>

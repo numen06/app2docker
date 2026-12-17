@@ -33,126 +33,60 @@
       <p class="mt-2 text-xs text-muted-foreground">在镜像构建或流水线中验证 Git 仓库时可保存为数据源</p>
     </EmptyState>
     <div v-else class="grid grid-cols-1 gap-4 [overflow-wrap:anywhere] @min-[49rem]/workspace:grid-cols-2 @min-[76rem]/workspace:grid-cols-3">
-      <div v-for="source in sources" :key="source.source_id" class="panel resource-card source-card">
-          <div class="resource-card-head rounded-t-xl border-b border-border bg-card px-4 py-3">
-            <div class="mb-2 min-w-0">
-              <div class="flex flex-wrap items-center gap-1.5 mb-1">
-                <h5 class="text-base font-semibold text-foreground mb-0">
-                  <strong>{{ source.name }}</strong>
-                </h5>
-                <Badge :variant="source.scope === 'team' ? 'info' : 'default'">
-                  {{ source.scope === 'team' ? '团队' : '个人' }}
-                </Badge>
-                <Badge
-                  v-if="source.scope === 'team'"
-                  :variant="source.visibility === 'team_public' ? 'success' : 'warning'"
-                >
-                  {{ source.visibility === 'team_public' ? '团内公开' : '授权可见' }}
-                </Badge>
-              </div>
-              <p
-                v-if="source.created_by_name"
-                class="text-muted-foreground mb-0 text-xs break-words"
-              >
-                创建者：{{ source.created_by_name }}
-              </p>
-              <p class="text-muted-foreground mb-0 mt-1 break-words" v-if="source.description" style="font-size: 0.9rem;">
-                {{ source.description }}
-              </p>
-            </div>
-            <div class="flex w-full gap-1">
-              <Button
-                variant="outline"
-                size="sm"
-                class="flex-1"
-                @click="refreshSource(source)"
-                :disabled="refreshing === source.source_id"
-                title="刷新分支和标签"
-              >
-                <AppIcon name="sync-alt" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="flex-1"
-                @click="editSource(source)"
-                title="编辑"
-              >
-                <AppIcon  name="edit" />
-              </Button>
-              <Button
-                v-if="source.scope === 'team' && source.visibility !== 'team_public'"
-                variant="outline"
-                size="sm"
-                class="flex-1"
-                title="成员授权"
-                @click="openResourcePermission(source)"
-              >
-                <AppIcon  name="user-shield" />
-              </Button>
-              <Button
-                variant="destructive"
-                size="sm"
-                class="flex-1"
-                @click="deleteSource(source)"
-                title="删除"
-              >
-                <AppIcon  name="trash" />
-              </Button>
-            </div>
-          </div>
-
-          <div class="source-body p-4">
-            <div class="mb-3">
-              <div class="flex items-center mb-1">
-                <AppIcon  style="width: 18px;" name="code-branch" class="text-muted-foreground mr-2" />
-                <small class="font-mono truncate" :title="source.git_url" style="font-size: 0.9rem;">
-                  {{ formatGitUrl(source.git_url) }}
-                </small>
-              </div>
-            </div>
-
-            <div class="mb-3">
-              <div class="flex items-center mb-1">
-                <AppIcon  style="width: 18px;" name="code-branch" class="text-muted-foreground mr-2" />
-                <small class="text-muted-foreground">分支：{{ source.branches?.length || 0 }} 个</small>
-              </div>
-              <div class="flex items-center mb-1">
-                <AppIcon  style="width: 18px;" name="tag" class="text-muted-foreground mr-2" />
-                <small class="text-muted-foreground">标签：{{ source.tags?.length || 0 }} 个</small>
-              </div>
-              <div v-if="source.default_branch" class="flex items-center mb-1">
-                <AppIcon  style="width: 18px;" name="check-circle" class="text-green-600 mr-2" />
-                <small class="text-muted-foreground">默认分支：{{ source.default_branch }}</small>
-              </div>
-              <div class="flex items-center">
-                <AppIcon  style="width: 18px;" name="docker" class="text-sky-600 mr-2" />
-                <small class="text-muted-foreground">
-                  Dockerfile：{{ (source.dockerfiles && Object.keys(source.dockerfiles).length) || 0 }} 个
-                </small>
-              </div>
-            </div>
-
-            <div class="border-t border-border pt-2 mt-2">
-              <Button
-                variant="outline" size="sm" class="w-full"
-                as="RouterLink" :to="{name:'source-files', params:{resourceId:source.source_id}}"
-                title="管理 Dockerfile"
-              >
-                <AppIcon  name="docker" /> 管理 Dockerfile
-              </Button>
-            </div>
-
-            <div class="border-t border-border pt-2 mt-2">
-              <div class="text-muted-foreground text-sm">
-                <div>创建时间：{{ formatDateTime(source.created_at) }}</div>
-                <div v-if="source.updated_at !== source.created_at">
-                  更新时间：{{ formatDateTime(source.updated_at) }}
-                </div>
-              </div>
-            </div>
-          </div>
-      </div>
+      <article v-for="source in sources" :key="source.source_id" class="panel source-card flex flex-col gap-3 p-4">
+        <header class="flex h-7 min-w-0 items-center justify-between gap-2">
+          <h3 class="truncate text-base font-semibold" :title="source.name">{{ source.name }}</h3>
+          <CardDescriptionPopover :text="source.description" />
+        </header>
+        <div class="flex min-w-0 items-center gap-1.5">
+          <Badge class="shrink-0" :variant="source.scope === 'team' ? 'info' : 'default'">
+            {{ source.scope === 'team' ? '团队' : '个人' }}
+          </Badge>
+          <Badge v-if="source.scope === 'team'" class="shrink-0"
+            :variant="source.visibility === 'team_public' ? 'success' : 'warning'">
+            {{ source.visibility === 'team_public' ? '团内公开' : '授权可见' }}
+          </Badge>
+          <span class="ml-auto truncate text-xs text-muted-foreground" :title="source.created_by_name">
+            创建者 {{ source.created_by_name || '—' }}
+          </span>
+        </div>
+        <dl class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 text-sm leading-5">
+          <dt class="text-muted-foreground">仓库地址</dt>
+          <dd class="truncate font-mono text-xs leading-5" :title="source.git_url">{{ formatGitUrl(source.git_url) || '—' }}</dd>
+          <dt class="text-muted-foreground">默认分支</dt>
+          <dd class="truncate" :title="source.default_branch">{{ source.default_branch || '—' }}</dd>
+        </dl>
+        <dl class="source-stats grid grid-cols-3 divide-x rounded-lg bg-muted/60 py-2 text-center text-xs text-muted-foreground">
+          <div><dt>分支</dt><dd>{{ source.branches?.length || 0 }}</dd></div>
+          <div><dt>标签</dt><dd>{{ source.tags?.length || 0 }}</dd></div>
+          <div><dt>Dockerfile</dt><dd>{{ Object.keys(source.dockerfiles || {}).length }}</dd></div>
+        </dl>
+        <dl class="grid grid-cols-2 gap-2 text-xs tabular-nums text-muted-foreground">
+          <div><dt>创建时间</dt><dd>{{ formatDateTime(source.created_at) || '—' }}</dd></div>
+          <div><dt>更新时间</dt><dd>{{ formatDateTime(source.updated_at) || '—' }}</dd></div>
+        </dl>
+        <footer class="mt-auto flex items-center gap-1 border-t pt-3">
+          <Button variant="outline" size="sm" class="mr-auto gap-1 px-2" as="RouterLink"
+            :to="{ name: 'source-files', params: { resourceId: source.source_id } }" title="管理 Dockerfile">
+            <AppIcon name="docker" />Dockerfile
+          </Button>
+          <Button v-if="source.scope === 'team' && source.visibility !== 'team_public'"
+            variant="ghost" size="sm" class="size-8 p-0" title="成员授权" @click="openResourcePermission(source)">
+            <AppIcon name="user-shield" />
+          </Button>
+          <Button variant="ghost" size="sm" class="size-8 p-0" title="刷新分支和标签"
+            :disabled="refreshing === source.source_id" @click="refreshSource(source)">
+            <AppIcon name="sync-alt" />
+          </Button>
+          <Button variant="ghost" size="sm" class="size-8 p-0" title="编辑" @click="editSource(source)">
+            <AppIcon name="edit" />
+          </Button>
+          <Button variant="ghost" size="sm" class="size-8 p-0 text-destructive hover:text-destructive"
+            title="删除" @click="deleteSource(source)">
+            <AppIcon name="trash" />
+          </Button>
+        </footer>
+      </article>
     </div>
 
     </template>
@@ -586,6 +520,7 @@
 </template>
 
 <script setup>
+import CardDescriptionPopover from "@/components/ui/CardDescriptionPopover.vue";
 import { toastSuccess, toastError, toastInfo, toastApiError } from "@/utils/notify";
 import { showConfirm } from "@/composables/useConfirm";
 
@@ -1321,6 +1256,14 @@ async function commitDockerfile() {
 </script>
 
 <style scoped>
+.source-stats dd {
+  margin-top: .25rem;
+  font-size: .95rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground));
+}
+
 @media (max-width: 767px) {
   .data-source-dockerfile-toolbar .flex.items-end {
     width: 100%;

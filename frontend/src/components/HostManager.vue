@@ -47,11 +47,8 @@
             <Badge v-if="host.has_private_key" variant="info"><AppIcon  name="key" class="mr-1" />密钥</Badge>
             <Badge v-else-if="host.has_password">密码</Badge>
             <Badge v-else variant="warning">未配置</Badge>
+            <CardDescriptionPopover :text="host.description" />
           </div>
-          <p
-            class="min-h-0 text-sm text-muted-foreground line-clamp-2"
-            :class="{ invisible: !host.description }"
-          >{{ host.description }}</p>
         </CardHeader>
         <CardContent class="flex flex-1 flex-col space-y-3 p-4 text-sm">
           <div class="flex items-start gap-2 text-muted-foreground">
@@ -197,6 +194,7 @@ import { showConfirm } from "@/composables/useConfirm";
 import axios from "axios";
 import FormDialog from "@/components/ui/dialog/FormDialog.vue";
 import Button from "@/components/ui/button/Button.vue";
+import CardDescriptionPopover from "@/components/ui/CardDescriptionPopover.vue";
 import Input from "@/components/ui/input/Input.vue";
 import Label from "@/components/ui/label/Label.vue";
 import Badge from "@/components/ui/badge/Badge.vue";
@@ -212,6 +210,7 @@ import { useTeamStore } from "@/stores/team";
 export default {
   name:"HostManager",
   components: {
+    CardDescriptionPopover,
     FormDialog,
     Button,
     Input,

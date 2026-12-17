@@ -14,7 +14,7 @@
     </div>
 
     <template v-else>
-      <div class="mb-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+      <div class="mb-5 grid grid-cols-2 gap-3 sm:gap-4 @min-[42rem]/workspace:grid-cols-3">
         <StatCard title="任务总数" :value="stats?.totalTasks" icon="tasks" accent="blue">
           <template #footer>
             <div class="grid grid-cols-2 gap-1 text-center text-xs sm:text-sm">
@@ -45,7 +45,7 @@
           </template>
         </StatCard>
 
-        <StatCard class="col-span-2 lg:col-span-1"
+        <StatCard class="col-span-2 @min-[42rem]/workspace:col-span-1"
           title="存储使用"
           :value="formatStorage(stats?.totalStorage || 0)"
           icon="hdd"
@@ -68,7 +68,7 @@
 
       <section class="panel mb-5 px-4 py-5 sm:px-5" aria-labelledby="resource-summary">
         <h3 id="resource-summary" class="mb-4 font-semibold">团队资源</h3>
-        <dl class="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
+        <dl class="grid grid-cols-2 gap-4 @min-[34rem]/workspace:grid-cols-3 @min-[52rem]/workspace:grid-cols-5">
           <div v-for="resource in resources" :key="resource.key" class="relative min-w-0 pl-12">
             <dt class="text-sm text-muted-foreground">
               <span class="toolbar-icon absolute left-0 top-1/2 -translate-y-1/2"><AppIcon :name="resource.icon"/></span>
@@ -88,7 +88,7 @@
         </CardHeader>
         <CardContent class="p-4">
           <div v-if="systemInfo" class="space-y-4 text-sm">
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div class="grid grid-cols-1 gap-3 @min-[34rem]/workspace:grid-cols-2 @min-[62rem]/workspace:grid-cols-4">
               <InfoBlock title="Docker 状态" icon="docker" icon-class="text-sky-600">
                 <Badge :variant="systemInfo.connected ? 'success' : 'danger'">
                   {{ systemInfo.connected ?"已连接" :"未连接" }}

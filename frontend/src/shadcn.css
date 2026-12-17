@@ -108,7 +108,7 @@
 /* Title, toolbar and content follow the tallest sibling section in each row. */
 .resource-card { min-width: 0; }
 @supports (grid-template-rows: subgrid) {
-  .resource-card, .resource-card-head, .source-body {
+  .resource-card, .resource-card-head {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: subgrid;
@@ -117,6 +117,4 @@
   .resource-card { grid-row: span 3; }
   .resource-card-head { grid-row: span 2; }
   .resource-card-head > :last-child { align-self: end; margin-top: .5rem; }
-  .source-card { grid-row: span 6; }
-  .source-body { grid-row: span 4; }
 }

@@ -105,8 +105,8 @@
                   <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground"><AppIcon  name="server" class="me-1" />SSH</span>
                   <span v-if="host.has_private_key" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-50 text-sky-800"><AppIcon  name="key" class="me-1" />密钥</span>
                   <span v-else-if="host.has_password" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground"><AppIcon  name="lock" class="me-1" />密码</span>
+                  <CardDescriptionPopover :text="host.description" />
                 </div>
-                <p class="host-card__desc" :class="{ 'host-card__desc--empty': !host.description }">{{ host.description }}</p>
               </div>
               <div class="host-card__body">
                 <div class="host-card__body-main">
@@ -160,8 +160,8 @@
                   <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ms-1" :class="getStatusBadgeClass(host.status)">
                     <AppIcon :name="getStatusIcon(host.status)" :spin="host.status === 'connecting'" /> {{ getStatusText(host.status) }}
                   </span>
+                  <CardDescriptionPopover :text="host.description" />
                 </div>
-                <p class="host-card__desc" :class="{ 'host-card__desc--empty': !host.description }">{{ host.description }}</p>
               </div>
               <div class="host-card__body">
                 <div class="host-card__body-main">
@@ -204,7 +204,7 @@
             <p class="mb-0">当前团队暂无 {{ filterType === 'portainer' ? 'Portainer' : 'Agent' }} 主机</p>
           </div>
           <div v-else class="host-cards-grid">
-            <div v-for="host in filteredHosts" :key="host.host_id">
+            <div v-for="host in filteredHosts" :key="host.host_id" class="host-entry">
               <div class="host-card panel">
                 <div class="host-card__header">
                   <div class="host-card__headline">
@@ -241,8 +241,8 @@
                     <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ms-1" :class="getStatusBadgeClass(host.status)">
                       <AppIcon :name="getStatusIcon(host.status)" :spin="host.status === 'connecting'" /> {{ getStatusText(host.status) }}
                     </span>
+                    <CardDescriptionPopover :text="host.description" />
                   </div>
-                  <p class="host-card__desc" :class="{ 'host-card__desc--empty': !host.description }">{{ host.description }}</p>
                 </div>
                 <div class="host-card__body">
                   <div class="host-card__body-main">
@@ -1026,6 +1026,7 @@ import { toastSuccess, toastError, toastInfo, toastApiError } from "@/utils/noti
 import { showConfirm } from "@/composables/useConfirm";
 
 import Button from "@/components/ui/button/Button.vue";
+import CardDescriptionPopover from "@/components/ui/CardDescriptionPopover.vue";
 import FormDialog from "@/components/ui/dialog/FormDialog.vue";
 import axios from 'axios';
 import HostManager from './HostManager.vue';
@@ -1033,7 +1034,8 @@ import { copyToClipboard as doCopy } from '../utils/clipboard.js';
 
 export default {
   name: 'AgentHostManager',
-  components: { Badge,
+  components: {
+    CardDescriptionPopover, Badge,
     HostManager,
     Button,
     FormDialog,

@@ -177,32 +177,17 @@
 }
 
 .host-card__meta--empty {
-  min-height: 0;
+  min-height: 1.25rem;
   visibility: hidden;
 }
 
 .host-card__badges {
+  min-height: 1.75rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
   margin-bottom: 0.375rem;
-}
-
-.host-card__desc {
-  margin: 0;
-  font-size: 0.875rem;
-  color: hsl(var(--muted-foreground));
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-}
-
-.host-card__desc--empty {
-  display: none;
 }
 
 .host-card__body {

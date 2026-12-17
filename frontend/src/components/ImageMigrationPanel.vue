@@ -43,11 +43,11 @@
     />
 
     <template v-else>
-      <div class="grid gap-4 [overflow-wrap:anywhere] @min-[49rem]/workspace:grid-cols-2 @min-[76rem]/workspace:grid-cols-3">
+      <div class="migration-list grid gap-4 [overflow-wrap:anywhere] @min-[49rem]/workspace:grid-cols-2 @min-[76rem]/workspace:grid-cols-3">
         <div
           v-for="task in tasks"
           :key="task.task_id"
-          class="panel flex min-w-0 flex-col p-4"
+          class="panel migration-card flex min-w-0 flex-col p-4"
         >
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0 flex-1 font-medium text-foreground">
@@ -70,17 +70,6 @@
             <dd><code class="break-all text-xs text-foreground">{{ task.source_image }}</code></dd>
             <dt class="text-muted-foreground">目标</dt>
             <dd><code class="break-all text-xs text-foreground">{{ task.target_image }}</code></dd>
-            <template v-if="task.approval_request_id">
-              <dt class="text-muted-foreground">审核</dt>
-              <dd>
-                <Badge :variant="approvalStatusVariant(task.approval_status)">
-                  {{ approvalTypeLabel(task.approval_request_type) }} · {{ approvalStatusLabel(task.approval_status) }}
-                </Badge>
-                <span v-if="task.approval_review_note" class="ml-1 text-muted-foreground">
-                  {{ task.approval_review_note }}
-                </span>
-              </dd>
-            </template>
             <dt class="text-muted-foreground">创建人</dt>
             <dd>{{ taskCreatorLabel(task) }}</dd>
             <dt class="text-muted-foreground">定时</dt>
@@ -98,6 +87,17 @@
               <span v-if="task.last_run_status === 'completed'" class="text-emerald-700"> 成功</span>
               <span v-else-if="task.last_run_status === 'failed'" class="text-destructive"> 失败</span>
             </dd>
+            <template v-if="task.approval_request_id">
+              <dt class="text-muted-foreground">审核</dt>
+              <dd>
+                <Badge :variant="approvalStatusVariant(task.approval_status)">
+                  {{ approvalTypeLabel(task.approval_request_type) }} · {{ approvalStatusLabel(task.approval_status) }}
+                </Badge>
+                <span v-if="task.approval_review_note" class="ml-1 text-muted-foreground">
+                  {{ task.approval_review_note }}
+                </span>
+              </dd>
+            </template>
           </dl>
           <p
             v-if="task.error && task.status === 'failed'"
@@ -105,7 +105,7 @@
           >
             {{ task.error }}
           </p>
-          <div class="flex flex-wrap gap-2 border-t border-border pt-3">
+          <div class="migration-actions flex flex-wrap gap-2 border-t border-border pt-3">
             <Button
               size="sm"
               variant="outline"
@@ -1239,3 +1239,21 @@ onUnmounted(() => {
   window.removeEventListener("team-context-changed", onTeamChanged);
 });
 </script>
+
+<style scoped>
+/* Title, six detail rows (approval is optional), error and actions. */
+@supports (grid-template-rows: subgrid) {
+  .migration-list { row-gap: 0; }
+  .migration-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: subgrid;
+    grid-row: span 9;
+    row-gap: 0;
+    margin-bottom: 1rem;
+  }
+  .migration-card dl { grid-row: span 6; grid-template-rows: subgrid; row-gap: 0; }
+  .migration-card dl > :nth-child(n + 3) { margin-top: .5rem; }
+  .migration-actions { grid-row: 9; align-self: end; }
+}
+</style>

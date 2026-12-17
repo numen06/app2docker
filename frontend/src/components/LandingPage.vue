@@ -83,7 +83,7 @@ const query = ref('')
           <UiTabs v-model="choice" :items="scenarios" class="max-w-full"/>
         </div>
         <div :key="choice" class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-live="polite">
-          <article v-for="([icon,title,body],idx) in current.steps" :key="title" class="panel p-5 sm:p-6">
+          <article v-for="([icon,title,body],idx) in current.steps" :key="title" class="panel p-5 sm:p-6 supports-[grid-template-rows:subgrid]:grid supports-[grid-template-rows:subgrid]:row-span-3 grid-rows-subgrid gap-y-0">
             <div class="mb-5 flex items-center justify-between">
               <span class="rounded-xl bg-primary/10 p-3 text-primary"><component :is="icon" class="size-6"/></span>
               <span class="font-mono text-sm tracking-widest text-slate-400">0{{ idx + 1 }}</span>
@@ -108,7 +108,7 @@ const query = ref('')
             <RouterLink to="/support" class="mt-5 inline-flex items-center gap-1 text-sm font-medium">浏览全部文档 <ArrowUpRight class="size-4"/></RouterLink>
           </div>
           <div class="grid gap-3 sm:grid-cols-2">
-            <RouterLink v-for="[icon,title,desc,slug] in topics" :key="slug" :to="'/support/'+slug" class="panel p-5 transition-colors hover:border-blue-300 hover:no-underline hover:shadow-sm">
+            <RouterLink v-for="[icon,title,desc,slug] in topics" :key="slug" :to="'/support/'+slug" class="panel p-5 supports-[grid-template-rows:subgrid]:grid supports-[grid-template-rows:subgrid]:row-span-2 grid-rows-subgrid gap-y-0 transition-colors hover:border-blue-300 hover:no-underline hover:shadow-sm">
               <span class="flex items-center gap-2 font-semibold"><component :is="icon" class="size-5 text-primary"/>{{ title }}</span>
               <p class="mt-2 text-sm leading-6 text-slate-600">{{ desc }}</p>
             </RouterLink>

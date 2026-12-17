@@ -17,7 +17,7 @@
       <div
         v-for="user in users"
         :key="user.user_id"
-        class="panel p-3"
+        class="panel flex min-w-0 flex-col gap-1 p-3 [overflow-wrap:anywhere]"
       >
         <div class="min-w-0">
           <div class="font-medium text-foreground">{{ user.username }}</div>
@@ -30,7 +30,7 @@
           </div>
           <p class="mt-1 text-xs text-muted-foreground">{{ formatDate(user.created_at) }}</p>
         </div>
-        <div class="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
+        <div class="mt-auto flex flex-wrap gap-2 border-t border-border pt-3">
           <Button variant="outline" size="sm" title="编辑" @click="editUser(user)">
             <AppIcon  name="edit" />
           </Button>

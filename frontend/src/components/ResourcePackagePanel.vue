@@ -25,7 +25,7 @@
         <div
           v-for="pkg in packages"
           :key="`mobile-${pkg.package_id}`"
-          class="panel p-3"
+          class="panel flex min-w-0 flex-col gap-1 p-3 [overflow-wrap:anywhere]"
         >
           <div class="min-w-0">
             <div class="font-medium text-foreground">
@@ -44,7 +44,7 @@
               <dd>{{ formatTime(pkg.created_at) }}</dd>
             </dl>
           </div>
-          <div class="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
+          <div class="mt-auto flex flex-wrap gap-2 border-t border-border pt-3">
             <Button
               v-if="isTextFile(pkg.name)"
               variant="outline"

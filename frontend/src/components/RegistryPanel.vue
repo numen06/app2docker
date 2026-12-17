@@ -44,11 +44,11 @@
       >
         <CardHeader class="resource-card-head border-b border-border p-4">
           <div class="flex items-start justify-between gap-2">
-            <CardTitle class="text-base">{{ registry.name }}</CardTitle>
+            <CardTitle class="min-w-0 truncate text-base" :title="registry.name">{{ registry.name }}</CardTitle>
             <Badge v-if="registry.active" class="shrink-0" variant="info">激活</Badge>
           </div>
           <div class="flex flex-wrap gap-1">
-            <Button variant="outline" size="sm" class="flex-1" @click="editRegistry(index)">
+            <Button variant="outline" size="sm" class="flex-1" title="编辑" @click="editRegistry(index)">
               <AppIcon  name="edit" />
             </Button>
             <Button
@@ -56,7 +56,7 @@
               size="sm"
               class="flex-1"
               :disabled="testingRegistry === index"
-              @click="testRegistryLogin(index)"
+              title="测试连接" @click="testRegistryLogin(index)"
             >
               <AppIcon name="vial" />
             </Button>
@@ -73,7 +73,7 @@
               variant="destructive"
               size="sm"
               class="flex-1"
-              @click="removeRegistry(registry)"
+              title="删除" @click="removeRegistry(registry)"
             >
               <AppIcon  name="trash" />
             </Button>
@@ -86,9 +86,9 @@
               registry.registry
             }}</code>
           </div>
-          <div v-if="registry.registry_prefix" class="flex gap-2 text-muted-foreground">
+          <div class="flex min-w-0 gap-2 text-muted-foreground">
             <AppIcon  name="tag" class="mt-0.5 w-4 shrink-0 text-muted-foreground" />
-            <span>前缀：{{ registry.registry_prefix }}</span>
+            <span class="truncate" :title="registry.registry_prefix">前缀：{{ registry.registry_prefix || "—" }}</span>
           </div>
           <div class="flex gap-2 text-muted-foreground">
             <AppIcon  name="shield-alt" class="mt-0.5 w-4 shrink-0 text-muted-foreground" />
@@ -105,7 +105,7 @@
             class="flex gap-2 text-muted-foreground"
           >
             <AppIcon  name="user" class="mt-0.5 w-4 shrink-0 text-muted-foreground" />
-            <span>账号：{{ registry.username ||"未设置" }}</span>
+            <span class="truncate" :title="registry.username">账号：{{ registry.username ||"未设置" }}</span>
           </div>
           <div
             v-if="registry.username || registry.has_password"
