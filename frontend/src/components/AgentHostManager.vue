@@ -781,7 +781,7 @@
 
                 v-model="agentImage"
                 @change="loadDeployCommand"
-                placeholder="local/app2docker-agent:3.1.1"
+                placeholder="local/app2docker-agent:3.1.2"
               />
             </div>
             <div v-if="deployCommand" class="mb-3">
@@ -975,7 +975,7 @@
 
                 v-model="agentImage"
                 @change="loadSecretDeployCommand"
-                placeholder="local/app2docker-agent:3.1.1"
+                placeholder="local/app2docker-agent:3.1.2"
               />
             </div>
             <div class="mb-3">
@@ -1058,7 +1058,7 @@ export default {
       selectedHost: null,
       saving: false,
       deployType: 'compose',
-      agentImage: 'local/app2docker-agent:3.1.1',
+      agentImage: 'local/app2docker-agent:3.1.2',
       deployCommand: null,
       deployComposeContent: null,
       loadingDeployCommand: false,
