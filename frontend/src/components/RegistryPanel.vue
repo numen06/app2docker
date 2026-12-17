@@ -35,7 +35,7 @@
       icon="box"
     />
 
-    <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div v-else class="grid grid-cols-1 gap-4 [overflow-wrap:anywhere] @min-[49rem]/workspace:grid-cols-2 @min-[76rem]/workspace:grid-cols-3">
       <Card
         v-for="(registry, index) in registries"
         :key="registry.registry_id || index"

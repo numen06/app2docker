@@ -88,7 +88,7 @@
     </div>
     <EmptyState v-else-if="pipelines.length === 0" class="panel" icon="project-diagram"
       :message="hasActiveFilters ? '暂无符合筛选条件的流水线' : '暂无流水线配置'" />
-    <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div v-else class="grid grid-cols-1 gap-4 [overflow-wrap:anywhere] @min-[49rem]/workspace:grid-cols-2 @min-[76rem]/workspace:grid-cols-3">
       <div
         v-for="pipeline in pipelines"
         :key="pipeline.pipeline_id"

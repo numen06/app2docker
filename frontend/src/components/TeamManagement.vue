@@ -13,7 +13,7 @@
       </template>
     </PageToolbar>
 
-    <div class="space-y-3 md:hidden">
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,23rem),1fr))] gap-3 [overflow-wrap:anywhere] @min-[56rem]/workspace:hidden">
       <EmptyState v-if="teams.length === 0" message="暂无团队" />
       <div
         v-for="team in teams"
@@ -46,7 +46,7 @@
       </div>
     </div>
 
-    <div class="hidden md:block">
+    <div class="hidden [overflow-wrap:anywhere] @min-[56rem]/workspace:block">
       <Table min-width-class="min-w-[48rem]">
         <TableHeader>
           <TableRow>

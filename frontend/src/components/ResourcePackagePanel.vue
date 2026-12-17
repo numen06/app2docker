@@ -21,7 +21,7 @@
     />
 
     <template v-else>
-      <div class="space-y-3 md:hidden">
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,23rem),1fr))] gap-3 [overflow-wrap:anywhere] @min-[52rem]/workspace:hidden">
         <div
           v-for="pkg in packages"
           :key="`mobile-${pkg.package_id}`"
@@ -69,15 +69,15 @@
         </div>
       </div>
 
-      <div class="hidden md:block">
-        <Table min-width-class="min-w-[44rem]">
+      <div class="hidden [overflow-wrap:anywhere] @min-[52rem]/workspace:block">
+        <Table min-width-class="table-fixed">
           <TableHeader>
             <TableRow>
-              <TableHead>名称</TableHead>
+              <TableHead class="w-[23%]">名称</TableHead>
               <TableHead>描述</TableHead>
-              <TableHead>文件大小</TableHead>
-              <TableHead>上传时间</TableHead>
-              <TableHead class="text-end">操作</TableHead>
+              <TableHead class="w-28">文件大小</TableHead>
+              <TableHead class="w-44">上传时间</TableHead>
+              <TableHead class="w-44 text-end">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -91,7 +91,7 @@
                  name="folder-open" class="ml-1 text-sky-600" />
               </TableCell>
               <TableCell class="text-muted-foreground">{{ pkg.description ||"无描述" }}</TableCell>
-              <TableCell>{{ formatBytes(pkg.size) }}</TableCell>
+              <TableCell class="whitespace-nowrap">{{ formatBytes(pkg.size) }}</TableCell>
               <TableCell class="text-muted-foreground">{{ formatTime(pkg.created_at) }}</TableCell>
               <TableCell class="text-end">
                 <div class="flex justify-end gap-1">

@@ -1,5 +1,6 @@
 <template>
   <div
+    :class="{ 'responsive-list': responsive }"
     class="panel w-full max-w-full overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]"
   >
     <table :class="['w-full caption-bottom text-sm tabular-nums', minWidthClass]">
@@ -10,7 +11,33 @@
 
 <script setup>
 defineProps({
+  responsive: Boolean,
   /** Tailwind min-width class, e.g. min-w-[48rem] for wide tables */
   minWidthClass: { type: String, default:"min-w-[36rem]" },
 });
 </script>
+
+<style scoped>
+/* Let each list assign named areas to the cells of its compact cards. */
+@container workspace (width < 56rem) {
+  .responsive-list { background: transparent; border: 0; box-shadow: none; }
+  .responsive-list :deep(table), .responsive-list :deep(tbody) { display: block; }
+  .responsive-list :deep(thead) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .responsive-list :deep(tbody) {
+    display: grid;
+    gap: .875rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+  }
+  .responsive-list :deep(tbody tr) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .625rem;
+    align-items: start;
+    padding: 1rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius-xl);
+    background: hsl(var(--card));
+  }
+  .responsive-list :deep(td) { padding: 0; min-width: 0; }
+}
+</style>

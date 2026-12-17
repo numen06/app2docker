@@ -69,7 +69,7 @@
     />
 
     <template v-else-if="!error && logs.length > 0">
-      <div class="space-y-3 md:hidden">
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,23rem),1fr))] gap-3 [overflow-wrap:anywhere] @min-[48rem]/workspace:hidden">
         <div
           v-for="(log, index) in logs"
           :key="logKey(log, index)"
@@ -89,14 +89,14 @@
         </div>
       </div>
 
-      <div class="hidden md:block min-w-0">
-        <Table min-width-class="min-w-[44rem]">
+      <div class="hidden [overflow-wrap:anywhere] @min-[48rem]/workspace:block min-w-0">
+        <Table min-width-class="table-fixed">
           <TableHeader>
             <TableRow>
-              <TableHead class="whitespace-nowrap">时间</TableHead>
-              <TableHead class="whitespace-nowrap">用户名</TableHead>
-              <TableHead class="whitespace-nowrap">操作</TableHead>
-              <TableHead class="min-w-[12rem]">详情</TableHead>
+              <TableHead class="w-44">时间</TableHead>
+              <TableHead class="w-32">用户名</TableHead>
+              <TableHead class="w-40">操作</TableHead>
+              <TableHead class="min-w-0">详情</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -104,18 +104,18 @@
               <TableCell class="whitespace-nowrap text-sm text-muted-foreground">{{
                 formatTime(log.timestamp)
               }}</TableCell>
-              <TableCell class="whitespace-nowrap">
+              <TableCell>
                 <code class="rounded bg-muted px-1.5 py-0.5 text-xs text-foreground">{{
                   log.username
                 }}</code>
               </TableCell>
-              <TableCell class="whitespace-nowrap">
+              <TableCell>
                 <Badge variant="info">{{ getOperationLogLabel(log.operation) }}</Badge>
               </TableCell>
               <TableCell class="min-w-0 text-sm text-muted-foreground">
                 <pre
                   v-if="log.details && Object.keys(log.details).length > 0"
-                  class="max-h-24 overflow-auto break-words rounded bg-muted/50 px-1.5 py-0.5 font-mono text-xs whitespace-pre-wrap"
+                  class="max-h-24 overflow-auto [overflow-wrap:anywhere] rounded bg-muted/50 px-1.5 py-0.5 font-mono text-xs whitespace-pre-wrap"
                   :title="formatDetails(log.details)"
                 >{{ formatDetails(log.details) }}</pre>
                 <span v-else>—</span>

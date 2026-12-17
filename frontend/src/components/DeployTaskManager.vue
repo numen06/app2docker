@@ -5,26 +5,28 @@
     <template v-else>
     <PageToolbar title="部署配置管理" icon="rocket">
       <template #actions>
-        <Button variant="outline" size="sm" @click="showImportModal = true">
-          <AppIcon  name="file-import" class="mr-1" />
-          <span class="hidden sm:inline">导入配置</span>
-          <span class="sm:hidden">导入</span>
-        </Button>
-        <Button size="sm" @click="openSimpleCreateModal('standard')">
-          <AppIcon  name="plus" class="mr-1" />
-          <span class="hidden sm:inline">新建 SSH/Agent 部署</span>
-          <span class="sm:hidden">SSH/Agent</span>
-        </Button>
-        <Button variant="outline" size="sm" @click="openSimpleCreateModal('portainer')">
-          <AppIcon  name="cubes" class="mr-1" />
-          <span class="hidden sm:inline">新建 Portainer 部署</span>
-          <span class="sm:hidden">Portainer</span>
-        </Button>
-        <Button variant="secondary" size="sm" @click="showCreateModal = true">
-          <AppIcon  name="code" class="mr-1" />
-          <span class="hidden sm:inline">YAML创建</span>
-          <span class="sm:hidden">YAML</span>
-        </Button>
+        <div class="grid grid-cols-2 gap-2 @min-[43rem]/workspace:flex">
+          <Button variant="outline" size="sm" @click="showImportModal = true">
+            <AppIcon  name="file-import" class="mr-1" />
+            <span class="hidden @min-[43rem]/workspace:inline">导入配置</span>
+            <span class="@min-[43rem]/workspace:hidden">导入</span>
+          </Button>
+          <Button size="sm" @click="openSimpleCreateModal('standard')">
+            <AppIcon  name="plus" class="mr-1" />
+            <span class="hidden @min-[43rem]/workspace:inline">新建 SSH/Agent 部署</span>
+            <span class="@min-[43rem]/workspace:hidden">SSH/Agent</span>
+          </Button>
+          <Button variant="outline" size="sm" @click="openSimpleCreateModal('portainer')">
+            <AppIcon  name="cubes" class="mr-1" />
+            <span class="hidden @min-[43rem]/workspace:inline">新建 Portainer 部署</span>
+            <span class="@min-[43rem]/workspace:hidden">Portainer</span>
+          </Button>
+          <Button variant="secondary" size="sm" @click="showCreateModal = true">
+            <AppIcon  name="code" class="mr-1" />
+            <span class="hidden @min-[43rem]/workspace:inline">YAML创建</span>
+            <span class="@min-[43rem]/workspace:hidden">YAML</span>
+          </Button>
+        </div>
       </template>
     </PageToolbar>
 
@@ -45,156 +47,69 @@
 
     <EmptyState v-else-if="filteredTasks.length === 0" message="暂无符合筛选条件的部署配置" />
 
-    <div v-else>
-      <div class="space-y-3 md:hidden">
-        <div
-          v-for="task in filteredTasks"
-          :key="`mobile-${task.task_id}`"
-          class="panel p-3"
-        >
-          <div class="flex flex-wrap items-start justify-between gap-2">
-            <div class="min-w-0 flex-1">
-              <div class="font-medium text-foreground">
-                {{ task.app_name || task.config?.app?.name ||"-" }}
-              </div>
-              <code class="mt-1 inline-block rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-                {{ task.task_id.substring(0, 8) }}
-              </code>
-            </div>
-            <Badge variant="info" class="shrink-0">
-              <AppIcon  name="play-circle" class="mr-1" />{{ task.execution_count || 0 }} 次
-            </Badge>
-          </div>
-          <div class="mt-2 flex flex-wrap gap-1">
-            <Badge
-              v-for="(target, idx) in task.config?.targets || []"
-              :key="idx"
-              variant="default"
-            >
-              {{ target.name || target.host_name ||"-" }}
-            </Badge>
-          </div>
-          <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <dt>创建</dt>
-            <dd>{{ formatTime(task.created_at) }}</dd>
-            <dt>最后触发</dt>
-            <dd>
-              {{ formatTime(task.last_executed_at) ||"—" }}
-              <span v-if="task.status?.trigger_source" class="ml-1 text-muted-foreground">
-                <span v-if="task.status.trigger_source === 'webhook'">Webhook</span>
-                <span v-else-if="task.status.trigger_source === 'manual'">手动</span>
-                <span v-else-if="task.status.trigger_source === 'cron'">定时</span>
-                <span v-else>{{ task.status.trigger_source }}</span>
-              </span>
-            </dd>
-          </dl>
-          <div class="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
-            <Button variant="outline" size="sm" as="RouterLink" :to="deployConfigLocation(task.task_id)" title="查看详情">
-              <AppIcon  name="eye" />
-            </Button>
-            <Button variant="outline" size="sm" @click="executeTask(task)" title="触发部署">
-              <AppIcon  name="play" />
-              <span class="ml-1">触发</span>
-            </Button>
-            <Button
-              v-if="allowHistory && task.execution_count > 0"
-              variant="outline"
-              size="sm"
-              as="RouterLink" :to="deployConfigLocation(task.task_id, 'history')"
-              title="执行历史"
-            >
-              <AppIcon  name="history" />
-            </Button>
-            <Button
-              v-if="task.webhook_token"
-              variant="outline"
-              size="sm"
-              @click="showWebhookUrl(task)"
-              title="Webhook"
-            >
-              <AppIcon  name="link" />
-            </Button>
-            <Button variant="outline" size="sm" @click="editTask(task)" title="编辑">
-              <AppIcon  name="edit" />
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              title="成员授权"
-              @click="openResourcePermission(task)"
-            >
-              <AppIcon  name="user-shield" />
-            </Button>
-            <Button variant="outline" size="sm" @click="copyTask(task)" title="复制">
-              <AppIcon  name="copy" />
-            </Button>
-            <Button variant="destructive" size="sm" @click="deleteTask(task)" title="删除">
-              <AppIcon  name="trash" />
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      <div class="hidden md:block">
-        <Table min-width-class="min-w-[48rem]">
-          <TableHeader>
+    <Table v-else responsive class="deploy-list" min-width-class="table-fixed [overflow-wrap:anywhere]">
+      <TableHeader>
         <TableRow>
-          <TableHead class="w-[8%]">配置ID</TableHead>
-          <TableHead class="w-[12%]">应用名称</TableHead>
-          <TableHead class="w-[10%]">目标主机</TableHead>
-          <TableHead class="w-[8%]">触发次数</TableHead>
-          <TableHead class="w-[12%]">创建时间</TableHead>
-          <TableHead class="w-[12%]">最后触发</TableHead>
-          <TableHead class="w-[38%]">操作</TableHead>
+          <TableHead>应用 / 配置 ID</TableHead>
+          <TableHead class="w-[19%]">目标主机</TableHead>
+          <TableHead class="w-28">触发次数</TableHead>
+          <TableHead class="w-52">最后触发 / 创建时间</TableHead>
+          <TableHead class="w-52 text-end">操作</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         <TableRow v-for="task in filteredTasks" :key="task.task_id">
-          <TableCell>
-            <code class="rounded bg-muted px-1.5 py-0.5 text-xs">{{ task.task_id.substring(0, 8) }}</code>
+          <TableCell class="deploy-name">
+            <div class="font-semibold">{{ task.app_name || task.config?.app?.name || "—" }}</div>
+            <code class="mt-1 inline-block rounded bg-muted px-1.5 py-0.5 text-xs">{{ task.task_id.substring(0, 8) }}</code>
           </TableCell>
-          <TableCell>{{ task.app_name || task.config?.app?.name ||"-" }}</TableCell>
-          <TableCell>
-            <Badge v-for="(target, idx) in task.config?.targets || []" :key="idx" variant="default" class="mr-1">
-              {{ target.name || target.host_name ||"-" }}
-            </Badge>
-          </TableCell>
-          <TableCell>
-            <Badge variant="info" class="mr-1">
-              <AppIcon  name="play-circle" class="mr-1" />{{ task.execution_count || 0 }}
-            </Badge>
-            <Button v-if="allowHistory && task.execution_count > 0" variant="ghost" size="sm" class="h-auto p-0 text-xs" as="RouterLink" :to="deployConfigLocation(task.task_id, 'history')" title="查看执行历史">
-              <AppIcon  name="external-link-alt" />
-            </Button>
-          </TableCell>
-          <TableCell class="whitespace-nowrap text-sm text-muted-foreground">{{ formatTime(task.created_at) }}</TableCell>
-          <TableCell>
-            <div class="flex flex-col">
-              <span class="text-sm">{{ formatTime(task.last_executed_at) ||"-" }}</span>
-              <span v-if="task.status?.trigger_source" class="text-xs text-muted-foreground">
-                <span v-if="task.status.trigger_source === 'webhook'"><AppIcon  name="link" class="text-green-600 mr-1" /> Webhook</span>
-                <span v-else-if="task.status.trigger_source === 'manual'"><AppIcon  name="user" class="text-primary mr-1" /> 手动</span>
-                <span v-else-if="task.status.trigger_source === 'cron'"><AppIcon  name="clock" class="text-amber-600 mr-1" /> 定时</span>
-                <span v-else><AppIcon  name="question-circle" class="text-muted-foreground mr-1" />{{ task.status.trigger_source }}</span>
-              </span>
+          <TableCell class="deploy-targets">
+            <div class="flex flex-wrap gap-1">
+              <Badge v-for="(target, idx) in task.config?.targets || []" :key="idx" variant="default">
+                {{ target.name || target.host_name || "—" }}
+              </Badge>
+              <span v-if="!task.config?.targets?.length" class="text-muted-foreground">—</span>
             </div>
           </TableCell>
-          <TableCell>
-            <div class="flex flex-wrap gap-1">
-              <Button variant="outline" size="sm" as="RouterLink" :to="deployConfigLocation(task.task_id)" title="查看详情"><AppIcon  name="eye" /></Button>
-              <Button variant="outline" size="sm" @click="executeTask(task)" title="触发部署（将创建新任务）"><AppIcon  name="play" /> 触发</Button>
-              <Button v-if="task.webhook_token" variant="outline" size="sm" @click="showWebhookUrl(task)" title="查看 Webhook URL"><AppIcon  name="link" /></Button>
-              <Button variant="outline" size="sm" @click="editTask(task)" title="编辑配置"><AppIcon  name="edit" /></Button>
-              <Button variant="outline" size="sm" title="成员授权" @click="openResourcePermission(task)"><AppIcon  name="user-shield" /></Button>
-              <Button variant="outline" size="sm" @click="copyTask(task)" title="复制配置"><AppIcon  name="copy" /></Button>
-              <Button variant="destructive" size="sm" @click="deleteTask(task)" title="删除配置"><AppIcon  name="trash" /></Button>
+          <TableCell class="deploy-count">
+            <div class="flex items-center gap-1">
+              <Badge variant="info">{{ task.execution_count || 0 }} 次</Badge>
+              <Button v-if="allowHistory && task.execution_count > 0" variant="ghost" size="sm" class="px-1.5"
+                as="RouterLink" :to="deployConfigLocation(task.task_id, 'history')" title="查看执行历史" aria-label="查看执行历史">
+                <AppIcon name="history" />
+              </Button>
+            </div>
+          </TableCell>
+          <TableCell class="deploy-time text-xs">
+            <div>
+              <span class="mr-2 @min-[56rem]/workspace:hidden">最后触发</span>{{ formatTime(task.last_executed_at) || "—" }}
+              <span v-if="task.status?.trigger_source" class="ml-1 text-muted-foreground">
+                {{ { webhook: 'Webhook', manual: '手动', cron: '定时' }[task.status.trigger_source] || task.status.trigger_source }}
+              </span>
+            </div>
+            <div class="mt-1 text-muted-foreground">创建于 {{ formatTime(task.created_at) }}</div>
+          </TableCell>
+          <TableCell class="deploy-actions">
+            <div class="flex items-center justify-end gap-2">
+              <Button variant="outline" size="sm" as="RouterLink" :to="deployConfigLocation(task.task_id)" title="查看详情">详情</Button>
+              <Button variant="outline" size="sm" @click="executeTask(task)" title="触发部署（将创建新任务）"><AppIcon name="play" />触发</Button>
+              <UiDropdown>
+                <template #trigger>
+                  <Button variant="ghost" size="sm" class="px-2" aria-label="更多部署操作" title="更多操作">
+                    <AppIcon name="ellipsis-v" />
+                  </Button>
+                </template>
+                <UiMenuItem v-if="task.webhook_token" @select="showWebhookUrl(task)"><AppIcon name="link" />查看 Webhook URL</UiMenuItem>
+                <UiMenuItem @select="editTask(task)"><AppIcon name="edit" />编辑配置</UiMenuItem>
+                <UiMenuItem @select="openResourcePermission(task)"><AppIcon name="user-shield" />成员授权</UiMenuItem>
+                <UiMenuItem @select="copyTask(task)"><AppIcon name="copy" />复制配置</UiMenuItem>
+                <UiMenuItem class="border-t text-destructive" @select="deleteTask(task)"><AppIcon name="trash" />删除配置</UiMenuItem>
+              </UiDropdown>
             </div>
           </TableCell>
         </TableRow>
       </TableBody>
-        </Table>
-      </div>
-    </div>
+    </Table>
 
     <PaginationBar
       v-if="!loading && totalTasks > pageSize"
@@ -4097,4 +4012,14 @@ export default {
 </script>
 
 <style scoped>
+@container workspace (width < 56rem) {
+  .deploy-list :deep(tbody tr) {
+    grid-template-areas: "name count" "hosts hosts" "time time" "actions actions";
+  }
+  .deploy-name { grid-area: name; }
+  .deploy-count { grid-area: count; }
+  .deploy-targets { grid-area: hosts; }
+  .deploy-time { grid-area: time; }
+  .deploy-list :deep(.deploy-actions) { grid-area: actions; border-top: 1px solid hsl(var(--border)); padding-top: .75rem; }
+}
 </style>

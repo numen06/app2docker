@@ -21,7 +21,7 @@
     />
 
     <template v-else>
-      <div class="space-y-3 md:hidden">
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,23rem),1fr))] gap-3 [overflow-wrap:anywhere] @min-[54rem]/workspace:hidden">
         <div
           v-for="tpl in templates"
           :key="`mobile-${tpl.name}`"
@@ -82,7 +82,7 @@
         </div>
       </div>
 
-      <div class="hidden md:block">
+      <div class="hidden [overflow-wrap:anywhere] @min-[54rem]/workspace:block">
         <Table min-width-class="min-w-[48rem]">
           <TableHeader>
             <TableRow>

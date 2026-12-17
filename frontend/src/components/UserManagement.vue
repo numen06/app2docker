@@ -13,7 +13,7 @@
       </template>
     </PageToolbar>
 
-    <div class="space-y-3 md:hidden">
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,23rem),1fr))] gap-3 [overflow-wrap:anywhere] @min-[58rem]/workspace:hidden">
       <div
         v-for="user in users"
         :key="user.user_id"
@@ -68,7 +68,7 @@
       </div>
     </div>
 
-    <div class="hidden md:block">
+    <div class="hidden [overflow-wrap:anywhere] @min-[58rem]/workspace:block">
       <Table min-width-class="min-w-[52rem]">
         <TableHeader>
           <TableRow>

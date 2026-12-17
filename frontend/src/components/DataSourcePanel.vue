@@ -32,7 +32,7 @@
     >
       <p class="mt-2 text-xs text-muted-foreground">在镜像构建或流水线中验证 Git 仓库时可保存为数据源</p>
     </EmptyState>
-    <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div v-else class="grid grid-cols-1 gap-4 [overflow-wrap:anywhere] @min-[49rem]/workspace:grid-cols-2 @min-[76rem]/workspace:grid-cols-3">
       <div v-for="source in sources" :key="source.source_id">
         <div class="panel h-full">
           <div class="rounded-t-xl border-b border-border bg-card px-4 py-3">

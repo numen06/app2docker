@@ -43,11 +43,11 @@
     />
 
     <template v-else>
-      <div class="space-y-3 md:hidden">
+      <div class="grid gap-4 [overflow-wrap:anywhere] @min-[49rem]/workspace:grid-cols-2 @min-[76rem]/workspace:grid-cols-3">
         <div
           v-for="task in tasks"
-          :key="`mobile-${task.task_id}`"
-          class="panel p-3"
+          :key="task.task_id"
+          class="panel flex min-w-0 flex-col p-4"
         >
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0 flex-1 font-medium text-foreground">
@@ -65,16 +65,16 @@
             <Badge v-else-if="task.status === 'stopped'" variant="warning" class="shrink-0">已停止</Badge>
             <Badge v-else class="shrink-0">{{ task.status }}</Badge>
           </div>
-          <dl class="mt-2 grid grid-cols-[4.5rem_1fr] gap-x-2 gap-y-1.5 text-xs text-muted-foreground">
+          <dl class="my-4 grid flex-1 content-start grid-cols-[4rem_minmax(0,1fr)] gap-x-2 gap-y-2 text-sm text-muted-foreground">
             <dt class="text-muted-foreground">源镜像</dt>
-            <dd><code class="break-all text-foreground">{{ task.source_image }}</code></dd>
+            <dd><code class="break-all text-xs text-foreground">{{ task.source_image }}</code></dd>
             <dt class="text-muted-foreground">目标</dt>
-            <dd><code class="break-all text-foreground">{{ task.target_image }}</code></dd>
+            <dd><code class="break-all text-xs text-foreground">{{ task.target_image }}</code></dd>
             <template v-if="task.approval_request_id">
               <dt class="text-muted-foreground">审核</dt>
               <dd>
                 <Badge :variant="approvalStatusVariant(task.approval_status)">
-                  {{ approvalStatusLabel(task.approval_status) }}
+                  {{ approvalTypeLabel(task.approval_request_type) }} · {{ approvalStatusLabel(task.approval_status) }}
                 </Badge>
                 <span v-if="task.approval_review_note" class="ml-1 text-muted-foreground">
                   {{ task.approval_review_note }}
@@ -92,18 +92,25 @@
               <span v-else>仅手动</span>
             </dd>
             <dt class="text-muted-foreground">执行</dt>
-            <dd>{{ task.run_count || 0 }} 次 · {{ formatTime(task.last_run_at) }}</dd>
+            <dd>
+              {{ task.run_count || 0 }} 次
+              <span v-if="task.last_run_at"> · {{ formatTime(task.last_run_at) }}</span>
+              <span v-if="task.last_run_status === 'completed'" class="text-emerald-700"> 成功</span>
+              <span v-else-if="task.last_run_status === 'failed'" class="text-destructive"> 失败</span>
+            </dd>
           </dl>
           <p
             v-if="task.error && task.status === 'failed'"
-            class="mt-2 break-words text-xs text-red-600"
+            class="mb-3 break-words text-xs text-red-600"
           >
             {{ task.error }}
           </p>
-          <div class="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
+          <div class="flex flex-wrap gap-2 border-t border-border pt-3">
             <Button
               size="sm"
               variant="outline"
+              v-if="!task.approval_request_id"
+              title="立即执行"
               class="min-h-11 flex-1 sm:flex-none"
               :disabled="task.status === 'running' || task.status === 'pending' || executingId === task.task_id"
               @click="executeTask(task)"
@@ -115,6 +122,7 @@
               size="sm"
               variant="outline"
               class="min-h-11"
+              :title="task.schedule_enabled ? '禁用定时' : '启用定时'"
               @click="toggleSchedule(task)"
             >
               <AppIcon :name="task.schedule_enabled ? 'pause' : 'clock'" />
@@ -124,6 +132,7 @@
               size="sm"
               variant="outline"
               class="min-h-11"
+              title="停止任务"
               @click="stopTask(task)"
             >
               <AppIcon  name="stop" />
@@ -145,6 +154,7 @@
               variant="outline"
               class="min-h-11"
               :disabled="task.status === 'running'"
+              title="编辑任务"
               @click="openEditDialog(task)"
             >
               <AppIcon  name="edit" />
@@ -154,6 +164,7 @@
               variant="destructive"
               class="min-h-11"
               :disabled="task.status === 'running'"
+              title="删除任务"
               @click="deleteTask(task)"
             >
               <AppIcon  name="trash" />
@@ -162,152 +173,6 @@
         </div>
       </div>
 
-      <div class="hidden overflow-x-auto rounded-lg border border-border md:block">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>任务名称</TableHead>
-            <TableHead>源镜像</TableHead>
-            <TableHead>目标镜像</TableHead>
-            <TableHead>创建人</TableHead>
-            <TableHead>状态</TableHead>
-            <TableHead>定时</TableHead>
-            <TableHead>执行次数</TableHead>
-            <TableHead>上次执行</TableHead>
-            <TableHead class="text-end">操作</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow v-for="task in tasks" :key="task.task_id">
-            <TableCell class="font-medium">{{ task.task_name ||"-" }}</TableCell>
-            <TableCell>
-              <code class="text-xs">{{ task.source_image }}</code>
-            </TableCell>
-            <TableCell>
-              <code class="text-xs">{{ task.target_image }}</code>
-              <div v-if="task.approval_request_id" class="mt-1 flex flex-wrap items-center gap-1 text-xs">
-                <Badge :variant="approvalStatusVariant(task.approval_status)">
-                  {{ approvalTypeLabel(task.approval_request_type) }} · {{ approvalStatusLabel(task.approval_status) }}
-                </Badge>
-                <span
-                  v-if="task.approval_review_note"
-                  class="max-w-[12rem] truncate text-muted-foreground"
-                  :title="task.approval_review_note"
-                >
-                  {{ task.approval_review_note }}
-                </span>
-              </div>
-            </TableCell>
-            <TableCell class="text-sm text-muted-foreground">
-              <span
-                class="inline-flex max-w-[6.5rem] items-center gap-1 truncate"
-                :title="taskCreatorLabel(task)"
-              >
-                <AppIcon
-                  :name="task.created_by ? 'user' : 'users'"
-                  class="shrink-0 text-muted-foreground"
-                />
-                <span class="truncate">{{ taskCreatorLabel(task) }}</span>
-              </span>
-            </TableCell>
-            <TableCell>
-              <Badge v-if="task.status === 'idle'" variant="default">空闲</Badge>
-              <Badge v-else-if="task.status === 'pending'">
-                <AppIcon  name="clock" class="mr-1" />排队中
-              </Badge>
-              <Badge v-else-if="task.status === 'running'" variant="info">
-                <AppIcon  name="spinner" class="mr-1" spin />迁移中
-              </Badge>
-              <Badge v-else-if="task.status === 'completed'" variant="success">成功</Badge>
-              <Badge v-else-if="task.status === 'failed'" variant="danger">失败</Badge>
-              <Badge v-else-if="task.status === 'stopped'" variant="warning">已停止</Badge>
-              <span v-else>{{ task.status }}</span>
-            </TableCell>
-            <TableCell class="text-sm">
-              <span v-if="task.schedule_enabled && task.schedule_cron">
-                <AppIcon  name="clock" class="text-blue-500 mr-1" />
-                <span>{{ cronPresetLabel(task.schedule_cron) }}</span>
-                <code class="ml-1 text-xs text-muted-foreground">{{ task.schedule_cron }}</code>
-              </span>
-              <span v-else class="text-muted-foreground">仅手动</span>
-            </TableCell>
-            <TableCell>{{ task.run_count || 0 }}</TableCell>
-            <TableCell class="text-sm text-muted-foreground">
-              <div v-if="task.last_run_at">{{ formatTime(task.last_run_at) }}</div>
-              <div v-if="task.last_run_status" class="text-xs">
-                {{ task.last_run_status ==="completed" ?"成功" : task.last_run_status ==="failed" ?"失败" :"" }}
-              </div>
-              <span v-if="!task.last_run_at">-</span>
-            </TableCell>
-            <TableCell class="text-end">
-              <div class="flex flex-wrap justify-end gap-1">
-                <Button
-                  v-if="!task.approval_request_id"
-                  size="sm"
-                  variant="outline"
-                  :disabled="task.status === 'running' || task.status === 'pending' || executingId === task.task_id"
-                  title="立即执行"
-                  @click="executeTask(task)"
-                >
-                  <AppIcon  name="play" />
-                </Button>
-                <Button
-                  v-if="canSetMigrationSchedule && task.schedule_cron"
-                  size="sm"
-                  variant="outline"
-                  :title="task.schedule_enabled ? '禁用定时' : '启用定时'"
-                  @click="toggleSchedule(task)"
-                >
-                  <AppIcon :name="task.schedule_enabled ? 'pause' : 'clock'" />
-                </Button>
-                <Button
-                  v-if="task.status === 'running' || task.status === 'pending'"
-                  size="sm"
-                  variant="outline"
-                  @click="stopTask(task)"
-                >
-                  <AppIcon  name="stop" />
-                </Button>
-                <Button
-                  v-if="!task.approval_request_id"
-                  size="sm"
-                  variant="outline"
-                  :disabled="task.status === 'running'"
-                  title="复制任务"
-                  @click="openCopyDialog(task)"
-                >
-                  <AppIcon  name="copy" />
-                </Button>
-                <Button
-                  v-if="!task.approval_request_id"
-                  size="sm"
-                  variant="outline"
-                  :disabled="task.status === 'running'"
-                  @click="openEditDialog(task)"
-                >
-                  <AppIcon  name="edit" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  :disabled="task.status === 'running'"
-                  @click="deleteTask(task)"
-                >
-                  <AppIcon  name="trash" />
-                </Button>
-              </div>
-              <div
-                v-if="task.error && task.status === 'failed'"
-                class="mt-1 max-w-xs truncate text-left text-xs text-red-600"
-                :title="task.error"
-              >
-                {{ task.error }}
-              </div>
-            </TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
-      </div>
     </template>
 
     <FormDialog
@@ -555,10 +420,10 @@
           class="rounded-md border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground"
         >
           <div v-if="tagSourcePreview">
-            源镜像地址：<code class="break-all text-foreground">{{ tagSourcePreview }}</code>
+            源镜像地址：<code class="break-all text-xs text-foreground">{{ tagSourcePreview }}</code>
           </div>
           <div v-if="tagTargetPreview" class="mt-1">
-            目标镜像地址：<code class="break-all text-foreground">{{ tagTargetPreview }}</code>
+            目标镜像地址：<code class="break-all text-xs text-foreground">{{ tagTargetPreview }}</code>
           </div>
         </div>
         <UiLabel class="flex min-h-11 items-center gap-2 text-sm text-foreground">
@@ -604,12 +469,6 @@ import Input from "@/components/ui/input/Input.vue";
 import Label from "@/components/ui/label/Label.vue";
 import NativeSelect from "@/components/ui/select/NativeSelect.vue";
 import FormDialog from "@/components/ui/dialog/FormDialog.vue";
-import Table from "@/components/ui/table/Table.vue";
-import TableHeader from "@/components/ui/table/TableHeader.vue";
-import TableBody from "@/components/ui/table/TableBody.vue";
-import TableRow from "@/components/ui/table/TableRow.vue";
-import TableHead from "@/components/ui/table/TableHead.vue";
-import TableCell from "@/components/ui/table/TableCell.vue";
 
 const CRON_PRESETS = [
   { key:"custom", label:"自定义（手动输入）", cron:"" },

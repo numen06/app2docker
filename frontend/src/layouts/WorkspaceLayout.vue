@@ -53,7 +53,7 @@
           <DropdownMenuItem class="border-t text-destructive" @select="handleLogout">退出登录</DropdownMenuItem>
         </DropdownMenu>
       </header>
-      <main v-if="!signingOut" :key="panelContentKey" class="mx-auto w-full min-w-0 max-w-[106rem] p-3 pb-8 sm:p-5 lg:p-7 lg:pb-10">
+      <main v-if="!signingOut" :key="panelContentKey" class="@container/workspace mx-auto w-full min-w-0 max-w-[106rem] p-3 pb-8 sm:p-5 lg:p-7 lg:pb-10">
         <template v-if="route.meta.resource && permissionsLoaded">
           <ResourceDetailPage v-if="hasPermission(route.meta.resource.permission)" />
           <p v-else role="alert" class="text-sm text-destructive">当前团队无权查看此页面。</p>

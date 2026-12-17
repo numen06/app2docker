@@ -1,168 +1,7 @@
 <template>
   <div class="min-w-0">
-    <!-- 统计信息栏 -->
-    <div class="mb-5 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
-      <StatCard title="总任务" :value="taskStats.total" icon="tasks" accent="blue">
-        <template #footer>
-          <div class="flex flex-wrap gap-1.5">
-            <Badge variant="success">完成 {{ taskStats.completed }}</Badge>
-            <Badge variant="warning">运行 {{ taskStats.running }}</Badge>
-            <Badge variant="danger">失败 {{ taskStats.failed }}</Badge>
-          </div>
-        </template>
-      </StatCard>
-
-      <StatCard
-        title="任务类型"
-        :value="taskStats.build + taskStats.export + taskStats.deploy"
-        icon="layer-group"
-        accent="sky"
-      >
-        <template #footer>
-          <div class="flex flex-wrap gap-1.5">
-            <Badge variant="default">{{ taskStats.build }} 构建</Badge>
-            <Badge variant="success">{{ taskStats.export }} 导出</Badge>
-            <Badge variant="info">{{ taskStats.deploy }} 部署</Badge>
-          </div>
-        </template>
-      </StatCard>
-
-      <StatCard title="构建目录" :value="buildDirSize" icon="folder" accent="slate">
-        <template #footer>
-          <div class="min-w-0 space-y-1 text-sm text-muted-foreground">
-            <div class="flex items-center gap-1.5">
-              <AppIcon  name="download" class="shrink-0 text-green-600" />
-              <span>导出 {{ exportDirSize }}</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <AppIcon  name="folder-open" class="shrink-0 text-muted-foreground" />
-              <span>{{ buildDirCount }} 个构建目录</span>
-            </div>
-            <div class="break-words text-xs leading-relaxed text-muted-foreground">
-              <template v-if="cacheCleanupStatus?.last_cleanup">
-                上次自动清理 ·
-                {{ formatCleanupTime(cacheCleanupStatus.last_cleanup.at) }}
-                <template v-if="cacheCleanupStatus.last_cleanup.summary">
-                  · 释放 {{ cacheCleanupStatus.last_cleanup.summary }}
-                </template>
-              </template>
-              <template v-else>尚未执行自动清理</template>
-            </div>
-            <p
-              v-if="cacheCleanupStatus?.in_cooldown && cacheCleanupStatus.cooldown_until"
-              class="break-words text-xs text-amber-600"
-            >
-              冷却至 {{ formatCleanupTime(cacheCleanupStatus.cooldown_until) }}
-            </p>
-          </div>
-        </template>
-      </StatCard>
-
-      <StatCard
-        title="成功率"
-        :value="taskStats.successRate + '%'"
-        icon="chart-line"
-        accent="green"
-      >
-        <template #footer>
-          <p class="text-xs text-muted-foreground">
-            {{ taskStats.completed }}/{{ taskStats.total }} 完成
-          </p>
-        </template>
-      </StatCard>
-
-      <StatCard
-        class="col-span-2 md:col-span-1" title="团队并发"
-        :value="queueRunningCount + '/' + maxConcurrentTasks"
-        icon="stream"
-        accent="amber"
-      >
-        <template #footer>
-          <p class="text-xs text-muted-foreground">排队中 {{ queuePendingCount }} 个任务</p>
-        </template>
-      </StatCard>
-    </div>
-
     <PageToolbar title="任务管理" icon="tasks">
       <template #actions>
-        <div class="flex flex-wrap gap-1 rounded-md border border-border p-0.5">
-          <Button
-            size="sm"
-            :variant="statusFilter === '' ? 'default' : 'ghost'"
-            title="全部状态"
-            @click="statusFilter = ''; handleFilterChange()"
-          >
-            全部状态
-          </Button>
-          <Button
-            size="sm"
-            :variant="statusFilter === 'pending' ? 'default' : 'ghost'"
-            title="等待中"
-            @click="statusFilter = 'pending'; handleFilterChange()"
-          >
-            等待中
-          </Button>
-          <Button
-            size="sm"
-            :variant="statusFilter === 'running' ? 'default' : 'ghost'"
-            title="进行中"
-            @click="statusFilter = 'running'; handleFilterChange()"
-          >
-            进行中
-          </Button>
-          <Button
-            size="sm"
-            :variant="statusFilter === 'completed' ? 'default' : 'ghost'"
-            title="已完成"
-            @click="statusFilter = 'completed'; handleFilterChange()"
-          >
-            已完成
-          </Button>
-          <Button
-            size="sm"
-            :variant="statusFilter === 'failed' ? 'default' : 'ghost'"
-            title="失败"
-            @click="statusFilter = 'failed'; handleFilterChange()"
-          >
-            失败
-          </Button>
-        </div>
-
-        <div class="flex flex-wrap gap-1 rounded-md border border-border p-0.5">
-          <Button
-            size="sm"
-            :variant="categoryFilter === '' ? 'default' : 'ghost'"
-            title="全部类型"
-            @click="categoryFilter = ''; handleFilterChange()"
-          >
-            全部类型
-          </Button>
-          <Button
-            size="sm"
-            :variant="categoryFilter === 'build' ? 'default' : 'ghost'"
-            title="构建任务"
-            @click="categoryFilter = 'build'; handleFilterChange()"
-          >
-            构建任务
-          </Button>
-          <Button
-            size="sm"
-            :variant="categoryFilter === 'export' ? 'default' : 'ghost'"
-            title="导出任务"
-            @click="categoryFilter = 'export'; handleFilterChange()"
-          >
-            导出任务
-          </Button>
-          <Button
-            size="sm"
-            :variant="categoryFilter === 'deploy' ? 'default' : 'ghost'"
-            title="部署任务"
-            @click="categoryFilter = 'deploy'; handleFilterChange()"
-          >
-            部署任务
-          </Button>
-        </div>
-
         <Button variant="outline" size="sm" @click="loadTasks">
           <AppIcon  name="sync-alt" />
           刷新
@@ -220,6 +59,59 @@
       </template>
     </PageToolbar>
 
+    <div class="mb-4 grid grid-cols-2 gap-3 @min-[48rem]/workspace:grid-cols-4">
+      <StatCard title="任务总数" :value="taskStats.total" icon="tasks">
+        <template #footer>
+          <div class="flex flex-wrap gap-x-3 gap-y-1">
+            <span>完成 {{ taskStats.completed }}</span><span>失败 {{ taskStats.failed }}</span>
+          </div>
+        </template>
+      </StatCard>
+      <StatCard title="成功率" :value="taskStats.successRate + '%'" icon="chart-line" accent="green">
+        <template #footer>已结束 {{ taskStats.finished }} 个任务</template>
+      </StatCard>
+      <StatCard title="团队并发" :value="queueRunningCount + ' / ' + maxConcurrentTasks" icon="stream" accent="sky">
+        <template #footer>运行 {{ taskStats.running }} · 排队 {{ queuePendingCount }}</template>
+      </StatCard>
+      <StatCard title="构建目录" :value="compactStorage(buildDirSize)" icon="folder" accent="slate">
+        <template #footer>
+          <span :title="buildDirSize">{{ buildDirCount }} 个目录</span> · 导出 {{ compactStorage(exportDirSize) }}
+        </template>
+      </StatCard>
+    </div>
+    <details class="mb-5 text-xs text-muted-foreground">
+      <summary class="w-fit cursor-pointer py-1 hover:text-primary">任务类型与存储明细</summary>
+      <div class="panel mt-2 space-y-2 p-4 [overflow-wrap:anywhere]">
+        <p>构建 {{ taskStats.build }} · 导出 {{ taskStats.export }} · 部署 {{ taskStats.deploy }}</p>
+        <p>构建目录 {{ buildDirSize }} · 导出文件 {{ exportDirSize }}</p>
+        <p v-if="cacheCleanupStatus?.last_cleanup">
+          上次自动清理 {{ formatCleanupTime(cacheCleanupStatus.last_cleanup.at) }}
+          <span v-if="cacheCleanupStatus.last_cleanup.summary"> · 释放 {{ cacheCleanupStatus.last_cleanup.summary }}</span>
+        </p>
+        <p v-else>尚未执行自动清理</p>
+        <p v-if="cacheCleanupStatus?.in_cooldown && cacheCleanupStatus.cooldown_until" class="text-amber-700">
+          冷却至 {{ formatCleanupTime(cacheCleanupStatus.cooldown_until) }}
+        </p>
+      </div>
+    </details>
+
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="hidden flex-wrap gap-1 @min-[44rem]/workspace:flex" role="group" aria-label="任务状态">
+        <Button v-for="[value,label] of statuses" :key="value" size="sm"
+          :variant="statusFilter === value ? 'default' : 'ghost'" :aria-pressed="statusFilter === value"
+          @click="statusFilter = value; handleFilterChange()">{{ label }}</Button>
+      </div>
+      <UiNativeSelect v-model="statusFilter" aria-label="任务状态" class="flex-1 @min-[44rem]/workspace:hidden" @change="handleFilterChange">
+        <option v-for="[value,label] of statuses" :key="value" :value="value">{{ label }}</option>
+      </UiNativeSelect>
+      <UiNativeSelect v-model="categoryFilter" aria-label="任务类型" class="flex-1 @min-[44rem]/workspace:max-w-40" @change="handleFilterChange">
+        <option value="">全部类型</option>
+        <option value="build">构建任务</option>
+        <option value="export">导出任务</option>
+        <option value="deploy">部署任务</option>
+      </UiNativeSelect>
+    </div>
+
     <div v-if="loading" class="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
       <AppIcon  name="spinner" spin />
       加载中…
@@ -235,408 +127,110 @@
 
     <EmptyState v-else-if="paginatedTasks.length === 0" message="暂无任务" />
 
-    <template v-else>
-    <div class="space-y-3 md:hidden">
-      <div
-        v-for="task in paginatedTasks"
-        :key="task.task_id"
-        class="panel p-3"
-      >
-        <div class="flex flex-wrap items-start justify-between gap-2">
-          <div class="flex flex-wrap gap-1">
-            <Badge v-if="task.task_category === 'build'" variant="info">
-              <AppIcon  name="hammer" class="mr-1" /> 构建
-            </Badge>
-            <Badge v-else-if="task.task_category === 'deploy'" variant="success">
-              <AppIcon  name="rocket" class="mr-1" /> 部署
-            </Badge>
-            <Badge v-else variant="default">
-              <AppIcon  name="download" class="mr-1" /> 导出
-            </Badge>
-            <Badge v-if="task.status === 'pending'" variant="default">等待中</Badge>
-            <Badge v-else-if="task.status === 'running'" variant="default">进行中</Badge>
-            <Badge v-else-if="task.status === 'stopped'" variant="warning">已停止</Badge>
-            <Badge v-else-if="task.status === 'completed'" variant="success">已完成</Badge>
-            <Badge v-else-if="task.status === 'failed'" variant="danger">失败</Badge>
-          </div>
-          <span class="text-xs text-muted-foreground">{{ formatTime(task.created_at) }}</span>
-        </div>
-        <p class="mt-2 truncate text-sm font-medium text-foreground">
-          <template v-if="task.source === '流水线' && task.pipeline_name">
-            {{ task.pipeline_name }}
-          </template>
-          <template v-else>
-            {{ (fileBuild(task) && fileModes[fileProject(task)]) || task.image || task.task_type ||"未知" }}
-            <span v-if="task.tag && !fileBuild(task)" class="text-muted-foreground">:{{ task.tag }}</span>
-          </template>
-        </p>
-        <p v-if="task.branch" class="mt-1 text-xs text-muted-foreground">
-          <AppIcon  name="code-branch" class="mr-1" />{{ task.branch }}
-        </p>
-        <p class="mt-1 text-xs text-muted-foreground">
-          <AppIcon  name="user" class="mr-1" />负责人：{{ taskCreatorLabel(task) }}
-        </p>
-        <div class="mt-3 flex flex-wrap gap-1 border-t border-border pt-3">
-          <Button v-if="task.task_category === 'build'" as="RouterLink" :to="taskLocation(task.task_id)"
-            variant="outline" size="sm" title="查看构建日志">
-            <AppIcon name="terminal" /> 查看详情
-          </Button>
-          <Button v-if="task.task_category === 'deploy'" variant="outline" size="sm"
-            title="查看部署日志" as="RouterLink" :to="deploymentLocation(task.task_id)">
-            <AppIcon name="terminal" /> 查看详情
-          </Button>
-          <Button
-            v-if="task.task_category === 'export' && task.status === 'completed'"
-            size="sm"
-            title="下载"
-            :disabled="downloading === task.task_id"
-            @click="downloadTask(task)"
-          >
-            <AppIcon  name="download" />
-          </Button>
-          <Button
-            size="sm"
-            :variant="task.status === 'running' || task.status === 'pending' ? 'outline' : 'destructive'"
-            :title="task.status === 'running' || task.status === 'pending' ? '停止' : '删除'"
-            @click="task.status === 'running' || task.status === 'pending' ? stopTask(task) : deleteTask(task)"
-          >
-            <AppIcon :name="task.status === 'running' || task.status === 'pending' ? 'stop' : 'trash'" />
-          </Button>
-        </div>
-      </div>
-    </div>
-
-    <div class="hidden md:block">
-    <Table min-width-class="min-w-[58rem] [&_td>[data-slot=badge]]:whitespace-nowrap">
+    <Table v-else responsive class="task-list" min-width-class="table-fixed">
       <TableHeader>
         <TableRow>
-          <TableHead class="w-[100px]">类型</TableHead>
-          <TableHead class="w-[180px]">镜像/任务</TableHead>
-          <TableHead class="w-[120px]">分支/Tag</TableHead>
-          <TableHead class="hidden w-[90px] xl:table-cell">来源</TableHead>
-          <TableHead class="hidden w-[110px] xl:table-cell">负责人</TableHead>
-          <TableHead class="w-[100px]">状态</TableHead>
-          <TableHead class="w-[140px]">创建时间</TableHead>
-          <TableHead class="hidden w-[90px] lg:table-cell">时长</TableHead>
-          <TableHead class="w-[90px]">文件大小</TableHead>
-          <TableHead class="min-w-[222px] text-end">操作</TableHead>
+          <TableHead>任务</TableHead>
+          <TableHead class="w-[19%]">分支 / 标签</TableHead>
+          <TableHead class="w-[15%]">来源 / 负责人</TableHead>
+          <TableHead class="w-[7.5rem]">状态</TableHead>
+          <TableHead class="w-44">创建时间 / 时长</TableHead>
+          <TableHead class="w-32 text-right">操作</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         <TableRow v-for="task in paginatedTasks" :key="task.task_id">
-          <TableCell>
-            <Badge v-if="task.task_category === 'build'" variant="info">
-              <AppIcon  name="hammer" class="mr-1" /> 构建
-            </Badge>
-            <Badge v-else-if="task.task_category === 'deploy'" variant="success">
-              <AppIcon  name="rocket" class="mr-1" /> 部署
-            </Badge>
-            <Badge v-else variant="default">
-              <AppIcon  name="download" class="mr-1" /> 导出
-            </Badge>
-          </TableCell>
-          <TableCell>
-            <div>
-              <div class="flex items-center gap-2">
-                <div class="flex min-w-0 flex-col">
-                  <span
-                    v-if="task.source === '流水线' && task.pipeline_name"
-                    class="truncate"
-                  >
-                    <AppIcon  name="project-diagram" class="mr-1 text-primary" />
-                    <strong>{{ task.pipeline_name }}</strong>
-                  </span>
-                  <code v-else class="mb-0 rounded bg-muted px-1.5 py-0.5 text-xs">
-                    {{ (fileBuild(task) && fileModes[fileProject(task)]) || task.image || (task.task_type ? task.task_type :"未知") }}
-                  </code>
-                </div>
-                <Badge
-                  v-if="task.selected_services && task.selected_services.length > 0"
-                  variant="info"
-                  class="shrink-0 text-[0.7rem] font-semibold"
-                  :title="`多服务构建: ${task.selected_services.join(', ')}`"
-                >
-                  <AppIcon  name="layer-group" class="mr-1" />
-                  {{ task.selected_services.length }} 服务
-                </Badge>
-                <Badge
-                  v-else-if="task.push_mode === 'multi' && task.task_category === 'build'"
-                  variant="default"
-                  class="shrink-0 text-[0.7rem] font-semibold"
-                >
-                  <AppIcon  name="cube" class="mr-1" /> 单服务
-                </Badge>
-              </div>
-              <div
-                v-if="task.task_category === 'deploy' && task.task_config?.targets"
-                class="mt-1"
-              >
-                <Badge variant="success" class="text-[0.7rem]">
-                  <AppIcon  name="server" class="mr-1" />
-                  {{ task.task_config.targets.length }} 个目标
-                </Badge>
-              </div>
-              <div
-                v-else-if="task.selected_services && task.selected_services.length > 0"
-                class="mt-1"
-              >
-                <div class="flex flex-wrap gap-1">
-                  <Badge
-                    v-for="service in task.selected_services.slice(0, 8)"
-                    :key="service"
-                    variant="default"
-                    class="text-[0.65rem]"
-                  >
-                    {{ service }}
-                  </Badge>
-                  <Badge
-                    v-if="task.selected_services.length > 8"
-                    variant="default"
-                    class="text-[0.65rem]"
-                    :title="task.selected_services.slice(8).join(', ')"
-                  >
-                    +{{ task.selected_services.length - 8 }}
-                  </Badge>
-                </div>
-              </div>
+          <TableCell class="task-name">
+            <div class="@min-[56rem]/workspace:line-clamp-2 font-semibold [overflow-wrap:anywhere]" :title="taskName(task)">{{ taskName(task) }}</div>
+            <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span class="inline-flex items-center gap-1">
+                <AppIcon :name="categoryInfo(task)[0]" class="size-3.5 text-primary" />{{ categoryInfo(task)[1] }}
+              </span>
+              <span v-if="task.file_size">{{ formatFileSize(task.file_size) }}</span>
+              <span v-if="task.task_category === 'deploy' && task.task_config?.targets">{{ task.task_config.targets.length }} 个目标</span>
+              <details v-if="task.selected_services?.length" class="min-w-0">
+                <summary class="cursor-pointer">{{ task.selected_services.length }} 个服务</summary>
+                <p class="mt-1 [overflow-wrap:anywhere]">{{ task.selected_services.join('、') }}</p>
+              </details>
+              <span v-else-if="task.push_mode === 'multi' && task.task_category === 'build'">单服务</span>
             </div>
           </TableCell>
-          <TableCell>
-            <div>
-              <div v-if="task.branch" class="mb-1">
-                <Badge variant="default" class="text-[0.75rem]">
-                  <AppIcon  name="code-branch" class="mr-1" /> {{ task.branch }}
-                </Badge>
-              </div>
-              <div v-if="task.tag && !fileBuild(task)">
-                <Badge variant="info" class="text-[0.75rem]">
-                  <AppIcon  name="tag" class="mr-1" /> {{ task.tag }}
-                </Badge>
-              </div>
-              <span v-if="!task.branch && !task.tag" class="text-sm text-muted-foreground">-</span>
+          <TableCell class="task-version">
+            <div class="grid gap-1 text-xs text-muted-foreground">
+              <span v-if="task.branch" class="flex min-w-0 items-center gap-1.5" :title="'分支 ' + task.branch">
+                <AppIcon name="code-branch" class="size-3.5"/><span class="version-text">{{ task.branch }}</span>
+              </span>
+              <span v-if="task.tag && !fileBuild(task)" class="flex min-w-0 items-center gap-1.5" :title="'标签 ' + task.tag">
+                <AppIcon name="tag" class="size-3.5"/><span class="version-text">{{ task.tag }}</span>
+              </span>
+              <span v-if="!task.branch && (!task.tag || fileBuild(task))" class="no-version">—</span>
             </div>
           </TableCell>
-          <TableCell class="hidden xl:table-cell">
-            <Badge
-              v-if="task.task_category === 'deploy' && (task.trigger_source === 'webhook' || task.source === 'Webhook')"
-              variant="success"
-            >
-              <AppIcon  name="link" class="mr-1" /> Webhook
-            </Badge>
-            <Badge v-else-if="task.task_category === 'deploy'" variant="success">
-              <AppIcon  name="hand-pointer" class="mr-1" /> 手动
-            </Badge>
-            <Badge v-else-if="task.source === '流水线'" variant="default">
-              <AppIcon  name="project-diagram" class="mr-1" /> 流水线
-            </Badge>
-            <Badge v-else-if="task.source === 'Git源码'" variant="info">
-              <AppIcon  name="code-branch" class="mr-1" /> Git源码
-            </Badge>
-            <Badge v-else-if="task.source === '文件上传'" variant="success">
-              <AppIcon  name="upload" class="mr-1" /> 文件上传
-            </Badge>
-            <Badge
-              v-else-if="task.source === '镜像构建' || task.source === '分步构建'"
-              variant="warning"
-            >
-              <AppIcon  name="list-ol" class="mr-1" /> 镜像构建
-            </Badge>
-            <Badge v-else-if="task.source === '手动部署'" variant="success">
-              <AppIcon  name="rocket" class="mr-1" /> 手动部署
-            </Badge>
-            <Badge v-else-if="task.source === 'Webhook'" variant="success">
-              <AppIcon  name="link" class="mr-1" /> Webhook
-            </Badge>
-            <Badge v-else-if="task.source === '手动'" variant="success">
-              <AppIcon  name="rocket" class="mr-1" /> 手动
-            </Badge>
-            <Badge v-else variant="default">
-              <AppIcon  name="hammer" class="mr-1" /> {{ task.source ||"手动构建" }}
-            </Badge>
-          </TableCell>
-          <TableCell class="hidden text-sm text-muted-foreground xl:table-cell">
-            <span class="inline-flex max-w-[6.5rem] items-center gap-1 truncate" :title="taskCreatorLabel(task)">
-              <AppIcon :name="task.created_by ? 'user' : 'users'" class="shrink-0 text-muted-foreground" />
-              <span class="truncate">{{ taskCreatorLabel(task) }}</span>
-            </span>
-          </TableCell>
-          <TableCell>
-            <div class="flex flex-col items-start gap-1 whitespace-nowrap">
-              <Badge v-if="task.status === 'pending'" variant="default">
-                <AppIcon  name="clock" class="mr-1" /> 等待中
-              </Badge>
-              <Badge v-else-if="task.status === 'running'" variant="default">
-                <AppIcon  name="spinner" class="mr-1" spin />
-                进行中
-              </Badge>
-              <Badge v-else-if="task.status === 'stopped'" variant="warning">
-                <AppIcon  name="stop-circle" class="mr-1" /> 已停止
-              </Badge>
-              <Badge v-else-if="task.status === 'completed'" variant="success">
-                <AppIcon  name="check-circle" class="mr-1" /> 已完成
-              </Badge>
-              <Badge v-else-if="task.status === 'failed'" variant="danger">
-                <AppIcon  name="times-circle" class="mr-1" /> 失败
-              </Badge>
-              <small
-                v-if="task.selected_services && task.selected_services.length > 0 && task.status === 'running'"
-                class="text-[0.7rem] text-muted-foreground"
-              >
-                <AppIcon  name="cog" class="mr-1" spin /> 构建中...
-              </small>
-              <small
-                v-else-if="task.selected_services && task.selected_services.length > 0 && task.status === 'completed'"
-                class="text-[0.7rem] text-green-600"
-              >
-                <AppIcon  name="check" class="mr-1" />
-                {{ task.selected_services.length }} 个服务已完成
-              </small>
+          <TableCell class="task-source">
+            <div class="truncate" :title="taskSource(task)">{{ taskSource(task) }}</div>
+            <div class="truncate text-xs text-muted-foreground" :title="taskCreatorLabel(task)">
+              <AppIcon name="user" class="mr-1 size-3.5"/>{{ taskCreatorLabel(task) }}
             </div>
           </TableCell>
-          <TableCell class="text-sm text-muted-foreground">{{ formatTime(task.created_at) }}</TableCell>
-          <TableCell class="hidden text-sm lg:table-cell">
-            <span v-if="task.status === 'running'" class="text-primary">
-              <AppIcon  name="spinner" class="mr-1 text-xs" spin />
-              {{ calculateDuration(task.started_at || task.created_at, null) }}
-            </span>
-            <span
-              v-else-if="task.completed_at"
-              :class="{
-                'text-green-600': task.status === 'completed',
-                'text-red-600': task.status === 'failed',
-              }"
-            >
-              {{ calculateDuration(task.started_at || task.created_at, task.completed_at) }}
-            </span>
-            <span v-else class="text-muted-foreground">-</span>
+          <TableCell class="task-state">
+            <Badge :variant="stateInfo[task.status]?.[1]" class="whitespace-nowrap">
+              <AppIcon v-if="task.status==='running'" name="spinner" spin/>
+              {{ stateInfo[task.status]?.[0] || task.status }}
+            </Badge>
+            <p v-if="task.selected_services?.length && task.status === 'completed'" class="mt-1 text-xs text-muted-foreground">
+              {{ task.selected_services.length }} 个服务已完成
+            </p>
           </TableCell>
-          <TableCell class="text-sm">
-            <span v-if="task.file_size">{{ formatFileSize(task.file_size) }}</span>
-            <span v-else>-</span>
+          <TableCell class="task-time">
+            <span class="whitespace-nowrap text-[13px] tabular-nums">{{ formatTime(task.created_at) }}</span>
+            <div v-if="task.status === 'running' || task.completed_at" class="text-xs text-muted-foreground">
+              用时 {{ calculateDuration(task.started_at || task.created_at, task.status === 'running' ? null : task.completed_at) }}
+            </div>
           </TableCell>
-          <TableCell class="text-end">
-            <div class="flex flex-wrap justify-end gap-1 [&>button:has(>svg:only-child)]:px-2">
-              <template v-if="task.task_category === 'build'">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  title="查看构建日志"
-                  as="RouterLink" :to="taskLocation(task.task_id)"
-                >
-                  <AppIcon name="terminal" /> 详情
-                </Button>
-                <Button
-                  v-if="task.source !== '流水线' && !task.pipeline_id"
-                  variant="outline"
-                  size="sm"
-                  title="另存为流水线"
-                  @click="saveAsPipeline(task)"
-                >
-                  <AppIcon  name="save" />
-                </Button>
-                <Button
-                  v-if="fileBuild(task)" variant="outline" size="sm"
-                  @click="router.push({name: 'pipeline-history', params: {pipelineId: task.pipeline_id}})"
-                >构建与制品</Button>
-                <Button
-                  v-else-if="task.status === 'completed' || task.status === 'failed' || task.status === 'stopped'"
-                  variant="outline"
-                  size="sm"
-                  title="重新构建"
-                  :disabled="rebuilding === task.task_id"
-                  @click="rebuildTask(task)"
-                >
-                  <AppIcon  name="redo" />
-                  <AppIcon v-if="rebuilding === task.task_id"  name="spinner" spin />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  title="查看配置JSON"
-                  as="RouterLink" :to="taskLocation(task.task_id, 'config')"
-                >
-                  <AppIcon  name="code" />
-                </Button>
-              </template>
-
-              <template v-if="task.task_category === 'deploy'">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  title="查看部署日志"
-                  as="RouterLink" :to="deploymentLocation(task.task_id)"
-                >
-                  <AppIcon name="terminal" /> 详情
-                </Button>
-                <Button
-                  v-if="task.status === 'failed' || task.status === 'stopped' || task.status === 'completed'"
-                  variant="outline"
-                  size="sm"
-                  title="重试部署"
-                  :disabled="retryingDeploy === task.task_id"
-                  @click="retryDeployTask(task)"
-                >
-                  <AppIcon  name="redo" />
-                  <AppIcon v-if="retryingDeploy === task.task_id"  name="spinner" spin />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  title="查看部署配置"
-                  as="RouterLink" :to="deploymentLocation(task.task_id, 'config')"
-                >
-                  <AppIcon  name="code" />
-                </Button>
-              </template>
-
-              <template v-if="task.task_category === 'export'">
-                <Button
-                  v-if="task.status === 'completed'"
-                  size="sm"
-                  title="下载导出文件"
-                  :disabled="downloading === task.task_id"
-                  @click="downloadTask(task)"
-                >
-                  <AppIcon  name="download" />
-                  <AppIcon v-if="downloading === task.task_id"  name="spinner" spin />
-                </Button>
-                <Button
-                  v-if="task.status === 'failed' || task.status === 'stopped'"
-                  variant="outline"
-                  size="sm"
-                  title="重试导出"
-                  :disabled="retrying === task.task_id"
-                  @click="retryExportTask(task)"
-                >
-                  <AppIcon  name="redo" />
-                  <AppIcon v-if="retrying === task.task_id"  name="spinner" spin />
-                </Button>
-              </template>
-
-              <Button
-                size="sm"
-                :variant="task.status === 'running' || task.status === 'pending' ? 'outline' : 'destructive'"
-                :title="task.status === 'running' || task.status === 'pending' ? '停止任务' : '删除任务'"
-                :disabled="task.status === 'running' || task.status === 'pending' ? stopping === task.task_id : deleting === task.task_id"
-                @click="task.status === 'running' || task.status === 'pending' ? stopTask(task) : deleteTask(task)"
-              >
-                <AppIcon :name="task.status === 'running' || task.status === 'pending' ? 'stop' : 'trash'" />
-                <AppIcon
-                  v-if="(task.status === 'running' || task.status === 'pending') && stopping === task.task_id"
-
-                 name="spinner" spin />
-                <AppIcon
-                  v-if="task.status !== 'running' && task.status !== 'pending' && deleting === task.task_id"
-
-                 name="spinner" spin />
-              </Button>
+          <TableCell class="task-actions">
+            <div class="flex items-center justify-end gap-2">
+              <Button v-if="task.task_category !== 'export'" as="RouterLink" :to="taskPage(task)"
+                variant="outline" size="sm" :title="task.task_category === 'deploy' ? '查看部署日志' : '查看构建日志'">详情</Button>
+              <Button v-else-if="task.status === 'completed'" size="sm" variant="outline" title="下载导出文件"
+                :loading="downloading === task.task_id" @click="downloadTask(task)">下载</Button>
+              <UiDropdown>
+                <template #trigger>
+                  <Button size="sm" variant="ghost" class="px-2" :aria-label="'更多操作 ' + taskName(task)" title="更多操作">
+                    <AppIcon name="ellipsis-v"/>
+                  </Button>
+                </template>
+                <UiMenuItem v-if="task.task_category !== 'export'" @select="router.push(taskPage(task,'config'))">
+                  <AppIcon name="code"/>查看配置
+                </UiMenuItem>
+                <template v-if="task.task_category === 'build'">
+                  <UiMenuItem v-if="task.source !== '流水线' && !task.pipeline_id" @select="saveAsPipeline(task)">
+                    <AppIcon name="save"/>另存为流水线
+                  </UiMenuItem>
+                  <UiMenuItem v-if="fileBuild(task)" @select="router.push({name:'pipeline-history',params:{pipelineId:task.pipeline_id}})">
+                    <AppIcon name="archive"/>构建与制品
+                  </UiMenuItem>
+                  <UiMenuItem v-else-if="terminal(task)" :disabled="rebuilding === task.task_id" @select="rebuildTask(task)">
+                    <AppIcon name="redo"/>重新构建
+                  </UiMenuItem>
+                </template>
+                <UiMenuItem v-if="task.task_category === 'deploy' && terminal(task)" :disabled="retryingDeploy === task.task_id" @select="retryDeployTask(task)">
+                  <AppIcon name="redo"/>重试部署
+                </UiMenuItem>
+                <UiMenuItem v-if="task.task_category === 'export' && ['failed','stopped'].includes(task.status)" :disabled="retrying === task.task_id" @select="retryExportTask(task)">
+                  <AppIcon name="redo"/>重试导出
+                </UiMenuItem>
+                <UiMenuItem v-if="['running','pending'].includes(task.status)" :disabled="stopping === task.task_id" @select="stopTask(task)">
+                  <AppIcon name="stop"/>停止任务
+                </UiMenuItem>
+                <UiMenuItem v-else class="border-t text-destructive" :disabled="deleting === task.task_id" @select="deleteTask(task)">
+                  <AppIcon name="trash"/>删除任务
+                </UiMenuItem>
+              </UiDropdown>
             </div>
           </TableCell>
         </TableRow>
       </TableBody>
     </Table>
-    </div>
-    </template>
 
     <PaginationBar
       v-if="!loading && !filtering && totalTasks > 0"
@@ -829,6 +423,27 @@ const paginatedTasks = computed(() => {
   return tasks.value;
 });
 
+const stateInfo = {
+  pending: ["等待中", "default"], running: ["进行中", "info"], completed: ["已完成", "success"],
+  failed: ["失败", "danger"], stopped: ["已停止", "warning"],
+};
+const statuses = [["", "全部状态"], ...Object.entries(stateInfo).map(([value, [label]]) => [value, label])];
+const terminal = task => ["completed", "failed", "stopped"].includes(task.status);
+const categoryInfo = task => task.task_category === "export" ? ["download", "导出"]
+  : task.task_category === "deploy" ? ["rocket", "部署"] : ["hammer", "构建"];
+const taskName = task => (task.source === "流水线" && task.pipeline_name)
+  || (fileBuild(task) && fileModes[fileProject(task)]) || task.image || task.task_type || "未知";
+const taskPage = (task, tab) => task.task_category === "deploy"
+  ? deploymentLocation(task.task_id, tab) : taskLocation(task.task_id, tab);
+function taskSource(task) {
+  if (task.task_category !== "deploy") return task.source || "手动构建";
+  return task.trigger_source === "webhook" || task.source === "Webhook" ? "Webhook" : "手动";
+}
+function compactStorage(size) {
+  const mb = parseFloat(size);
+  return mb >= 1024 ? (mb / 1024).toFixed(2) + " GB" : size;
+}
+
 function taskCreatorLabel(task) {
   if (task?.created_by_username) return task.created_by_username;
   if (task?.created_by) return task.created_by;
@@ -848,7 +463,7 @@ const taskStats = computed(() => {
   const { completed = 0, failed = 0, stopped = 0, running = 0, build = 0, deploy = 0 } = counts;
   const finished = completed + failed + stopped;
   return {
-    total: totalTasks.value, completed, failed, running, build, deploy, export: counts.export || 0,
+    total: totalTasks.value, completed, failed, running, finished, build, deploy, export: counts.export || 0,
     successRate: finished ? Math.round(completed * 100 / finished) : 0,
   };
 });
@@ -2036,3 +1651,26 @@ onUnmounted(() => {
   }
 });
 </script>
+
+<style scoped>
+/* Keep a single set of task actions across desktop and narrow workspaces. */
+@container workspace (min-width: 56rem) {
+  .version-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@container workspace (width < 56rem) {
+  .task-list :deep(tbody tr) { grid-template-areas: "name state" "version version" "source source" "time actions"; }
+  .task-name { grid-area: name; }
+  .task-version { grid-area: version; }
+  .version-text { overflow-wrap: anywhere; }
+  .no-version { display: none; }
+  .task-source { grid-area: source; display: flex; align-items: center; gap: .75rem; font-size: .8rem; }
+  .task-state { grid-area: state; text-align: right; }
+  .task-time { grid-area: time; }
+  .task-actions { grid-area: actions; }
+  .task-list :deep(.task-time), .task-list :deep(.task-actions) { border-top: 1px solid hsl(var(--border)); padding-top: .75rem; }
+}
+@container workspace (width < 20rem) {
+  .task-list :deep(tbody tr) { grid-template-areas: "name state" "version version" "source source" "time time" "actions actions"; }
+  .task-list :deep(.task-actions) { border: 0; padding-top: 0; }
+}
+</style>
