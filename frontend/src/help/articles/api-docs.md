@@ -1,4 +1,10 @@
-「接口说明」从当前服务的 OpenAPI 文档读取 HTTP 接口，另列 Agent WebSocket。可搜索路径或按模块和方法筛选，展开查看参数及响应状态码。命令行使用独立的个人认证，适合接入脚本、查询状态与跟踪构建。
+「接口说明」只列常用构建接口，按流水线、直接构建、任务与日志、制品分类。展开接口可查看当前版本的请求参数和响应状态码。
+
+## 从触发到下载
+1. 用 `GET /api/pipelines` 查找团队流水线，确认分支、推送和回调设置。
+2. 用 `POST /api/pipelines/{pipeline_id}/run` 触发构建，保存返回的 `task_id`。多任务构建可按 `task_ids` 逐个跟踪。
+3. 用 `GET /api/build-tasks/{task_id}` 查询状态，在同一路径末尾加 `/logs` 获取日志。可用 `after_id` 增量读取。
+4. 用 `GET /api/pipelines/{pipeline_id}/artifacts` 查找本次构建的制品。按制品 ID 校验并下载文件。
 
 ## 安装 CLI
 在项目源码根目录的 Python 虚拟环境里执行以下命令。为 CLI 生成独立的本地密钥，已有同名文件时请另选名称。
