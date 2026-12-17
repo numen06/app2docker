@@ -13,7 +13,8 @@ from backend.database import get_db_session
 from backend.handlers import OperationLogger
 from backend.host_join import current_team
 from backend.host_manager import HostManager
-from backend.models import AgentHost, Host
+from backend.models import AgentHost, Host, is_builtin_agent
+from backend.auth import check_role
 from backend.portainer_client import PortainerClient
 from backend.resource_permissions import grant_creator_admin
 
@@ -22,8 +23,13 @@ router.websocket("/ws/agent-control")(control.control_socket)
 router.websocket("/ws/agent-service")(control.service_socket)
 
 
-def _agent(db, team_id, key):
+def _agent(db, team_id, key, *, relay_actor=None):
     agent = db.get(AgentHost, key)
+    if is_builtin_agent(agent):
+        # The built-in client belongs to the server, never to a team worker pool.
+        if not relay_actor or not check_role(relay_actor, "admin"):
+            raise HTTPException(403, "内置代理需要平台管理员权限，且不能切换用途")
+        return agent
     if not agent or agent.team_id != team_id or agent.host_type != "agent":
         raise HTTPException(404, "当前团队没有此 Agent")
     return agent
@@ -32,7 +38,7 @@ def _agent(db, team_id, key):
 def _online(agent):
     peer = control.peers.get(agent.host_id)
     if not peer or peer.team != agent.team_id or agent.status != "online":
-        raise HTTPException(409, "需要在线的独立 Rust Agent 3.3.0 或更新版本")
+        raise HTTPException(409, "需要在线的 Rust Agent 3.3.0 或更新版本")
     return peer
 
 
@@ -75,8 +81,8 @@ async def switch_purpose(request: Request, team_id: str, agent_id: str, purpose:
 @router.get("/agent-ops/{agent_id}/services")
 def discover(request: Request, team_id: str, agent_id: str):
     with get_db_session() as db:
-        current_team(db, request, team_id)
-        agent = _agent(db, team_id, agent_id)
+        actor, _ = current_team(db, request, team_id)
+        agent = _agent(db, team_id, agent_id, relay_actor=actor)
         peer = _online(agent)
         entries = peer.services
         ssh = {f"ssh://{h.host}:{h.port}" for h in db.query(Host).filter_by(
@@ -98,9 +104,11 @@ class Connect(BaseModel):
 def attach(request: Request, team_id: str, agent_id: str, body: Connect):
     with get_db_session() as db:
         actor, user_id = current_team(db, request, team_id)
-        agent = _agent(db, team_id, agent_id)
+        agent = _agent(db, team_id, agent_id, relay_actor=actor)
         target = _service(agent, body.address)
         prefix = agent.name[:48]
+        if is_builtin_agent(agent):
+            prefix += "-" + team_id[:8]
     secret = body.credential.get_secret_value()
     if not secret or len(secret) > 8192:
         raise HTTPException(400, "请填写有效凭证")
@@ -155,10 +163,10 @@ def attach(request: Request, team_id: str, agent_id: str, body: Connect):
                            portainer_endpoint_id=eid, status="online",
                            docker_info={"version": info["ServerVersion"], "connected": True})
     with get_db_session() as db:
-        current_team(db, request, team_id)
-        _service(_agent(db, team_id, agent_id), body.address)
-        already = (db.query(Host).filter_by(relay_agent_id=agent_id, host=target.hostname, port=target.port)
-                   if ssh else db.query(AgentHost).filter_by(relay_agent_id=agent_id, portainer_url=body.address,
+        actor, _ = current_team(db, request, team_id)
+        _service(_agent(db, team_id, agent_id, relay_actor=actor), body.address)
+        already = (db.query(Host).filter_by(team_id=team_id, relay_agent_id=agent_id, host=target.hostname, port=target.port)
+                   if ssh else db.query(AgentHost).filter_by(team_id=team_id, relay_agent_id=agent_id, portainer_url=body.address,
                                                              portainer_endpoint_id=record.portainer_endpoint_id))
         if already.first() or db.query(Host).filter_by(name=record.name).first() or db.query(AgentHost).filter_by(name=record.name).first():
             raise HTTPException(409, "此主机已接入或名称重复")
@@ -184,13 +192,15 @@ def change_route(request: Request, team_id: str, kind: Literal["ssh", "portainer
         host = db.get(Host if kind == "ssh" else AgentHost, host_id)
         if not host or host.team_id != team_id or (kind == "portainer" and host.host_type != kind):
             raise HTTPException(404, "主机不存在")
+        if host.relay_agent_id and is_builtin_agent(db.get(AgentHost, host.relay_agent_id)):
+            _agent(db, team_id, host.relay_agent_id, relay_actor=actor)
         if agent_id:
             address = f"ssh://{host.host}:{host.port}" if kind == "ssh" else host.portainer_url
             try:
                 service = control.endpoint(address)
             except ValueError:
                 raise HTTPException(400, "代理仅支持已登记的内网 IPv4 目标")
-            _service(_agent(db, team_id, agent_id), service)
+            _service(_agent(db, team_id, agent_id, relay_actor=actor), service)
         host.relay_agent_id = agent_id or None
         if kind == "portainer":
             host.status = "offline"

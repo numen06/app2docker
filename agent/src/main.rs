@@ -202,8 +202,10 @@ async fn session(
 
 async fn serve(cfg: Config) -> Result<()> {
     let (purpose, mut mode) = watch::channel(setting("AGENT_PURPOSE").as_deref() == Some("build"));
-    // A personal-token agent keeps one identity and switches only its work channel.
-    if cfg.headers && cfg.secret.is_none() && cfg.token.starts_with("join_") {
+    // The bundled client also reports inventory over its loopback connection.
+    let builtin = setting("AGENT_BUILTIN").as_deref() == Some("1")
+        && cfg.endpoint.host_str() == Some("127.0.0.1");
+    if cfg.headers && cfg.secret.is_none() && (cfg.token.starts_with("join_") || builtin) {
         tokio::spawn(control::run(cfg.clone(), purpose.clone()));
     }
     let (metrics_tx, metrics) = watch::channel(host::snapshot(cfg.deploy).await);

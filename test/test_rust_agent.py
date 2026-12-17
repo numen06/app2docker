@@ -12,7 +12,10 @@ def test_local_environment(monkeypatch):
     monkeypatch.setenv("A2D_CI_REPOSITORIES", "private")
     monkeypatch.setenv("AGENT_SECRET_KEY", "secret")
     monkeypatch.delenv("A2D_LOCAL_AGENT_ALLOW_DEPLOY", raising=False)
+    monkeypatch.setenv("A2D_LOCAL_AGENT_RELAY_TARGETS", "ssh://172.18.0.4:22")
     env = local_agent.child_env("agent", 8000)
+    assert env["AGENT_BUILTIN"] == env["AGENT_RELAY_DISCOVERY"] == "1"
+    assert env["AGENT_RELAY_TARGETS"] == "ssh://172.18.0.4:22"
     assert not {"AGENT_SECRET_KEY", "A2D_CI_REPOSITORIES"} & env.keys()
     assert env["AGENT_AUTH_HEADERS"] == "1" and env["AGENT_ALLOW_DEPLOY"] == "0"
     assert env["SERVER_URL"] == "http://127.0.0.1:8000"
@@ -24,16 +27,25 @@ async def test_rust_agent_wire_protocol():
         pytest.skip("Build agent or set A2D_AGENT_BIN to run wire test")
     events = asyncio.Queue()
     connections = 0
+    control = asyncio.Event()
 
     async def accept(ws):
         nonlocal connections
-        connections += 1
         try:
             request = getattr(ws, "request", None)
             path = request.path if request else ws.path
             headers = request.headers if request else ws.request_headers
-            assert path == "/api/ws/agent"
             assert headers.get("x-app2docker-token") == "qa-local"
+            if path == "/api/ws/agent-control":
+                await ws.send(json.dumps({"type": "purpose", "purpose": "deploy"}))
+                inventory = json.loads(await ws.recv())
+                assert inventory["services"] == ["ssh://172.18.0.4:22"]
+                assert not inventory["local"]
+                control.set()
+                await ws.wait_closed()
+                return
+            assert path == "/api/ws/agent"
+            connections += 1
             await ws.send(json.dumps({"type": "pending" if connections == 1 else "welcome", "host_id": "local"}))
             data = json.loads(await ws.recv())
             assert data["type"] == "host_info"
@@ -59,13 +71,14 @@ async def test_rust_agent_wire_protocol():
     async with websockets.serve(accept, "127.0.0.1", 0) as server:
         env = local_agent.child_env("qa-local", server.sockets[0].getsockname()[1])
         env["AGENT_ALLOW_DEPLOY"] = "0"
+        env["AGENT_RELAY_TARGETS"] = "ssh://172.18.0.4:22"
         env["DOCKER_HOST"] = "unix:///tmp/no-agent-test-socket"
         process = await asyncio.create_subprocess_exec(binary, env=env)
         try:
             result = await asyncio.wait_for(events.get(), timeout=60)
             if isinstance(result, Exception):
                 raise result
-            assert connections == 2
+            assert connections == 2 and control.is_set()
         finally:
             if process.returncode is None:
                 process.terminate()

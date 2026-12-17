@@ -10,7 +10,7 @@
       ]" />
 
         <div v-if="activeTab === 'hosts'" class="host-manager-toolbar__actions">
-          <HostOperations ref="operations" :agents="hosts" @refresh="refreshOperations" />
+          <HostOperations ref="operations" :agents="agentChoices" @refresh="refreshOperations" />
           <HostJoin @refresh="loadHosts" />
           <UiDropdown>
             <template #trigger><Button size="sm"><AppIcon name="plus" />添加主机</Button></template>
@@ -72,7 +72,7 @@
       </div>
       <div v-else class="host-cards-grid">
         <HostCard v-for="host in visibleHosts" :key="host.host_type + ':' + host.host_id"
-          :host="host" :agents="hosts" :testing="testingSsh === host.host_id" @action="hostAction($event, host)" />
+          :host="host" :agents="agentChoices" :testing="testingSsh === host.host_id" @action="hostAction($event, host)" />
       </div>
       <HostManager ref="hostManager" @changed="refreshSsh" />
     </div>
@@ -895,15 +895,18 @@ export default {
     }
   },
   computed: {
+    agentChoices() {
+      const local = this.localAgent ? [{ ...this.localAgent, name: '内置 Agent', host_type: 'agent',
+        host_id: this.localAgent.host_id || 'builtin', builtin: true }] : []
+      return [...local, ...this.hosts.map(h => ({ ...h, host_type: h.host_type || 'agent' }))]
+    },
     relayFilter() {
-      return this.hosts.find(h => h.host_id === this.relayId)
+      return this.agentChoices.find(h => h.host_id === this.relayId)
     },
     visibleHosts() {
-      const local = this.localAgent ? [{ ...this.localAgent, name: '本地主机', host_type: 'agent',
-        host_id: 'builtin', builtin: true }] : []
       const ssh = this.sshHosts.map(h => ({ ...h, host_type: 'ssh', probe: this.sshProbes[h.host_id] }))
-      const agents = this.hosts.map(h => ({ ...h, host_type: h.host_type || 'agent' }))
-      const all = [...local, ...ssh, ...agents]
+      const agents = this.agentChoices.map(h => ({ ...h }))
+      const all = [...agents.filter(a => a.builtin), ...ssh, ...agents.filter(a => !a.builtin)]
       const counts = new Map()
       for (const h of all) {
         if (h.relay_agent_id) counts.set(h.relay_agent_id, (counts.get(h.relay_agent_id) || 0) + 1)

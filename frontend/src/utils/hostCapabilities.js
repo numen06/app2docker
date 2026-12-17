@@ -12,7 +12,7 @@ export function hostCapabilities(host) {
     return {
       build: available ? state('本机执行', 'success') : blocked('未就绪'),
       deploy: host.deploy_enabled === false ? blocked('发布关闭') : state('只读'),
-      note: '内置客户端仅展示状态，不能作为团队部署目标。',
+      note: host.managed ? '支持发现本机 Portainer，也可代理 SSH 和 Portainer 主机。' : '内置客户端不作为团队部署目标。',
     }
   }
   if (host.relayOffline) {

@@ -5,6 +5,8 @@ import os
 import shutil
 
 log = logging.getLogger(__name__)
+# Set only for the unassigned host actually launched by this server process.
+registered_id = None
 
 
 def child_env(token, port):
@@ -13,7 +15,9 @@ def child_env(token, port):
                "DOCKER_CERT_PATH", "SSL_CERT_FILE", "SSL_CERT_DIR")
     return {**{k: os.environ[k] for k in allowed if k in os.environ},
             "SERVER_URL": f"http://127.0.0.1:{int(port)}",
-            "AGENT_TOKEN": token, "AGENT_AUTH_HEADERS": "1",
+            "AGENT_TOKEN": token, "AGENT_AUTH_HEADERS": "1", "AGENT_BUILTIN": "1",
+            "AGENT_RELAY_DISCOVERY": "1",
+            "AGENT_RELAY_TARGETS": os.getenv("A2D_LOCAL_AGENT_RELAY_TARGETS", ""),
             "AGENT_ALLOW_DEPLOY": "1" if os.getenv("A2D_LOCAL_AGENT_ALLOW_DEPLOY") == "1" else "0"}
 
 
@@ -72,6 +76,8 @@ def admin_summary(hosts, *, is_admin):
 
 
 def start(manager, port):
+    global registered_id
+    registered_id = None
     if os.environ.get("A2D_LOCAL_AGENT_ENABLED") == "0":
         return None
     binary = shutil.which(os.environ.get("A2D_AGENT_BIN", "app2docker-agent"))
@@ -81,8 +87,12 @@ def start(manager, port):
     agent = next((host for host in manager.list_agent_hosts() if host.get("name") == "本地主机"), None)
     if not agent:
         agent = manager.add_agent_host(name="本地主机", description="主程序自动注册的本地 Agent")
+    if agent.get("host_type") != "agent" or agent.get("team_id") or agent.get("created_by"):
+        log.error("Reserved local agent name is owned by another resource")
+        return None
     token = agent.get("token")
     if not token:
         log.error("Local host has no Agent token")
         return None
+    registered_id = agent["host_id"]
     return asyncio.create_task(supervise(binary, child_env(token, port)), name="local-rust-agent")

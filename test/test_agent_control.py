@@ -32,6 +32,50 @@ class AgentControlTests(unittest.TestCase):
         self.enterContext(patch.dict(control.peers, {"a": self.peer}))
         self.enterContext(patch.dict(ops.build_workers._slots, {}, clear=True))
 
+    def test_builtin_relay_requires_both_admin_roles_and_denies_switch(self):
+        with self.session() as db:
+            node = db.get(AgentHost, "a")
+            node.team_id = None
+            node.name = "本地主机"
+            db.commit()
+        self.peer.team = None
+        with patch.object(ops, "check_role", return_value=False):
+            with self.assertRaises(HTTPException) as denied:
+                ops.discover(None, "t", "a")
+            self.assertEqual(denied.exception.status_code, 403)
+        with patch.object(ops, "check_role", return_value=True):
+            with patch.object(ops, "current_team", side_effect=HTTPException(403)):
+                with self.assertRaises(HTTPException):
+                    ops.discover(None, "t", "a")
+            self.assertEqual(len(ops.discover(None, "t", "a")["services"]), 2)
+            with self.assertRaises(HTTPException):
+                asyncio.run(ops.switch_purpose(None, "t", "a", "build"))
+            self.peer.send.assert_not_awaited()
+            with self.session() as db:
+                ssh = Host(host_id="s", name="ssh", host="172.18.0.3", port=22, username="test", team_id="t")
+                db.add(ssh)
+                db.commit()
+            ops.change_route(None, "t", "ssh", "s", "a")
+            with self.session() as db:
+                self.assertEqual(relay_agent_name(db.get(Host, "s")), "内置 Agent")
+            self.assertFalse(any(i["joined"] for i in ops.discover(None, "other", "a")["services"]))
+
+    def test_only_supervised_loopback_identity(self):
+        from backend import local_agent
+        from backend.agent_host_manager import AgentHostManager
+        host = dict(host_id="a", name="本地主机", team_id=None, created_by=None, host_type="agent", purpose="deploy")
+        ws = SimpleNamespace(client=SimpleNamespace(host="127.0.0.1"), headers={"x-app2docker-token": "legacy"})
+        with patch.object(local_agent, "registered_id", "a"), patch.object(
+                AgentHostManager, "get_agent_host_by_token", return_value=host):
+            self.assertEqual(control._identity(ws), host)
+            ws.client.host = "172.18.0.2"
+            self.assertIsNone(control._identity(ws))
+            ws.client.host = "127.0.0.1"
+            host["team_id"] = "t"
+            self.assertIsNone(control._identity(ws))
+            host.update(team_id=None, host_id="other")
+            self.assertIsNone(control._identity(ws))
+
     def test_private_only(self):
         self.assertEqual(control.endpoint("ssh://172.18.0.3"), self.ssh)
         for target in ["https://8.8.8.8", "http://169.254.169.254", "ssh://127.0.0.1",

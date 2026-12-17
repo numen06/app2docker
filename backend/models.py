@@ -1098,6 +1098,11 @@ class HostGroupPermission(Base):
     )
 
 
+def is_builtin_agent(agent):
+    return bool(agent and agent.host_type == "agent" and agent.name == "本地主机"
+                and not agent.team_id and not agent.created_by)
+
+
 def relay_agent_name(host):
     """Resolve the current display name without copying it into target records."""
     if not host.relay_agent_id:
@@ -1105,6 +1110,8 @@ def relay_agent_name(host):
     from sqlalchemy.orm import object_session
     db = object_session(host)
     agent = db.get(AgentHost, host.relay_agent_id) if db else None
+    if is_builtin_agent(agent):
+        return "内置 Agent"
     if agent and agent.host_type == "agent" and agent.team_id == host.team_id:
         return agent.name
     return None

@@ -1,4 +1,4 @@
-"""Control plane for individually enrolled Rust agents. No externally listening proxy."""
+"""Control plane for enrolled and bundled Rust agents. No externally listening proxy."""
 import asyncio
 import ipaddress
 import secrets
@@ -70,7 +70,17 @@ class Peer:
 def _identity(ws):
     from backend.agent_host_manager import AgentHostManager
     token = ws.headers.get("x-app2docker-token", "")
-    if token.startswith("join_"):
+    if not token.startswith("join_"):
+        from backend import local_agent
+        if not local_agent.registered_id or not ws.client or ws.client.host != "127.0.0.1":
+            return None
+        host = AgentHostManager().get_agent_host_by_token(token)
+        if (host and host["host_id"] == local_agent.registered_id and not host["team_id"]
+                and not host["created_by"] and host["host_type"] == "agent"
+                and host["name"] == "本地主机" and host["purpose"] == "deploy"):
+            return host
+        return None
+    else:
         host = AgentHostManager().get_agent_host_by_token(token)
         if host and host["team_id"] and host["host_type"] == "agent":
             return host

@@ -71,6 +71,16 @@ async fn inventory() -> (BTreeSet<String>, BTreeSet<String>) {
             let ip = fields.next()?;
             fields.any(|x| x == "host.docker.internal").then_some(ip)
         }).unwrap_or_default();
+        // Docker Desktop resolves the host gateway in DNS without an /etc/hosts entry.
+        let resolved;
+        let gateway = if gateway.is_empty() && setting("AGENT_BUILTIN").as_deref() == Some("1") {
+            resolved = match timeout(Duration::from_secs(2), tokio::net::lookup_host(("host.docker.internal", 0))).await {
+                Ok(Ok(mut ips)) => ips.find(|addr| matches!(addr.ip(), std::net::IpAddr::V4(ip) if ip.is_private()))
+                    .map(|addr| addr.ip().to_string()).unwrap_or_default(),
+                _ => String::new(),
+            };
+            resolved.as_str()
+        } else { gateway };
         if let Some(rows) = host::output(&["ps", "--format", "{{.ID}} {{.Image}} {{.Ports}}"]).await {
             let mut candidates = BTreeSet::new();
             for row in rows.lines() {
@@ -152,7 +162,7 @@ async fn session(cfg: &Config, mode: &watch::Sender<bool>) -> Result<()> {
                     let msg: Value = serde_json::from_str(&text)?;
                     match msg["type"].as_str() {
                         Some("purpose") => {
-                            let build = msg["purpose"] == "build";
+                            let build = msg["purpose"] == "build" && cfg.token.starts_with("join_");
                             if build != *mode.borrow() { mode.send(build)?; }
                         }
                         Some("service") if services.len() < 16 => {

@@ -19,6 +19,7 @@ const target = ref(null), agent = ref(""), mode = ref("");
 const services = ref([]), address = ref(""), endpoints = ref([]), endpoint = ref("");
 const username = ref(""), credential = ref(""), busy = ref(false), error = ref("");
 const selected = computed(() => services.value.find(s => s.address === address.value));
+const builtin = computed(() => agents.value.some(a => a.builtin && a.host_id === agent.value));
 const route = computed(() => mode.value === "route");
 const additional = ref(false);
 const canConnect = computed(() => selected.value && (!selected.value.joined || additional.value));
@@ -141,7 +142,7 @@ async function save() {
           <option v-for="a in agents" :key="a.host_id" :value="a.host_id">{{ a.name }}</option>
         </NativeSelect>
       </div>
-      <p v-if="!agents.length" class="text-muted-foreground">暂无在线的独立 Agent。请通过「一键接入」安装 Rust Agent 3.3.0 或更高版本。内置客户端不参与代理。</p>
+      <p v-if="!agents.length" class="text-muted-foreground">暂无可用的在线 Agent。请检查内置 Agent 的状态和管理权限，或通过「一键接入」安装独立 Agent 3.3.0 或更高版本。</p>
       <p v-if="route" class="text-muted-foreground">切换后将使用原凭证。请确认目标地址可信，所选 Agent 的服务清单中须包含该地址。</p>
       <template v-else-if="agents.length">
         <div class="flex items-center justify-between gap-2">
@@ -153,7 +154,10 @@ async function save() {
             {{ s.local ? '本机 ' : '' }}{{ s.kind === 'ssh' ? 'SSH' : 'Portainer' }} · {{ s.address }}{{ s.joined ? '（已接入）' : '' }}
           </option>
         </NativeSelect>
-        <p v-else class="text-muted-foreground">{{ busy ? "正在读取服务清单…" : "尚未发现服务。请检查本机 Portainer 容器及端口，或通过 APP2DOCKER_RELAY_TARGETS 登记内网地址。约 20 秒后可刷新。" }}</p>
+        <p v-else-if="busy" class="text-muted-foreground">正在读取服务清单…</p>
+        <p v-else class="break-words text-muted-foreground">尚未发现服务。请检查本机 Portainer 容器及端口，或通过
+          <code class="break-all">{{ builtin ? 'A2D_LOCAL_AGENT_RELAY_TARGETS' : 'APP2DOCKER_RELAY_TARGETS' }}</code>
+          登记内网地址。约 20 秒后可刷新。</p>
         <div v-if="selected?.joined && !additional" class="space-y-2 text-muted-foreground">
           <p>该服务已通过此 Agent 接入。</p>
           <Button v-if="!ssh" variant="outline" size="sm" @click="additional = true">接入其他环境</Button>

@@ -6,6 +6,12 @@
 
 新主机默认用于部署，实际发布仍由 `AGENT_ALLOW_DEPLOY` 单独控制。要分担单架构 Docker 镜像构建，请在 HTTPS 工作台用「一键接入 → Agent → 分担构建」。签发时绑定团队与用途，安装脚本传入 `AGENT_PURPOSE=build`。构建节点需要 3.2.0 或更新的独立 Agent 镜像及 Docker Buildx，使用单独的 WebSocket 通道和独立令牌。它只接收本团队的构建上下文和参数，每次构建一个镜像，回传上限 8 GiB。只接入可信机器，使用 `.dockerignore` 排除敏感文件。
 
+## 内置 Agent 代理
+
+内置 Rust Agent 3.3.0 随主程序启动，保留本机身份。平台管理员在自己管理的团队中打开「主机管理 → 内置 Agent → 发现并接入」，可查看本机 Portainer 并验证凭证。接入的 SSH、Portainer 是当前团队的独立主机，可按代理筛选。内置 Agent 不参与用途切换，发现和代理无需开启业务发布。
+
+如需添加其他内网地址，在主程序容器上设置 `A2D_LOCAL_AGENT_RELAY_TARGETS`，格式同下文的独立 Agent 地址列表，重建主程序容器后生效。Linux Docker 主机如需通过宿主机端口发现服务，请为主程序配置 `--add-host host.docker.internal:host-gateway`。Docker Desktop 可使用内置 DNS。发现清单不会自动保存凭证或创建主机。
+
 ## 切换用途与发现服务
 
 一键接入的独立 Rust Agent 从 3.3.0 起支持在线切换。团队管理员在主机卡片点击「切换为构建」或「切换为部署」并确认即可。主机身份和代理关系保留，任务执行中无法切换。旧版独立客户端需先升级，内置客户端不参与切换。

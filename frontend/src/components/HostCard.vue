@@ -22,7 +22,7 @@ const subtitle = computed(() => {
   if (ssh.value) return h.username + "@" + h.host + ":" + h.port;
   if (portainer.value) return "Endpoint " + (h.portainer_endpoint_id ?? "—");
   const version = h.version || info.value.agent_version;
-  return [h.builtin ? "内置客户端" : info.value.ip, info.value.os, info.value.arch,
+  return [h.builtin ? "本地主机" : info.value.ip, info.value.os, info.value.arch,
     version && (info.value.agent_runtime === "rust" || h.builtin ? "Rust " : "Agent ") + version]
     .filter(Boolean).join(" · ") || "等待主机上报";
 });
@@ -73,7 +73,7 @@ const time = computed(() => {
             <h5 class="host-card__title" :title="host.name">{{ host.name }}</h5>
             <div class="host-card__meta" :title="subtitle">{{ subtitle }}</div>
           </div>
-          <Badge v-if="host.builtin">只读</Badge>
+          <Badge v-if="host.builtin" :variant="host.managed ? 'info' : 'default'">{{ host.managed ? "支持代理" : "内置" }}</Badge>
           <div v-else class="host-card__tools">
             <template v-if="ssh">
               <Button variant="ghost" size="icon" class="size-7" icon="plug" aria-label="测试连接" title="测试连接" :loading="testing" @click="$emit('action', 'test')" />
@@ -119,7 +119,7 @@ const time = computed(() => {
             <span v-for="metric in metrics" :key="metric">{{ metric }}</span>
           </div>
         </div>
-        <div v-if="!host.builtin" class="flex flex-wrap items-center gap-2 border-t pt-3 text-xs">
+        <div v-if="!host.builtin || (team.canManageTeam && host.managed)" class="flex flex-wrap items-center gap-2 border-t pt-3 text-xs">
           <template v-if="ssh || portainer">
             <span class="min-w-0 flex-1 text-muted-foreground">{{ !host.relay_agent_id ? '服务端直连'
               : !relay ? '经 Agent 连接' : relay.managed && relay.status === 'online' ? '代理在线' : '代理未连接' }}</span>
@@ -129,7 +129,7 @@ const time = computed(() => {
             <p v-if="host.local_portainer" class="w-full font-medium text-primary">
               {{ host.local_portainer === 'joined' ? '本机 Portainer 已接入' : '发现本机 Portainer' }}
             </p>
-            <Button size="sm" variant="outline" :disabled="host.status !== 'online' || host.deploying || host.worker_state === 'busy'"
+            <Button v-if="!host.builtin" size="sm" variant="outline" :disabled="host.status !== 'online' || host.deploying || host.worker_state === 'busy'"
               @click="$emit('action','purpose')">{{ host.purpose === 'build' ? '切换为部署' : '切换为构建' }}</Button>
             <Button size="sm" :variant="host.local_portainer === 'found' ? 'default' : 'outline'"
               :disabled="host.status !== 'online'" @click="$emit('action','discover')">发现并接入</Button>

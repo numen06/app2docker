@@ -12201,6 +12201,25 @@ async def list_agent_hosts(
 
         db = get_db_session()
         try:
+            def add_agent_state(target, key, scope):
+                peer = peers.get(key)
+                target["managed"] = peer is not None
+                target["deploying"] = is_deploying(key)
+                target["service_count"] = len(peer.services) if peer else 0
+                if peer:
+                    local = {url for url in peer.local_services if url.startswith(("http:", "https:"))}
+                    if local:
+                        joined = {item.portainer_url for item in db.query(AgentHost).filter_by(
+                            team_id=scope, relay_agent_id=key, host_type="portainer")}
+                        target["local_portainer"] = "joined" if local & joined else "found"
+
+            if local_status is not None:
+                from backend.local_agent import registered_id
+                from backend.team_permissions import get_team_member
+                member = get_team_member(db, team_id, user_id)
+                if registered_id and member and member.role in ("owner", "admin"):
+                    local_status["host_id"] = registered_id
+                    add_agent_state(local_status, registered_id, team_id)
             filtered = []
             for h in hosts:
                 hid = h.get("host_id")
@@ -12214,17 +12233,7 @@ async def list_agent_hosts(
                         db, user_id, "agent_host", hid
                     )
                     if h.get("host_type") == "agent":
-                        h["managed"] = hid in peers
-                        h["deploying"] = is_deploying(hid)
-                        peer = peers.get(hid)
-                        h["service_count"] = len(peer.services) if peer else 0
-                        if peer:
-                            local = {url for url in peer.local_services if url.startswith(("http:", "https:"))}
-                            joined = set()
-                            if local:
-                                joined = {item.portainer_url for item in db.query(AgentHost).filter_by(
-                                    team_id=row.team_id, relay_agent_id=hid, host_type="portainer")}
-                            h["local_portainer"] = "joined" if local & joined else "found" if local else None
+                        add_agent_state(h, hid, row.team_id)
                     if h.get("purpose") == "build":
                         h["worker_state"] = worker_state(hid)
                     filtered.append(h)
