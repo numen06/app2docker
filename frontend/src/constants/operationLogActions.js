@@ -1,5 +1,8 @@
 /** 操作日志 action → 中文名称（与后端 OperationLogger.log 的 operation 一致） */
 export const OPERATION_LOG_LABELS = {
+  host_purpose_change: "切换主机用途",
+  host_service_join: "通过 Agent 接入服务",
+  host_route_change: "更改主机连接方式",
   host_join_issue: "签发接入命令",
   host_join_revoke: "撤销接入命令",
   host_join_complete: "主机登记",

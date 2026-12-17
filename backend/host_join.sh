@@ -80,6 +80,8 @@ install_agent() {
     export AGENT_TOKEN
     docker run -d --name app2docker-agent --hostname "$machine" \
         --restart unless-stopped --read-only --cap-drop ALL --security-opt no-new-privileges \
+        --add-host host.docker.internal:host-gateway -e AGENT_RELAY_DISCOVERY=1 \
+        -e AGENT_RELAY_TARGETS="${APP2DOCKER_RELAY_TARGETS:-}" \
         --tmpfs /tmp:rw,noexec,nosuid,nodev,size=128m -e AGENT_PURPOSE="$purpose" \
         -e AGENT_TOKEN -e SERVER_URL="$server" -e AGENT_AUTH_HEADERS=1 -e AGENT_ALLOW_DEPLOY=0 \
         -v /var/run/docker.sock:/var/run/docker.sock:ro "$image" >/dev/null \

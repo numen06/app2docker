@@ -163,7 +163,7 @@
                   :key="`top-portainer-${host.host_id}`"
                   :value="host.host_id"
                 >
-                  {{ host.name }} ({{ host.portainer_url ||"-" }})
+                  {{ targetHostLabel(host) }} ({{ host.portainer_url ||"-" }})
                 </option>
               </NativeSelect>
             </div>
@@ -648,7 +648,7 @@
                     :key="host.host_id"
                     :value="host.host_id"
                   >
-                    {{ host.name }} ({{ host.portainer_url ||"-" }})
+                    {{ targetHostLabel(host) }} ({{ host.portainer_url ||"-" }})
                   </option>
                 </NativeSelect>
               </div>
@@ -762,7 +762,7 @@
                       class="text-sm text-foreground"
                       :for="`host-${host.host_id}`"
                     >
-                      {{ host.name }}
+                      {{ targetHostLabel(host) }}
                       <Badge :variant="host.status === 'completed' ? 'success' : host.status === 'failed' ? 'danger' : host.status === 'running' ? 'info' : 'default'" class="ml-1">
                         {{ getStatusText(host.status) }}
                       </Badge>
@@ -801,7 +801,7 @@
                       class="text-sm text-foreground"
                       :for="`host-${host.host_id}`"
                     >
-                      {{ host.name }}
+                      {{ targetHostLabel(host) }}
                       <Badge :variant="host.status === 'completed' ? 'success' : host.status === 'failed' ? 'danger' : host.status === 'running' ? 'info' : 'default'" class="ml-1">
                         {{ getStatusText(host.status) }}
                       </Badge>
@@ -837,7 +837,7 @@
                       class="text-sm text-foreground"
                       :for="`host-${host.host_id}`"
                     >
-                      {{ host.name }}
+                      {{ targetHostLabel(host) }}
                       <Badge v-if="host.docker_enabled" variant="info" class="ml-1">Docker</Badge>
                       <span
                         v-if="host.docker_version"
@@ -1522,7 +1522,7 @@
                       :key="host.host_id"
                       :value="host.host_id"
                     >
-                      {{ host.name }} ({{ host.portainer_url ||"-" }})
+                      {{ targetHostLabel(host) }} ({{ host.portainer_url ||"-" }})
                     </option>
                   </NativeSelect>
                 </div>
@@ -1638,7 +1638,7 @@
                         class="text-sm text-foreground"
                         :for="`edit-host-${host.host_id}`"
                       >
-                        {{ host.name }}
+                        {{ targetHostLabel(host) }}
                         <Badge :variant="host.status === 'completed' ? 'success' : host.status === 'failed' ? 'danger' : host.status === 'running' ? 'info' : 'default'" class="ml-1">
                           {{ getStatusText(host.status) }}
                         </Badge>
@@ -1677,7 +1677,7 @@
                         class="text-sm text-foreground"
                         :for="`edit-host-${host.host_id}`"
                       >
-                        {{ host.name }}
+                        {{ targetHostLabel(host) }}
                         <Badge :variant="host.status === 'completed' ? 'success' : host.status === 'failed' ? 'danger' : host.status === 'running' ? 'info' : 'default'" class="ml-1">
                           {{ getStatusText(host.status) }}
                         </Badge>
@@ -1716,7 +1716,7 @@
                         class="text-sm text-foreground"
                         :for="`edit-host-${host.host_id}`"
                       >
-                        {{ host.name }}
+                        {{ targetHostLabel(host) }}
                         <Badge v-if="host.docker_enabled" variant="info" class="ml-1">Docker</Badge>
                         <span
                           v-if="host.docker_version"
@@ -2528,6 +2528,10 @@ export default {
     }
   },
   methods: {
+    targetHostLabel(host) {
+      if (!host.relay_agent_id) return host.name
+      return host.name + " · Agent 代理 · " + (host.relay_agent_name || host.relay_agent_id)
+    },
     goToPage(page) {
       if (page < 1 || page > this.totalPages) return;
       this.loadTasks(page);

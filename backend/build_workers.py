@@ -97,6 +97,7 @@ class Slot:
         self.wake = asyncio.Event()
         self.job = None
         self.ready = False
+        self.retiring = False
 
 
 class Job:
@@ -269,6 +270,8 @@ async def worker_socket(ws: WebSocket):
                     if not future.done():
                         future.cancel()
                 await asyncio.gather(read, wake, return_exceptions=True)
+            if slot.retiring:
+                break
             if read in done:
                 report = read.result()
                 info = report["host_info"]
@@ -289,7 +292,8 @@ async def worker_socket(ws: WebSocket):
             _slots.pop(key, None)
             if slot.job:
                 slot.job.done.set()
-        manager.update_host_status(key, "offline", {"building": False})
+        if not slot.retiring:
+            manager.update_host_status(key, "offline", {"building": False})
         try:
             await ws.close()
         except RuntimeError:

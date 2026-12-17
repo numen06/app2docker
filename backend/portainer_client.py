@@ -39,6 +39,7 @@ class PortainerClient:
         api_key: Optional[str] = None,
         username: Optional[str] = None,
         password: Optional[str] = None,
+        relay_agent_id: Optional[str] = None,
         auth_mode: Optional[str] = None,
     ) -> "PortainerClient":
         """根据认证模式创建客户端。"""
@@ -46,19 +47,18 @@ class PortainerClient:
         if mode == "password":
             if not username or not password:
                 raise ValueError("账号密码模式需要提供 username 和 password")
-            jwt = cls.login_with_password(url, username, password)
-            return cls(url, jwt, endpoint_id)
+            return cls(url, "", endpoint_id, username=username, password=password, relay_agent_id=relay_agent_id)
         if not api_key:
             raise ValueError("API Key 模式需要提供 api_key")
-        return cls(url, api_key, endpoint_id)
+        return cls(url, api_key, endpoint_id, relay_agent_id=relay_agent_id)
 
     @classmethod
-    def login_with_password(cls, url: str, username: str, password: str) -> str:
+    def login_with_password(cls, url: str, username: str, password: str, session=None) -> str:
         """使用用户名密码登录 Portainer，返回 JWT。"""
         api_url = cls._normalize_api_url(url)
         auth_url = f"{api_url}/auth"
         try:
-            response = requests.post(
+            response = (session or requests).post(
                 auth_url,
                 json={"Username": username, "Password": password},
                 headers={"Content-Type": "application/json"},
@@ -91,6 +91,7 @@ class PortainerClient:
         *,
         username: Optional[str] = None,
         password: Optional[str] = None,
+        relay_agent_id: Optional[str] = None,
     ):
         """
         初始化 Portainer 客户端
@@ -104,11 +105,12 @@ class PortainerClient:
         """
         self.url = self._normalize_api_url(url)
         self.endpoint_id = endpoint_id
-        self.session = requests.Session()
+        from backend.agent_control import portainer_session
+        self.session = portainer_session(relay_agent_id, url)
         self.session.headers.update({"Content-Type": "application/json"})
 
         if username and password:
-            self.api_key = self.login_with_password(url, username, password)
+            self.api_key = self.login_with_password(url, username, password, self.session)
             logger.info(
                 f"PortainerClient 初始化(账号密码): URL={self.url}, EndpointID={endpoint_id}"
             )

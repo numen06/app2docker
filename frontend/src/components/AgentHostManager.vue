@@ -10,6 +10,7 @@
       ]" />
 
         <div v-if="activeTab === 'hosts'" class="host-manager-toolbar__actions">
+          <HostOperations ref="operations" :agents="hosts" @refresh="refreshOperations" />
           <HostJoin @refresh="loadHosts" />
           <UiDropdown>
             <template #trigger><Button size="sm"><AppIcon name="plus" />添加主机</Button></template>
@@ -55,6 +56,11 @@
       </div>
     </div>
 
+    <div v-if="activeTab === 'hosts' && relayFilter" class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
+      <AppIcon name="network-wired" class="text-primary" />
+      <span class="min-w-0 flex-1 break-all">由 {{ relayFilter.name }} 代理 · {{ visibleHosts.length }} 台主机</span>
+      <Button variant="outline" size="sm" @click="relayId = ''; filterType = 'all'">查看全部主机</Button>
+    </div>
     <!-- 主机列表标签页 -->
     <div v-show="activeTab === 'hosts'">
       <div v-if="loading && !visibleHosts.length" class="host-manager-empty">
@@ -66,7 +72,7 @@
       </div>
       <div v-else class="host-cards-grid">
         <HostCard v-for="host in visibleHosts" :key="host.host_type + ':' + host.host_id"
-          :host="host" :testing="testingSsh === host.host_id" @action="hostAction($event, host)" />
+          :host="host" :agents="hosts" :testing="testingSsh === host.host_id" @action="hostAction($event, host)" />
       </div>
       <HostManager ref="hostManager" @changed="refreshSsh" />
     </div>
@@ -337,10 +343,12 @@
                     type="text"
 
                     v-model="hostForm.portainer_url"
+                    :readonly="!!editingHost?.relay_agent_id"
                     placeholder="http://portainer.example.com:9000"
                     required
                   />
-                  <small class="text-muted-foreground">Portainer 服务器的 API 地址</small>
+                  <small v-if="editingHost?.relay_agent_id" class="text-muted-foreground">该主机经 Agent 连接，地址已锁定。更换凭证后请先保存，再刷新状态。</small>
+                  <small v-else class="text-muted-foreground">Portainer 服务器的 API 地址</small>
                 </div>
                 <div class="mb-3">
                   <UiLabel class="block text-sm font-medium text-foreground mb-2">认证方式</UiLabel>
@@ -466,7 +474,7 @@
                     type="button"
                     variant="outline" size="sm"
                     @click="testPortainerConnection"
-                    :disabled="testingConnection"
+                    :disabled="testingConnection || (!!editingHost?.relay_agent_id && !canUseSavedPortainerCredentials)"
                   >
                     <AppIcon v-if="testingConnection"  name="spinner" class="mr-1" spin />
                     <AppIcon v-else  name="plug" class="mr-1" />
@@ -554,7 +562,7 @@
 
                 v-model="agentImage"
                 @change="loadDeployCommand"
-                placeholder="local/app2docker-agent:3.2.0"
+                placeholder="local/app2docker-agent:3.3.0"
               />
             </div>
             <div v-if="deployCommand" class="mb-3">
@@ -748,7 +756,7 @@
 
                 v-model="agentImage"
                 @change="loadSecretDeployCommand"
-                placeholder="local/app2docker-agent:3.2.0"
+                placeholder="local/app2docker-agent:3.3.0"
               />
             </div>
             <div class="mb-3">
@@ -802,13 +810,14 @@ import FormDialog from "@/components/ui/dialog/FormDialog.vue";
 import axios from 'axios';
 import HostJoin from "./HostJoin.vue";
 import HostCard from "./HostCard.vue";
+import HostOperations from "./HostOperations.vue";
 import HostManager from './HostManager.vue';
 import { copyToClipboard as doCopy } from '../utils/clipboard.js';
 
 export default {
   name: 'AgentHostManager',
   components: {
-    HostJoin, HostCard,
+    HostJoin, HostCard, HostOperations,
     HostManager,
     Button,
     FormDialog,
@@ -824,6 +833,7 @@ export default {
       localAgent: null,
       hosts: [], // Agent主机列表
       sshHosts: [], // SSH主机列表
+      relayId: '',
       sshProbes: {},
       testingSsh: null,
       loading: false,
@@ -834,7 +844,7 @@ export default {
       selectedHost: null,
       saving: false,
       deployType: 'compose',
-      agentImage: 'local/app2docker-agent:3.2.0',
+      agentImage: 'local/app2docker-agent:3.3.0',
       deployCommand: null,
       deployComposeContent: null,
       loadingDeployCommand: false,
@@ -885,12 +895,30 @@ export default {
     }
   },
   computed: {
+    relayFilter() {
+      return this.hosts.find(h => h.host_id === this.relayId)
+    },
     visibleHosts() {
       const local = this.localAgent ? [{ ...this.localAgent, name: '本地主机', host_type: 'agent',
         host_id: 'builtin', builtin: true }] : []
       const ssh = this.sshHosts.map(h => ({ ...h, host_type: 'ssh', probe: this.sshProbes[h.host_id] }))
       const agents = this.hosts.map(h => ({ ...h, host_type: h.host_type || 'agent' }))
-      return [...local, ...ssh, ...agents].filter(h => this.filterType === 'all' || h.host_type === this.filterType)
+      const all = [...local, ...ssh, ...agents]
+      const counts = new Map()
+      for (const h of all) {
+        if (h.relay_agent_id) counts.set(h.relay_agent_id, (counts.get(h.relay_agent_id) || 0) + 1)
+      }
+      const controls = new Map(agents.map(a => [a.host_id, a]))
+      for (const a of agents) a.relayCount = counts.get(a.host_id) || 0
+      for (const h of all) {
+        const relay = controls.get(h.relay_agent_id)
+        if (relay && (!relay.managed || relay.status !== 'online')) {
+          h.relayOffline = true
+          h.status = 'offline'
+        }
+      }
+      return all.filter(h => (!this.relayFilter || h.relay_agent_id === this.relayId)
+        && (this.filterType === 'all' || h.host_type === this.filterType))
     },
     pendingHostsCount() {
       return this.pendingHosts.length
@@ -900,7 +928,7 @@ export default {
       return this.hostForm.host_type === 'agent' ? '新建 Agent 主机' : '新建 Portainer 主机'
     },
     canLoadPortainerEndpoints() {
-      if (!this.hostForm.portainer_url) return false
+      if (!this.hostForm.portainer_url || (this.editingHost?.relay_agent_id && !this.canUseSavedPortainerCredentials)) return false
       if (this.canUseSavedPortainerCredentials) return true
       if (this.hostForm.portainer_auth_mode === 'password') {
         return !!(this.hostForm.portainer_username && this.hostForm.portainer_password)
@@ -932,7 +960,7 @@ export default {
       if (!ticks && this.activeTab === 'pending') this.loadPendingHosts()
       if (this.activeTab !== 'hosts' || this.refreshing) return
       if (!ticks) this.loadHosts()
-      else if (this.visibleHosts.some(h => h.purpose === 'build')) this.loadHosts(false)
+      else if (this.visibleHosts.some(h => h.purpose === 'build' || h.status === 'connecting')) this.loadHosts(false)
     }, 5000)
   },
   watch: {
@@ -945,7 +973,7 @@ export default {
     }
   },
   beforeUnmount() {
-    // 清理定时器
+    clearTimeout(this.switchRefresh)
     if (this.refreshInterval) {
       clearInterval(this.refreshInterval)
     }
@@ -1018,7 +1046,28 @@ export default {
       this.sshProbes = {}
       this.loadSshHosts()
     },
+    async refreshOperations(switched) {
+      if (!switched) {
+        this.filterType = 'all'
+        this.relayId = ''
+      }
+      this.sshProbes = {}
+      await this.loadHosts()
+      if (switched) {
+        clearTimeout(this.switchRefresh)
+        this.switchRefresh = setTimeout(() => this.loadHosts(false), 1800)
+      }
+    },
     async hostAction(action, host) {
+      if (action === 'targets') {
+        this.filterType = 'all'
+        this.relayId = host.host_id
+        this.$nextTick(() => this.$el.scrollIntoView({ block: 'start' }))
+        return
+      }
+      if (["route", "discover", "purpose"].includes(action)) {
+        return this.$refs.operations?.open(action, host)
+      }
       if (host.host_type === 'ssh') {
         const manager = this.$refs.hostManager
         if (action === 'test') {
@@ -1110,6 +1159,7 @@ export default {
       }
     },
     async loadEndpoints() {
+      if (this.editingHost?.relay_agent_id && !this.canUseSavedPortainerCredentials) return
       if (!this.hostForm.portainer_url) {
         toastError('请先填写 Portainer URL')
         return
@@ -1170,6 +1220,7 @@ export default {
       }
     },
     async testPortainerConnection() {
+      if (this.editingHost?.relay_agent_id && !this.canUseSavedPortainerCredentials) return
       if (!this.hostForm.portainer_url ||
           this.hostForm.portainer_endpoint_id === null || this.hostForm.portainer_endpoint_id === undefined) {
         toastError('请填写完整的 Portainer 配置信息')

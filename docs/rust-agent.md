@@ -6,13 +6,25 @@
 
 新主机默认用于部署，实际发布仍由 `AGENT_ALLOW_DEPLOY` 单独控制。要分担单架构 Docker 镜像构建，请在 HTTPS 工作台用「一键接入 → Agent → 分担构建」。签发时绑定团队与用途，安装脚本传入 `AGENT_PURPOSE=build`。构建节点需要 3.2.0 或更新的独立 Agent 镜像及 Docker Buildx，使用单独的 WebSocket 通道和独立令牌。它只接收本团队的构建上下文和参数，每次构建一个镜像，回传上限 8 GiB。只接入可信机器，使用 `.dockerignore` 排除敏感文件。
 
+## 切换用途与发现服务
+
+一键接入的独立 Rust Agent 从 3.3.0 起支持在线切换。团队管理员在主机卡片点击「切换为构建」或「切换为部署」并确认即可。主机身份和代理关系保留，任务执行中无法切换。旧版独立客户端需先升级，内置客户端不参与切换。
+
+1. 安装后等待约 20 秒。看到「发现本机 Portainer」时，点「发现并接入」。也可从主机列表上方选择在线 Agent。提示只代表发现服务，不会自动创建主机。
+2. 确认地址后填写 Portainer API Key，有多个环境时再选一个。优先使用证书可信的 HTTPS，HTTP 仅限可信隔离网络。SSH 需填写账号和密码。一台 Agent 可以代理多台主机，每台都有独立卡片和「Agent 代理 · 主机名」标识。点 Agent 卡片上的代理数量可筛选这些主机。同一 Portainer 的多个环境可通过「接入其他环境」分别加入。
+3. 已有 SSH 或 Portainer 主机可点「更改连接」。使用原凭证前先确认地址属于目标主机。代理离线时连接失败，不自动改为直连。
+
+默认读取本机 Docker 中 Portainer 的 9000、9443 端口映射、共享网络内可达的 Portainer 容器端口，以及映射到容器 22 的 SSH 服务。其他内网目标需在执行接入命令前设置环境变量，例如 `export APP2DOCKER_RELAY_TARGETS='ssh://192.168.1.20:22,https://192.168.1.21:9443'`。仅支持内网 IPv4，不扫描网段。
+
+一键接入会启用 `AGENT_RELAY_DISCOVERY=1`，添加 `host.docker.internal:host-gateway`，并将登记地址传入 `AGENT_RELAY_TARGETS`。更新已有独立 Agent 时保留原一键接入令牌及服务地址，重新创建容器后以服务端保存的用途为准。未使用独立接入令牌的旧主机需要单独登记。反向代理需支持 `/api/ws/agent-control` 和 `/api/ws/agent-service` 的 WebSocket 升级。代理仅允许本机清单中的目标，最多 64 个地址、16 条并发连接。
+
 ## 使用方式
 
 在能访问 Docker 的 Linux 构建机上执行。默认依赖源优先使用阿里云，失败后按锁文件回退。
 
 ```sh
-docker build -f agent.Dockerfile -t local/app2docker-agent:3.2.0 .
-docker run --rm --network none local/app2docker-agent:3.2.0 --version
+docker build -f agent.Dockerfile -t local/app2docker-agent:3.3.0 .
+docker run --rm --network none local/app2docker-agent:3.3.0 --version
 ```
 
 主 Dockerfile 中的 `app2docker-agent` 目标也可单独构建。未推送仓库时，其他主机需要使用同架构的离线镜像或在目标机上构建。原生二进制可在对应操作系统和架构上用 `cargo build --manifest-path agent/Cargo.toml --locked --release` 生成。客户端以 Linux 为目标，依赖 Docker CLI，Compose 操作需要 Compose 插件。主程序默认从 PATH 寻找二进制，也可以设置 `A2D_AGENT_BIN`。设置 `A2D_LOCAL_AGENT_ENABLED=0` 可禁用内置客户端。
@@ -34,7 +46,7 @@ docker run --rm --network none local/app2docker-agent:3.2.0 --version
 ```sh
 sha256sum -c SHA256SUMS
 docker load --input agent-3.1.4-linux-amd64.tar.gz
-docker run --rm --network none local/app2docker-agent:3.2.0 --version
+docker run --rm --network none local/app2docker-agent:3.3.0 --version
 ```
 
 用受限权限的 `/etc/app2docker/agent.env` 配置服务地址、认证和开关。以下示例中的地址和密钥需替换为实际值。保留旧主机身份时，按表格填写原来的 `AGENT_TOKEN`。
@@ -53,7 +65,7 @@ chmod 600 /etc/app2docker/agent.env
 docker run -d --name app2docker-agent-rust --restart=unless-stopped \
   --env-file /etc/app2docker/agent.env \
   -v /var/run/docker.sock:/var/run/docker.sock \
-  local/app2docker-agent:3.2.0
+  local/app2docker-agent:3.3.0
 ```
 
 新主机审批后会自动重连。主机管理应显示 Rust 版本和业务发布关闭，约 30 秒后心跳时间应更新。内置客户端由主程序启动，同一主机身份无需再运行上述独立容器。
@@ -70,7 +82,7 @@ docker run -d --name app2docker-agent-rust --restart=unless-stopped \
 3.1.1 支持通过标准输入按行读取 JSON，每行是一个包含 `deploy_config` 和可选 `context` 的 Agent 请求。检查只解析参数，不连接服务器、不读取 Docker、不拉取镜像、不输出原始参数。标准输出每行给出 `valid`，解析成功时还会返回步骤数 `steps`。有任何一条不支持或输入为空，退出码非零。
 
 ```sh
-printf '%s\n' '{"deploy_config":{"deploy_mode":"docker_run","command":"-d --name demo example:v1"}}' | docker run --rm -i --network none local/app2docker-agent:3.2.0 --check-config
+printf '%s\n' '{"deploy_config":{"deploy_mode":"docker_run","command":"-d --name demo example:v1"}}' | docker run --rm -i --network none local/app2docker-agent:3.3.0 --check-config
 ```
 
 ## 能力边界

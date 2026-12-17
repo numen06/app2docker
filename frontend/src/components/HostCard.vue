@@ -1,12 +1,15 @@
 <script setup>
 import { computed } from "vue";
+import { useTeamStore } from "@/stores/team";
 import Badge from "@/components/ui/badge/Badge.vue";
 import Button from "@/components/ui/button/Button.vue";
 import CardDescriptionPopover from "@/components/ui/CardDescriptionPopover.vue";
 import { hostCapabilities } from "@/utils/hostCapabilities";
 
-const props = defineProps({ host: { type: Object, required: true }, testing: Boolean });
+const props = defineProps({ host: { type: Object, required: true }, testing: Boolean, agents: Array });
 defineEmits(["action"]);
+const team = useTeamStore();
+const relay = computed(() => props.agents?.find(a => a.host_id === props.host.relay_agent_id));
 const info = computed(() => props.host.host_info || {});
 const ssh = computed(() => props.host.host_type === 'ssh');
 const portainer = computed(() => props.host.host_type === 'portainer');
@@ -89,6 +92,12 @@ const time = computed(() => {
           <Badge>{{ ssh ? "SSH" : portainer ? "Portainer" : "Agent" }}</Badge>
           <Badge v-if="!ssh" :variant="host.status === 'online' ? 'success' : 'default'">{{ status }}</Badge>
           <Badge v-else>{{ host.has_private_key ? "密钥" : host.has_password ? "密码" : "未配置" }}</Badge>
+          <Badge v-if="host.relay_agent_id" variant="info" class="min-w-0">
+            <AppIcon name="network-wired" class="shrink-0" />
+            <span class="min-w-0 break-all">Agent 代理 · {{ relay?.name || host.relay_agent_name || host.relay_agent_id }}</span>
+          </Badge>
+          <Button v-if="host.relayCount" variant="ghost" size="sm" class="h-6 px-2 text-xs text-primary"
+            @click="$emit('action','targets')">代理 {{ host.relayCount }} 台主机 <AppIcon name="chevron-right" /></Button>
           <CardDescriptionPopover v-if="host.description" :text="host.description" />
         </div>
       </div>
@@ -109,6 +118,25 @@ const time = computed(() => {
           <div v-if="metrics.length" class="flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground">
             <span v-for="metric in metrics" :key="metric">{{ metric }}</span>
           </div>
+        </div>
+        <div v-if="!host.builtin" class="flex flex-wrap items-center gap-2 border-t pt-3 text-xs">
+          <template v-if="ssh || portainer">
+            <span class="min-w-0 flex-1 text-muted-foreground">{{ !host.relay_agent_id ? '服务端直连'
+              : !relay ? '经 Agent 连接' : relay.managed && relay.status === 'online' ? '代理在线' : '代理未连接' }}</span>
+            <Button v-if="team.canManageTeam" variant="outline" size="sm" @click="$emit('action','route')">更改连接</Button>
+          </template>
+          <template v-else-if="team.canManageTeam && host.managed">
+            <p v-if="host.local_portainer" class="w-full font-medium text-primary">
+              {{ host.local_portainer === 'joined' ? '本机 Portainer 已接入' : '发现本机 Portainer' }}
+            </p>
+            <Button size="sm" variant="outline" :disabled="host.status !== 'online' || host.deploying || host.worker_state === 'busy'"
+              @click="$emit('action','purpose')">{{ host.purpose === 'build' ? '切换为部署' : '切换为构建' }}</Button>
+            <Button size="sm" :variant="host.local_portainer === 'found' ? 'default' : 'outline'"
+              :disabled="host.status !== 'online'" @click="$emit('action','discover')">发现并接入</Button>
+          </template>
+          <span v-else-if="team.canManageTeam" class="text-muted-foreground">
+            {{ host.status === 'online' ? '切换用途和发现服务需要一键接入的 Rust Agent 3.3.0 或更高版本' : '等待 Agent 上线' }}
+          </span>
         </div>
         <div v-if="time" class="host-card__footer-meta">{{ time }}</div>
       </div>

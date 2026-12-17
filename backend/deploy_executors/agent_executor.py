@@ -40,7 +40,12 @@ class AgentExecutor(DeployExecutor):
         """
         return self.host_info.get("status") == "online"
 
-    async def execute(
+    async def execute(self, *args, **kwargs):
+        from backend.agent_control import deploying
+        with deploying(self.host_id):
+            return await self._execute(*args, **kwargs)
+
+    async def _execute(
         self,
         deploy_config: Dict[str, Any],
         task_id: str,

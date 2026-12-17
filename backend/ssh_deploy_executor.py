@@ -254,7 +254,8 @@ class SSHDeployExecutor:
         username: str,
         password: Optional[str] = None,
         private_key: Optional[str] = None,
-        key_password: Optional[str] = None
+        key_password: Optional[str] = None,
+        relay_agent_id: Optional[str] = None,
     ) -> paramiko.SSHClient:
         """
         创建 SSH 客户端
@@ -270,6 +271,7 @@ class SSHDeployExecutor:
         Returns:
             SSH 客户端
         """
+        from backend.agent_control import service_socket_for
         ssh_client = paramiko.SSHClient()
         ssh_client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
         
@@ -297,6 +299,7 @@ class SSHDeployExecutor:
                 
                 ssh_client.connect(
                     hostname=host,
+                    sock=service_socket_for(relay_agent_id, f"ssh://{host}:{port}"),
                     port=port,
                     username=username,
                     pkey=key_obj,
@@ -306,6 +309,7 @@ class SSHDeployExecutor:
                 # 使用密码认证
                 ssh_client.connect(
                     hostname=host,
+                    sock=service_socket_for(relay_agent_id, f"ssh://{host}:{port}"),
                     port=port,
                     username=username,
                     password=password,
@@ -341,6 +345,7 @@ class SSHDeployExecutor:
             # 创建 SSH 客户端
             ssh_client = self._create_ssh_client(
                 host=host_config.get("host"),
+                relay_agent_id=host_config.get("relay_agent_id"),
                 port=host_config.get("port", 22),
                 username=host_config.get("username"),
                 password=host_config.get("password"),

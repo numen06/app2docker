@@ -11,7 +11,7 @@ import logging
 from datetime import datetime, timedelta
 from typing import List, Dict, Optional, Any
 from backend.database import get_db_session, init_db
-from backend.models import AgentHost
+from backend.models import AgentHost, relay_agent_name
 from backend.config import load_config
 from backend.portainer_client import PortainerClient
 
@@ -61,12 +61,13 @@ def create_portainer_client_from_host(
             int(eid),
             username=host_obj.portainer_username,
             password=host_obj.portainer_password,
+            relay_agent_id=host_obj.relay_agent_id,
             auth_mode="password",
         )
     if not host_obj.portainer_api_key:
         raise ValueError("Portainer API Key 未配置")
     return PortainerClient(
-        host_obj.portainer_url, portainer_key(host_obj), int(eid)
+        host_obj.portainer_url, portainer_key(host_obj), int(eid), relay_agent_id=host_obj.relay_agent_id
     )
 
 
@@ -108,6 +109,8 @@ class AgentHostManager:
 
         return {
             "host_id": host.host_id,
+            "relay_agent_id": host.relay_agent_id,
+            "relay_agent_name": relay_agent_name(host),
             "name": host.name,
             "host_type": host.host_type or "agent",
             "token": None if (host.token or "").startswith("j:") else host.token,
@@ -336,6 +339,8 @@ class AgentHostManager:
                 # 更新 Portainer 相关字段（如果是 Portainer 类型）
                 if host_obj.host_type == "portainer":
                     if portainer_url is not None:
+                        if host_obj.relay_agent_id and portainer_url != host_obj.portainer_url:
+                            raise ValueError("经 Agent 接入的主机不能更改地址，请重新接入")
                         host_obj.portainer_url = portainer_url
                     if portainer_auth_mode is not None:
                         host_obj.portainer_auth_mode = portainer_auth_mode
@@ -345,6 +350,9 @@ class AgentHostManager:
                             host_obj.portainer_username = None
                             host_obj.portainer_password = None
                     if portainer_api_key is not None:
+                        if host_obj.relay_agent_id and portainer_api_key:
+                            from backend.crypto_utils import encrypt_password
+                            portainer_api_key = "enc:v1:" + encrypt_password(portainer_api_key)
                         host_obj.portainer_api_key = portainer_api_key
                     if portainer_username is not None:
                         host_obj.portainer_username = portainer_username
@@ -372,6 +380,7 @@ class AgentHostManager:
         auth_mode: str = "apiKey",
         username: Optional[str] = None,
         password: Optional[str] = None,
+        relay_agent_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         测试 Portainer 连接
@@ -395,6 +404,7 @@ class AgentHostManager:
                 username=username,
                 password=password,
                 auth_mode=auth_mode,
+                relay_agent_id=relay_agent_id,
             )
             result = client.test_connection()
 
@@ -595,6 +605,10 @@ class AgentHostManager:
                 if not host:
                     return False
 
+                from backend.models import Host
+                if (db.query(Host).filter_by(relay_agent_id=host_id).first()
+                        or db.query(AgentHost).filter_by(relay_agent_id=host_id).first()):
+                    raise ValueError("此 Agent 正在代理其他主机，请先切换连接方式")
                 db.delete(host)
                 db.commit()
 
@@ -610,7 +624,7 @@ class AgentHostManager:
         self,
         host_id: str,
         deploy_type: str = "run",
-        agent_image: str = "local/app2docker-agent:3.2.0",
+        agent_image: str = "local/app2docker-agent:3.3.0",
         server_url: Optional[str] = None,
     ) -> Dict:
         """生成部署命令

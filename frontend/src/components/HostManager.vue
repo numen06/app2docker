@@ -19,11 +19,11 @@
             </div>
             <div class="space-y-2">
               <Label>主机地址 <span class="text-red-600">*</span></Label>
-              <Input v-model="hostForm.host" placeholder="例如：192.168.1.100" required />
+              <Input :readonly="!!editingHost?.relay_agent_id" v-model="hostForm.host" placeholder="例如：192.168.1.100" required />
             </div>
             <div class="space-y-2">
               <Label>SSH 端口 <span class="text-red-600">*</span></Label>
-              <Input v-model.number="hostForm.port" type="number" min="1" max="65535" required />
+              <Input :readonly="!!editingHost?.relay_agent_id" v-model.number="hostForm.port" type="number" min="1" max="65535" required />
             </div>
             <div class="space-y-2 md:col-span-2">
               <Label>描述（可选）</Label>
@@ -74,7 +74,8 @@
           </div>
 
           <div class="mt-4 border-t border-border pt-4">
-            <Button type="button" variant="outline" size="sm" :disabled="testingConnectionForm" @click="testConnectionFromForm">
+            <p v-if="editingHost?.relay_agent_id" class="text-xs text-muted-foreground">该主机经 Agent 连接，地址已锁定。更新凭证后，请在主机卡片测试连接。</p>
+            <Button v-else type="button" variant="outline" size="sm" :disabled="testingConnectionForm" @click="testConnectionFromForm">
               <AppIcon v-if="testingConnectionForm"  name="spinner" spin />
               <AppIcon v-else  name="plug" />
               {{ testingConnectionForm ?"测试中..." :"测试连接" }}

@@ -117,6 +117,9 @@ def _run_init_db_migrations():
     # 创建所有表
     Base.metadata.create_all(bind=engine)
     with engine.begin() as conn:
+        for table in ("hosts", "agent_hosts"):
+            if "relay_agent_id" not in {c[1] for c in conn.exec_driver_sql(f"PRAGMA table_info({table})")}:
+                conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN relay_agent_id VARCHAR(36)")
         for table in ("host_join_tickets", "agent_hosts"):
             columns = conn.exec_driver_sql(f"PRAGMA table_info({table})")
             if "purpose" not in {row[1] for row in columns}:

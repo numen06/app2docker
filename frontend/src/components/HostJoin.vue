@@ -22,7 +22,7 @@
       <p v-else class="font-medium">主机用途 · 部署</p>
       <p class="text-muted-foreground">{{ descriptions[kind] }}</p>
       <p v-if="kind === 'agent'" class="text-xs text-muted-foreground">
-        仅在可信 Linux 主机使用。客户端需要访问 Docker 套接字，默认关闭业务发布。已有同名容器会停止安装。生成命令后需先撤销才能更改用途。
+        仅在可信 Linux 主机使用。客户端需要访问 Docker 套接字，默认关闭业务发布。已有同名容器会停止安装。安装后可在卡片切换用途，自动提示本机 Portainer。
       </p>
       <p v-else class="text-xs text-muted-foreground">只登记连接信息，不安装软件。接入后请在主机卡片上测试连接。</p>
       <AlertBanner :message="error" />

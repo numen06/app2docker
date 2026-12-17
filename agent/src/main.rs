@@ -1,4 +1,5 @@
 mod build;
+mod control;
 mod deploy;
 mod host;
 
@@ -21,6 +22,7 @@ use tokio_tungstenite::{
 use url::Url;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+#[derive(Clone)]
 struct Config {
     endpoint: Url,
     secret: Option<String>,
@@ -199,8 +201,10 @@ async fn session(
 }
 
 async fn serve(cfg: Config) -> Result<()> {
-    if setting("AGENT_PURPOSE").as_deref() == Some("build") {
-        return build::serve(cfg).await;
+    let (purpose, mut mode) = watch::channel(setting("AGENT_PURPOSE").as_deref() == Some("build"));
+    // A personal-token agent keeps one identity and switches only its work channel.
+    if cfg.headers && cfg.secret.is_none() && cfg.token.starts_with("join_") {
+        tokio::spawn(control::run(cfg.clone(), purpose.clone()));
     }
     let (metrics_tx, metrics) = watch::channel(host::snapshot(cfg.deploy).await);
     let enabled = cfg.deploy;
@@ -214,10 +218,25 @@ async fn serve(cfg: Config) -> Result<()> {
     });
     let mut seen = VecDeque::new();
     loop {
-        if session(&cfg, &metrics, &mut seen).await.is_err() {
-            eprintln!("连接中断，5 秒后重试");
+        let build_mode = *mode.borrow_and_update();
+        tokio::select! {
+            _ = mode.changed() => continue,
+            result = async {
+                if build_mode {
+                    let mut worker = cfg.clone();
+                    worker.deploy = false;
+                    build::serve(worker).await
+                } else {
+                    session(&cfg, &metrics, &mut seen).await
+                }
+            } => {
+                if result.is_err() { eprintln!("连接中断，5 秒后重试"); }
+            }
         }
-        tokio::time::sleep(Duration::from_secs(5)).await;
+        tokio::select! {
+            _ = mode.changed() => (),
+            _ = tokio::time::sleep(Duration::from_secs(5)) => (),
+        }
     }
 }
 

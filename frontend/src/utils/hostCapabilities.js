@@ -15,6 +15,12 @@ export function hostCapabilities(host) {
       note: '内置客户端仅展示状态，不能作为团队部署目标。',
     }
   }
+  if (host.relayOffline) {
+    return {
+      build: inactive, deploy: blocked('代理离线'),
+      note: '等待代理 Agent 恢复连接，不会自动改为服务端直连。',
+    }
+  }
   if (host.host_type === 'ssh') {
     const test = host.probe
     const credential = host.has_private_key || host.has_password

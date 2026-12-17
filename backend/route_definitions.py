@@ -11474,7 +11474,7 @@ async def test_ssh_connection(request: Request, ssh_test: SSHTestRequest):
 
 
 @router.post("/hosts/{host_id}/test-ssh")
-async def test_host_ssh_connection(
+def test_host_ssh_connection(
     request: Request,
     host_id: str,
     team_id: Optional[str] = Query(None, description="当前团队 ID"),
@@ -11506,6 +11506,7 @@ async def test_host_ssh_connection(
             password=host_info.get("password"),
             private_key=host_info.get("private_key"),
             key_password=host_info.get("key_password"),
+            relay_agent_id=host_info.get("relay_agent_id"),
         )
 
         # 如果测试成功且检测到Docker版本，更新主机信息
@@ -11828,7 +11829,7 @@ async def test_portainer_connection(request: Request, test_req: PortainerTestReq
 
 
 @router.post("/agent-hosts/{host_id}/test-portainer")
-async def test_portainer_connection_by_host(
+def test_portainer_connection_by_host(
     request: Request, host_id: str, test_req: PortainerTestByHostRequest
 ):
     """使用已保存的 API Key 测试指定 Portainer 主机连接"""
@@ -11865,11 +11866,14 @@ async def test_portainer_connection_by_host(
             if endpoint_id is None:
                 raise HTTPException(status_code=400, detail="Portainer Endpoint 未配置")
 
+            if host_obj.relay_agent_id and portainer_url != host_obj.portainer_url:
+                raise HTTPException(400, "代理服务地址必须与已保存的目标一致")
             mode = host_obj.portainer_auth_mode or "apiKey"
             if mode == "password":
                 result = manager.test_portainer_connection(
                     str(portainer_url),
                     int(endpoint_id),
+                    relay_agent_id=host_obj.relay_agent_id,
                     auth_mode="password",
                     username=host_obj.portainer_username,
                     password=host_obj.portainer_password,
@@ -11880,6 +11884,7 @@ async def test_portainer_connection_by_host(
                 result = manager.test_portainer_connection(
                     str(portainer_url),
                     int(endpoint_id),
+                    relay_agent_id=host_obj.relay_agent_id,
                     api_key=portainer_key(host_obj),
                     auth_mode="apiKey",
                 )
@@ -11935,7 +11940,7 @@ async def list_portainer_endpoints(
 
 
 @router.post("/agent-hosts/{host_id}/list-portainer-endpoints")
-async def list_portainer_endpoints_by_host(
+def list_portainer_endpoints_by_host(
     request: Request, host_id: str, req: PortainerListEndpointsByHostRequest
 ):
     """使用已保存的 API Key 获取指定 Portainer 主机的 Endpoints 列表"""
@@ -11997,7 +12002,7 @@ async def list_portainer_endpoints_by_host(
 
 
 @router.get("/agent-hosts/{host_id}/stacks")
-async def get_portainer_stacks(request: Request, host_id: str):
+def get_portainer_stacks(request: Request, host_id: str):
     """获取 Portainer 主机的 Stack 列表"""
     try:
         manager = AgentHostManager()
@@ -12049,7 +12054,7 @@ async def get_portainer_stacks(request: Request, host_id: str):
 
 
 @router.get("/agent-hosts/{host_id}/stacks/{stack_id}")
-async def get_portainer_stack_details(request: Request, host_id: str, stack_id: int):
+def get_portainer_stack_details(request: Request, host_id: str, stack_id: int):
     """获取 Portainer 主机指定 Stack 详情"""
     try:
         manager = AgentHostManager()
@@ -12103,7 +12108,7 @@ async def get_portainer_stack_details(request: Request, host_id: str, stack_id: 
 
 
 @router.post("/agent-hosts")
-async def add_agent_host(request: Request, host_req: AgentHostRequest):
+def add_agent_host(request: Request, host_req: AgentHostRequest):
     """创建主机（支持 Agent 和 Portainer 类型）"""
     try:
         username = require_auth(request)
@@ -12184,6 +12189,7 @@ async def list_agent_hosts(
         hosts = manager.list_agent_hosts()
         from backend.local_agent import admin_summary
         from backend.build_workers import worker_state
+        from backend.agent_control import peers, is_deploying
         from backend.handlers import docker_builder as local_builder
         from backend.auth import check_role
 
@@ -12207,6 +12213,18 @@ async def list_agent_hosts(
                     h["my_permission"] = get_effective_permission(
                         db, user_id, "agent_host", hid
                     )
+                    if h.get("host_type") == "agent":
+                        h["managed"] = hid in peers
+                        h["deploying"] = is_deploying(hid)
+                        peer = peers.get(hid)
+                        h["service_count"] = len(peer.services) if peer else 0
+                        if peer:
+                            local = {url for url in peer.local_services if url.startswith(("http:", "https:"))}
+                            joined = set()
+                            if local:
+                                joined = {item.portainer_url for item in db.query(AgentHost).filter_by(
+                                    team_id=row.team_id, relay_agent_id=hid, host_type="portainer")}
+                            h["local_portainer"] = "joined" if local & joined else "found" if local else None
                     if h.get("purpose") == "build":
                         h["worker_state"] = worker_state(hid)
                     filtered.append(h)
@@ -12399,7 +12417,7 @@ async def get_agent_host(request: Request, host_id: str):
 
 
 @router.put("/agent-hosts/{host_id}")
-async def update_agent_host(
+def update_agent_host(
     request: Request, host_id: str, host_req: AgentHostUpdateRequest
 ):
     """更新Agent主机信息"""
@@ -12462,9 +12480,13 @@ async def update_agent_host(
 
 
 @router.post("/agent-hosts/{host_id}/refresh-status")
-async def refresh_agent_host_status(request: Request, host_id: str):
+def refresh_agent_host_status(request: Request, host_id: str):
     """刷新Agent主机状态"""
     try:
+        from backend.database import get_db_session
+        user_id = _resolve_user_id(request)
+        with get_db_session() as db:
+            require_resource_permission(db, user_id, "agent_host", host_id, "view")
         manager = AgentHostManager()
         host = manager.get_agent_host(host_id)
         if not host:
@@ -12486,6 +12508,8 @@ async def refresh_agent_host_status(request: Request, host_id: str):
                     "message": "Agent 类型主机状态通过 WebSocket 心跳更新",
                 }
             )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"刷新状态失败: {str(e)}")
 
@@ -12515,6 +12539,8 @@ async def delete_agent_host(request: Request, host_id: str):
         return JSONResponse({"success": True, "message": "Agent主机已删除"})
     except HTTPException:
         raise
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"删除Agent主机失败: {str(e)}")
 
@@ -12525,7 +12551,7 @@ async def get_deploy_command(
     host_id: str,
     type: str = Query("run", description="部署类型: run 或 stack"),
     agent_image: str = Query(
-        "local/app2docker-agent:3.2.0",
+        "local/app2docker-agent:3.3.0",
         description="Agent镜像",
     ),
     server_url: Optional[str] = Query(None, description="服务器URL（可选）"),

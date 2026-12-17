@@ -9,7 +9,7 @@ import paramiko
 from datetime import datetime
 from typing import List, Dict, Optional
 from backend.database import get_db_session, init_db
-from backend.models import Host
+from backend.models import Host, relay_agent_name
 from backend.crypto_utils import (
     encrypt_password,
     decrypt_password,
@@ -49,6 +49,8 @@ class HostManager:
 
         result = {
             "host_id": host.host_id,
+            "relay_agent_id": host.relay_agent_id,
+            "relay_agent_name": relay_agent_name(host),
             "name": host.name,
             "host": host.host,
             "port": host.port,
@@ -228,6 +230,7 @@ class HostManager:
         private_key: Optional[str] = None,
         key_password: Optional[str] = None,
         timeout: int = 10,
+        relay_agent_id: Optional[str] = None,
     ) -> Dict:
         """测试SSH连接"""
         ssh_client = None
@@ -294,6 +297,10 @@ class HostManager:
             else:
                 connect_kwargs["password"] = auth_methods[0]
 
+            if relay_agent_id:
+                from backend.agent_control import service_socket_for
+                connect_kwargs["sock"] = service_socket_for(relay_agent_id, f"ssh://{host}:{port}")
+                connect_kwargs.update(allow_agent=False, look_for_keys=False)
             ssh_client.connect(**connect_kwargs)
 
             docker_available = False
@@ -472,6 +479,8 @@ class HostManager:
                         raise ValueError(f"主机名称 '{name}' 已存在")
                     host_obj.name = name
 
+                if host_obj.relay_agent_id and (host is not None and host != host_obj.host or port is not None and int(port) != host_obj.port):
+                    raise ValueError("经 Agent 接入的主机不能更改地址，请重新接入")
                 if host is not None:
                     host_obj.host = host
                 if port is not None:

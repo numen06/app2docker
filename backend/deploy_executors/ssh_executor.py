@@ -63,6 +63,7 @@ class SSHExecutor(DeployExecutor):
 
             self._host_config = {
                 "host": host_obj.host,
+                "relay_agent_id": host_obj.relay_agent_id,
                 "port": host_obj.port or 22,
                 "username": host_obj.username,
                 "password": host_full.get("password"),  # 已解密
@@ -229,6 +230,7 @@ class SSHExecutor(DeployExecutor):
             # 创建 SSH 客户端
             ssh_client = self.ssh_executor._create_ssh_client(
                 host=host_config.get("host"),
+                relay_agent_id=host_config.get("relay_agent_id"),
                 port=host_config.get("port", 22),
                 username=host_config.get("username"),
                 password=host_config.get("password"),
@@ -473,6 +475,7 @@ class SSHExecutor(DeployExecutor):
             host_config = self._get_host_config()
             ssh_client = self.ssh_executor._create_ssh_client(
                 host=host_config.get("host"),
+                relay_agent_id=host_config.get("relay_agent_id"),
                 port=host_config.get("port", 22),
                 username=host_config.get("username"),
                 password=host_config.get("password"),

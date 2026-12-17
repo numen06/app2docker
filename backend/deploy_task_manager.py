@@ -937,6 +937,7 @@ class DeployTaskManager:
                 # 构建 SSH 主机配置（使用解密后的密码）
                 host_config = {
                     "host": host_obj.host,
+                    "relay_agent_id": host_obj.relay_agent_id,
                     "port": host_obj.port or 22,
                     "username": host_obj.username,
                     "password": host_full.get("password"),  # 已解密

@@ -18,6 +18,7 @@ from backend.routes.admin_teams import router as admin_teams_router
 from backend.routes.resource_permissions import router as resource_permissions_router
 from backend.host_join import router as host_join_router
 from backend.build_workers import worker_socket
+from backend.host_operations import router as host_operations_router
 from backend.utils import ensure_dirs
 from backend.version import get_version as _get_app_version
 from backend.cli_credential_manager import RequestBodyHashMiddleware
@@ -41,6 +42,7 @@ app.add_middleware(RequestBodyHashMiddleware)
 
 # 注册路由（添加 /api 前缀）
 app.include_router(host_join_router, prefix="/api")
+app.include_router(host_operations_router, prefix="/api")
 app.add_api_websocket_route("/api/ws/build-worker", worker_socket)
 app.include_router(router, prefix="/api")
 app.include_router(pipeline_credentials_router, prefix="/api")

@@ -211,6 +211,7 @@ class Host(Base):
     """主机表"""
 
     __tablename__ = "hosts"
+    relay_agent_id = Column(String(36), nullable=True)
 
     host_id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     name = Column(String(255), nullable=False, unique=True)
@@ -588,6 +589,7 @@ class AgentHost(Base):
     """Agent主机表"""
 
     __tablename__ = "agent_hosts"
+    relay_agent_id = Column(String(36), nullable=True)
     purpose = Column(String(12), nullable=False, default="deploy", server_default="deploy")
 
     host_id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -1094,3 +1096,15 @@ class HostGroupPermission(Base):
     __table_args__ = (
         Index("uq_host_group_perm_group_user", "group_id", "user_id", unique=True),
     )
+
+
+def relay_agent_name(host):
+    """Resolve the current display name without copying it into target records."""
+    if not host.relay_agent_id:
+        return None
+    from sqlalchemy.orm import object_session
+    db = object_session(host)
+    agent = db.get(AgentHost, host.relay_agent_id) if db else None
+    if agent and agent.host_type == "agent" and agent.team_id == host.team_id:
+        return agent.name
+    return None

@@ -10,7 +10,8 @@ const info = host.host_info || {};
 const docker = host.docker_info || {};
 const pct = n => n == null ? "" : n + "%";
 const sections = computed(() => [
-  ["基本信息", [["主机类型", host.host_type === "portainer" ? "Portainer" : "Agent"], ["创建时间", formatDateTime(host.created_at)],
+  ["基本信息", [["主机类型", host.host_type === "portainer" ? "Portainer" : "Agent"], ...(host.relay_agent_id ? [["Agent 代理", host.relay_agent_name || host.relay_agent_id]] : []),
+    ["创建时间", formatDateTime(host.created_at)],
     ["最后心跳", formatDateTime(host.last_heartbeat)], ["描述", host.description]]],
   ["主机信息", [["主机名", info.hostname], ["IP 地址", info.ip], ["操作系统", info.os], ["内核版本", info.kernel],
     ["CPU 使用率", pct(info.cpu_usage)], ["内存使用率", pct(info.memory_usage)], ["磁盘使用率", pct(info.disk_usage)]]],

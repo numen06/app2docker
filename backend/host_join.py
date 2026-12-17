@@ -45,7 +45,7 @@ def resolve_image():
 
     try:
         image = docker_builder.client.images.get(
-            os.environ.get("A2D_JOIN_IMAGE", "local/app2docker-agent:3.2.0")
+            os.environ.get("A2D_JOIN_IMAGE", "local/app2docker-agent:3.3.0")
         )
         if (image.attrs.get("Os") != "linux"
                 or image.attrs["Config"]["Entrypoint"] != ["/usr/local/bin/app2docker-agent"]
