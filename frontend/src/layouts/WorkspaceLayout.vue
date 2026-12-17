@@ -46,6 +46,10 @@
         </DropdownMenu>
       </header>
       <main :key="panelContentKey" class="mx-auto w-full min-w-0 max-w-[120rem] p-3 sm:p-5 lg:p-6">
+        <template v-if="route.meta.resource && permissionsLoaded">
+          <ResourceDetailPage v-if="hasPermission(route.meta.resource.permission)" />
+          <p v-else role="alert" class="text-sm text-destructive">当前团队无权查看此页面。</p>
+        </template>
         <DashboardPanel
           v-if="
             activeTab === 'dashboard' && hasPermission('menu.dashboard')"
@@ -305,6 +309,7 @@ const RegistryPanel = defineAsyncComponent(() => import("@/components/RegistryPa
 const ResourcePackagePanel = defineAsyncComponent(() => import("@/components/ResourcePackagePanel.vue"));
 const RoleManagement = defineAsyncComponent(() => import("@/components/RoleManagement.vue"));
 const StepBuildPanel = defineAsyncComponent(() => import("@/components/StepBuildPanel.vue"));
+const ResourceDetailPage = defineAsyncComponent(() => import("@/pages/ResourceDetailPage.vue"));
 const TaskDetails = defineAsyncComponent(() => import("@/components/TaskDetails.vue"));
 const TaskManager = defineAsyncComponent(() => import("@/components/TaskManager.vue"));
 const TemplatePanel = defineAsyncComponent(() => import("@/components/TemplatePanel.vue"));
@@ -488,6 +493,7 @@ const isPipelinePipelineSubRoute = computed(
 );
 
 const activeTab = computed(() => {
+  if (route.meta.resource) return "";
   if (isBuildTaskRoute.value || isDeployTaskRoute.value || isDeployConfigRoute.value || isPipelinePipelineSubRoute.value) {
     return"";
   }
@@ -496,6 +502,7 @@ const activeTab = computed(() => {
 });
 
 const sidebarActiveTab = computed(() => {
+  if (route.meta.resource) return route.meta.resource.section;
   if (isDeployConfigRoute.value) return "deploy";
   if (isDeployTaskRoute.value) return "tasks";
   if (isBuildTaskRoute.value) return hasPermission("menu.tasks") ? "tasks" : "pipeline";
@@ -507,7 +514,7 @@ const sidebarActiveTab = computed(() => {
 // 流水线子路由的 query.tab 仅作 UI 状态，勿编入 key，否则切换配置 Tab 会 remount 并清空未保存表单
 const panelContentKey = computed(() => {
   if (
-    isBuildTaskRoute.value || isDeployTaskRoute.value || isDeployConfigRoute.value ||
+    route.meta.resource || isBuildTaskRoute.value || isDeployTaskRoute.value || isDeployConfigRoute.value ||
     isPipelineDetailRoute.value ||
     isPipelineHistoryRoute.value ||
     isPipelineCreateRoute.value
@@ -659,6 +666,7 @@ watch(
 );
 
 const pageTitle = computed(() => {
+  if (route.meta.resource) return route.meta.resource.title;
   if (isDeployConfigRoute.value) return "部署配置详情";
   if (isDeployTaskRoute.value) return "部署任务详情";
   if (isBuildTaskRoute.value) return "构建任务详情";
@@ -792,7 +800,7 @@ async function refreshEffectivePermissions() {
     const global = await getUserPermissions();
     globalPermissions.value = global;
 
-    const onSystemTab = SYSTEM_TABS.has(activeTab.value);
+    const onSystemTab = SYSTEM_TABS.has(sidebarActiveTab.value);
     if (authStore.isGlobalAdmin && onSystemTab) {
       userPermissions.value = new Set(global);
       return;
@@ -857,7 +865,9 @@ async function selectTeam(nextId) {
   teamSwitching.value = true;
   try {
     await teamStore.setCurrentTeam(nextId);
-    if (isDeployConfigRoute.value || isDeployTaskRoute.value) {
+    if (route.meta.resource) {
+      await router.replace("/app/" + route.meta.resource.section);
+    } else if (isDeployConfigRoute.value || isDeployTaskRoute.value) {
       await router.replace(isDeployConfigRoute.value ? "/app/deploy" : "/app/tasks");
     }
     if (permissionsLoaded.value) {

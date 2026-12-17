@@ -1,5 +1,57 @@
 <template>
-  <div class="min-w-0">
+      <div v-if="selected" class="space-y-4 text-sm">
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <div class="text-xs text-muted-foreground">类型</div>
+            <div class="font-medium">{{ requestTypeLabel(selected.request_type) }}</div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">状态</div>
+            <Badge :variant="statusVariant(selected.status)">{{ statusLabel(selected.status) }}</Badge>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">申请人</div>
+            <div>{{ userLabel(selected.requested_by_username, selected.requested_by) }}</div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">审核人</div>
+            <div>{{ userLabel(selected.reviewed_by_username, selected.reviewed_by) }}</div>
+          </div>
+        </div>
+
+        <div v-if="isImageRequest(selected)" class="rounded-lg border border-border bg-muted/50 p-3">
+          <dl class="grid gap-2 sm:grid-cols-[7rem_minmax(0,1fr)]">
+            <dt class="text-muted-foreground">源仓库</dt>
+            <dd>{{ sourceRegistryFor(selected.payload) }}</dd>
+            <dt class="text-muted-foreground">源镜像</dt>
+            <dd><code>{{ sourceImageFor(selected) }}</code></dd>
+            <dt class="text-muted-foreground">目标仓库</dt>
+            <dd>{{ targetRegistryFor(selected.payload) }}</dd>
+            <dt class="text-muted-foreground">目标镜像</dt>
+            <dd><code>{{ targetImageFor(selected) }}</code></dd>
+            <dt class="text-muted-foreground">允许覆盖</dt>
+            <dd>{{ selected.payload?.allow_overwrite ? "是" : "否" }}</dd>
+            <dt v-if="selected.result?.migration_task_id" class="text-muted-foreground">迁移任务</dt>
+            <dd v-if="selected.result?.migration_task_id">
+              <code>{{ selected.result.migration_task_id }}</code>
+            </dd>
+          </dl>
+        </div>
+
+        <div v-else>
+          <div class="mb-1 text-xs text-muted-foreground">Payload</div>
+          <pre class="max-h-80 overflow-auto rounded-md bg-slate-950 p-3 text-xs text-slate-100">{{ prettyJson(selected.payload) }}</pre>
+        </div>
+
+        <AlertBanner
+          v-if="selected.payload?.allow_overwrite && isImageRequest(selected)"
+          message="目标标签可能被覆盖，请确认这是预期操作。"
+          variant="warning"
+        />
+        <AlertBanner v-if="selected.review_note" :message="`审核备注：${selected.review_note}`" />
+        <AlertBanner v-if="selected.error" :message="selected.error" variant="danger" />
+      </div>
+  <div v-else class="min-w-0">
     <PageToolbar title="团队申请" icon="inbox">
       <template #actions>
         <NativeSelect v-model="filters.status" class="w-full sm:w-36" @change="loadRequests">
@@ -66,7 +118,7 @@
             </TableCell>
             <TableCell class="text-end">
               <div class="flex flex-wrap justify-end gap-1">
-                <Button size="sm" variant="outline" title="查看" @click="openDetail(item)">
+                <Button size="sm" variant="outline" title="查看" as="RouterLink" :to="{name:'request-info', params:{resourceId:item.request_id}}">
                   <AppIcon name="eye" />
                 </Button>
                 <Button v-if="canReview && item.status === 'pending'" size="sm" variant="outline" title="同意" @click="approveRequest(item)">
@@ -81,64 +133,6 @@
         </TableBody>
       </Table>
     </div>
-
-    <FormDialog v-model="showDetail" title="申请详情" icon="inbox" size="lg">
-      <div v-if="selected" class="space-y-4 text-sm">
-        <div class="grid gap-3 sm:grid-cols-2">
-          <div>
-            <div class="text-xs text-muted-foreground">类型</div>
-            <div class="font-medium">{{ requestTypeLabel(selected.request_type) }}</div>
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground">状态</div>
-            <Badge :variant="statusVariant(selected.status)">{{ statusLabel(selected.status) }}</Badge>
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground">申请人</div>
-            <div>{{ userLabel(selected.requested_by_username, selected.requested_by) }}</div>
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground">审核人</div>
-            <div>{{ userLabel(selected.reviewed_by_username, selected.reviewed_by) }}</div>
-          </div>
-        </div>
-
-        <div v-if="isImageRequest(selected)" class="rounded-lg border border-border bg-muted/50 p-3">
-          <dl class="grid gap-2 sm:grid-cols-[7rem_1fr]">
-            <dt class="text-muted-foreground">源仓库</dt>
-            <dd>{{ sourceRegistryFor(selected.payload) }}</dd>
-            <dt class="text-muted-foreground">源镜像</dt>
-            <dd><code>{{ sourceImageFor(selected) }}</code></dd>
-            <dt class="text-muted-foreground">目标仓库</dt>
-            <dd>{{ targetRegistryFor(selected.payload) }}</dd>
-            <dt class="text-muted-foreground">目标镜像</dt>
-            <dd><code>{{ targetImageFor(selected) }}</code></dd>
-            <dt class="text-muted-foreground">允许覆盖</dt>
-            <dd>{{ selected.payload?.allow_overwrite ? "是" : "否" }}</dd>
-            <dt v-if="selected.result?.migration_task_id" class="text-muted-foreground">迁移任务</dt>
-            <dd v-if="selected.result?.migration_task_id">
-              <code>{{ selected.result.migration_task_id }}</code>
-            </dd>
-          </dl>
-        </div>
-
-        <div v-else>
-          <div class="mb-1 text-xs text-muted-foreground">Payload</div>
-          <pre class="max-h-80 overflow-auto rounded-md bg-slate-950 p-3 text-xs text-slate-100">{{ prettyJson(selected.payload) }}</pre>
-        </div>
-
-        <AlertBanner
-          v-if="selected.payload?.allow_overwrite && isImageRequest(selected)"
-          message="目标标签可能被覆盖，请确认这是预期操作。"
-          variant="warning"
-        />
-        <AlertBanner v-if="selected.review_note" :message="`审核备注：${selected.review_note}`" />
-        <AlertBanner v-if="selected.error" :message="selected.error" variant="danger" />
-      </div>
-      <template #footer>
-        <Button variant="outline" class="w-full sm:w-auto" @click="showDetail = false">关闭</Button>
-      </template>
-    </FormDialog>
 
     <FormDialog v-model="showReject" title="驳回申请" icon="times" size="md">
       <div class="space-y-2">
@@ -157,6 +151,7 @@
 </template>
 
 <script setup>
+import { useTaskListState } from "@/composables/useTaskNavigation";
 import axios from "axios";
 import { computed, onMounted, ref } from "vue";
 import { toastApiError, toastSuccess } from "@/utils/notify";
@@ -181,13 +176,14 @@ import TableCell from "@/components/ui/table/TableCell.vue";
 const teamStore = useTeamStore();
 const requests = ref([]);
 const loading = ref(false);
-const selected = ref(null);
-const showDetail = ref(false);
+const props = defineProps({ detail: Object });
+const selected = computed(() => props.detail);
+const savedList = useTaskListState(() => ({ filters: { ...filters.value } }));
 const showReject = ref(false);
 const rejecting = ref(false);
 const rejectNote = ref("");
 const rejectTarget = ref(null);
-const filters = ref({ status: "", request_type: "" });
+const filters = ref(savedList.filters || { status: "", request_type: "" });
 
 const canReview = computed(() => teamStore.canManageTeam);
 
@@ -282,11 +278,6 @@ function prettyJson(value) {
   }
 }
 
-function openDetail(item) {
-  selected.value = item;
-  showDetail.value = true;
-}
-
 async function approveRequest(item) {
   const message =
     isImageRequest(item) && item.payload?.allow_overwrite
@@ -330,5 +321,5 @@ async function rejectRequest() {
   }
 }
 
-onMounted(loadRequests);
+onMounted(() => { if (!props.detail) loadRequests(); });
 </script>

@@ -53,13 +53,11 @@
               variant="outline"
               size="sm"
               title="解析"
-              :disabled="parsing === tpl.name"
-              @click="parseTemplate(tpl)"
+              as="RouterLink" :to="{name:'template-info',params:{resourceId:tpl.name},query:{tab:'parse'}}"
             >
-              <AppIcon v-if="parsing === tpl.name"  name="spinner" spin />
-              <AppIcon v-else  name="search" />
+              <AppIcon name="search" />
             </Button>
-            <Button variant="outline" size="sm" title="预览" @click="previewTemplate(tpl)">
+            <Button variant="outline" size="sm" title="预览" as="RouterLink" :to="{name:'template-info',params:{resourceId:tpl.name}}">
               <AppIcon  name="eye" />
             </Button>
             <Button variant="outline" size="sm" title="克隆" @click="cloneTemplate(tpl)">
@@ -118,13 +116,11 @@
                     variant="outline"
                     size="sm"
                     title="解析"
-                    :disabled="parsing === tpl.name"
-                    @click="parseTemplate(tpl)"
+                    as="RouterLink" :to="{name:'template-info',params:{resourceId:tpl.name},query:{tab:'parse'}}"
                   >
-                    <AppIcon v-if="parsing === tpl.name"  name="spinner" spin />
-                    <AppIcon v-else  name="search" />
+                    <AppIcon name="search" />
                   </Button>
-                  <Button variant="outline" size="sm" title="预览" @click="previewTemplate(tpl)">
+                  <Button variant="outline" size="sm" title="预览" as="RouterLink" :to="{name:'template-info',params:{resourceId:tpl.name}}">
                     <AppIcon  name="eye" />
                   </Button>
                   <Button variant="outline" size="sm" title="克隆" @click="cloneTemplate(tpl)">
@@ -177,104 +173,6 @@
       @saved="handleSaved"
     />
 
-    <TemplatePreviewModal v-model="showPreview" :template="currentTemplate" />
-
-    <FormDialog
-      v-model="showParseModal"
-      title="模板解析信息"
-      icon="search"
-      size="lg"
-      @update:model-value="onParseModalUpdate"
-    >
-      <div
-        v-if="parseTemplateData?.name"
-        class="-mt-2 mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
-      >
-        <span>{{ parseTemplateData.name }}</span>
-        <Badge v-if="parseTemplateData.type === 'builtin'" variant="warning">
-          <AppIcon  name="lock" /> 内置
-        </Badge>
-      </div>
-
-      <div v-if="parsing" class="flex items-center justify-center gap-2 py-8 text-muted-foreground">
-        <AppIcon  name="spinner" spin />
-        正在解析模板…
-      </div>
-      <AlertBanner v-else-if="parseError" :message="parseError" variant="danger" />
-      <div v-else-if="parseInfo" class="space-y-6">
-        <section>
-          <h4 class="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
-            <AppIcon  name="sliders-h" class="text-primary" />
-            模板参数
-            <Badge variant="default">{{ parseInfo.params?.length || 0 }} 个</Badge>
-          </h4>
-          <Table v-if="parseInfo.params?.length" min-width-class="min-w-0">
-            <TableHeader>
-              <TableRow>
-                <TableHead class="w-[28%]">参数名称</TableHead>
-                <TableHead>描述</TableHead>
-                <TableHead class="w-[18%]">默认值</TableHead>
-                <TableHead class="w-[12%]">必填</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              <TableRow v-for="param in parseInfo.params" :key="param.name">
-                <TableCell><code class="text-xs text-primary">{{ param.name }}</code></TableCell>
-                <TableCell class="text-muted-foreground">{{ param.description ||"—" }}</TableCell>
-                <TableCell>
-                  <Badge v-if="param.default" variant="default">{{ param.default }}</Badge>
-                  <span v-else class="text-muted-foreground">—</span>
-                </TableCell>
-                <TableCell>
-                  <Badge :variant="param.required ? 'danger' : 'success'">
-                    {{ param.required ?"是" :"否" }}
-                  </Badge>
-                </TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
-          <p v-else class="rounded-md border border-border bg-muted/50 p-3 text-sm text-muted-foreground">
-            该模板没有可配置参数
-          </p>
-        </section>
-        <section>
-          <h4 class="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
-            <AppIcon  name="server" class="text-primary" />
-            服务阶段（多阶段构建）
-            <Badge variant="info">{{ parseInfo.services?.length || 0 }} 个</Badge>
-          </h4>
-          <Table v-if="parseInfo.services?.length" min-width-class="min-w-0">
-            <TableHeader>
-              <TableRow>
-                <TableHead class="w-[40%]">服务名称</TableHead>
-                <TableHead class="w-[30%]">端口</TableHead>
-                <TableHead class="w-[30%]">用户</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              <TableRow v-for="service in parseInfo.services" :key="service.name">
-                <TableCell><code class="text-xs text-primary">{{ service.name }}</code></TableCell>
-                <TableCell>
-                  <Badge v-if="service.port" variant="default">{{ service.port }}</Badge>
-                  <span v-else class="text-muted-foreground">—</span>
-                </TableCell>
-                <TableCell>
-                  <Badge v-if="service.user" variant="info">{{ service.user }}</Badge>
-                  <span v-else class="text-muted-foreground">—</span>
-                </TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
-          <p v-else class="rounded-md border border-border bg-muted/50 p-3 text-sm text-muted-foreground">
-            该模板不是多阶段构建，或没有服务阶段
-          </p>
-        </section>
-      </div>
-
-      <template #footer>
-        <Button type="button" variant="secondary" @click="closeParseModal">关闭</Button>
-      </template>
-    </FormDialog>
   </div>
 </template>
 
@@ -285,12 +183,11 @@ import { showConfirm } from "@/composables/useConfirm";
 import axios from "axios";
 import { onMounted, ref } from "vue";
 import TemplateEditorModal from "./TemplateEditorModal.vue";
-import TemplatePreviewModal from "./TemplatePreviewModal.vue";
+import { useTaskListState } from "@/composables/useTaskNavigation";
 import PageToolbar from "@/components/ui/PageToolbar.vue";
 import PaginationBar from "@/components/ui/PaginationBar.vue";
 import EmptyState from "@/components/ui/EmptyState.vue";
 import AlertBanner from "@/components/ui/AlertBanner.vue";
-import FormDialog from "@/components/ui/dialog/FormDialog.vue";
 import Button from "@/components/ui/button/Button.vue";
 import { Badge } from "@/components/ui/badge";
 import Table from "@/components/ui/table/Table.vue";
@@ -321,19 +218,13 @@ const projectTypesList = ref(getProjectTypesSync());
 const templates = ref([]);
 const loading = ref(false);
 const showEditor = ref(false);
-const showPreview = ref(false);
 const currentTemplate = ref(null);
 const isNew = ref(false);
-const currentPage = ref(1);
+const savedList = useTaskListState(() => ({page:currentPage.value}));
+const currentPage = ref(savedList.page || 1);
 const pageSize = ref(10);
 const totalTemplates = ref(0);
 const totalPages = ref(0);
-
-const showParseModal = ref(false);
-const parsing = ref(null);
-const parseInfo = ref(null);
-const parseError = ref("");
-const parseTemplateData = ref(null);
 
 function projectTypeBadgeVariant(type) {
   const map = {
@@ -382,11 +273,6 @@ function openEditor(tpl, isNewTemplate) {
   showEditor.value = true;
 }
 
-function previewTemplate(tpl) {
-  currentTemplate.value = tpl;
-  showPreview.value = true;
-}
-
 async function cloneTemplate(tpl) {
   try {
     const res = await axios.get("/api/templates", {
@@ -418,49 +304,6 @@ async function cloneTemplate(tpl) {
   } catch (error) {
     console.error("克隆模板失败:", error);
     toastApiError(error,"克隆模板失败");
-  }
-}
-
-async function parseTemplate(tpl) {
-  parseTemplateData.value = tpl;
-  showParseModal.value = true;
-  parsing.value = tpl.name;
-  parseInfo.value = null;
-  parseError.value ="";
-
-  try {
-    const res = await axios.get("/api/template-params", {
-      params: {
-        template: tpl.name,
-        project_type: tpl.project_type,
-      },
-    });
-
-    parseInfo.value = {
-      params: res.data.params || [],
-      services: res.data.services || [],
-    };
-  } catch (error) {
-    console.error("解析模板失败:", error);
-    parseError.value = error.response?.data?.detail ||"解析模板失败";
-  } finally {
-    parsing.value = null;
-  }
-}
-
-function closeParseModal() {
-  showParseModal.value = false;
-  parseInfo.value = null;
-  parseError.value ="";
-  parseTemplateData.value = null;
-}
-
-function onParseModalUpdate(open) {
-  showParseModal.value = open;
-  if (!open) {
-    parseInfo.value = null;
-    parseError.value ="";
-    parseTemplateData.value = null;
   }
 }
 

@@ -314,24 +314,6 @@
 
                   <!-- 旧表单界面（已废弃，保留作为参考） -->
                   <div v-if="false" style="display: none">
-                    <!-- 视图切换和查看JSON按钮 -->
-                    <div
-                      class="flex justify-between items-center mb-3"
-                    >
-                      <h6 class="mb-0">
-                        <AppIcon  name="cogs" /> 编辑构建配置JSON
-                      </h6>
-                      <div class="inline-flex items-stretch text-sm" role="group">
-                        <Button
-                          type="button"
-                          variant="outline" size="sm"
-                          @click="showBuildConfigJsonModal = true"
-                        >
-                          <AppIcon  name="code" /> 查看JSON
-                        </Button>
-                      </div>
-                    </div>
-
                     <!-- Dockerfile 配置模块 -->
                     <div class="rounded-lg border border-border bg-background shadow-sm mb-4">
                       <div class="border-b border-border bg-muted/50 px-4 py-3">
@@ -1630,69 +1612,6 @@
         </div>
       </div>
     </UiDialog>
-<!-- 构建配置JSON模态框 -->
-    <UiDialog v-model="showBuildConfigJsonModal" title="构建配置 JSON">
-      <div class="relative z-10 mx-auto w-full max-w-3xl">
-        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
-          <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
-            <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground">
-              <AppIcon  name="code" />
-              {{ editingPipeline ?"编辑" :"查看" }}构建配置JSON
-            </h5>
-            <UiButton variant="ghost" size="compact"
-              type="button"
-              class="rounded-md p-2 text-muted-foreground hover:bg-muted"
-              @click="closeBuildConfigJsonModal"
-            ><AppIcon  name="times" /></UiButton>
-          </div>
-          <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-            <div v-if="editingPipeline" class="rounded-md border px-3 py-2 text-sm border-sky-200 bg-sky-50 text-sky-900 mb-3">
-              <AppIcon  name="info-circle" />
-              <strong>提示：</strong>编辑JSON后点击保存，配置将应用到流水线中。
-            </div>
-            <div class="flex justify-end mb-2">
-              <Button
-                type="button"
-                variant="outline" size="sm"
-                @click="copyBuildConfigJson"
-              >
-                <AppIcon  name="copy" /> 复制JSON
-              </Button>
-            </div>
-            <div class="pipeline-json-editor">
-              <codemirror
-                v-model="buildConfigJsonText"
-                :style="{ height: 'min(500px, 60vh)', fontSize: '13px' }"
-                :disabled="!editingPipeline"
-                :extensions="jsonEditorExtensions"
-              />
-            </div>
-            <div v-if="buildConfigJsonError" class="rounded-md border px-3 py-2 text-sm border-red-200 bg-red-50 text-red-800 mt-2">
-              <AppIcon  name="exclamation-circle" />
-              {{ buildConfigJsonError }}
-            </div>
-          </div>
-          <div class="pipeline-dialog-footer flex shrink-0 justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
-            <Button
-              type="button"
-              variant="outline" size="sm"
-              @click="closeBuildConfigJsonModal"
-            >
-              取消
-            </Button>
-            <Button
-              v-if="editingPipeline"
-              type="button"
-              size="sm"
-              @click="saveBuildConfigJson"
-              :disabled="!!buildConfigJsonError"
-            >
-              <AppIcon  name="save" /> 保存并应用
-            </Button>
-          </div>
-        </div>
-      </div>
-    </UiDialog>
   </div>
 </template>
 
@@ -1759,7 +1678,6 @@ const jsonEditorExtensions = editor.jsonEditorExtensions;
 const dockerfileEditorExtensions = editor.dockerfileEditorExtensions;
 const resourcePackages = editor.resourcePackages;
 const showResourcePackageModal = editor.showResourcePackageModal;
-const showBuildConfigJsonModal = editor.showBuildConfigJsonModal;
 const deployTaskList = editor.deployTaskList;
 const onSourceSelected = editor.onSourceSelected;
 const refreshBranches = editor.refreshBranches;
@@ -1799,8 +1717,6 @@ const removePostBuildWebhook = editor.removePostBuildWebhook;
 const removeBranchTagMapping = editor.removeBranchTagMapping;
 const onPostBuildWebhookBranchesInput = editor.onPostBuildWebhookBranchesInput;
 const onDeployTaskSelected = editor.onDeployTaskSelected;
-const closeBuildConfigJsonModal = editor.closeBuildConfigJsonModal;
-const saveBuildConfigJson = editor.saveBuildConfigJson;
 
 const router = useRouter();
 

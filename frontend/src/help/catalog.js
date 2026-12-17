@@ -47,7 +47,8 @@ export const guides = groups.flatMap(([group, rows]) =>
   rows.map(([id, title, keywords]) => ({ id, title, keywords, group })))
 
 export function helpPath(tab, name, query) {
-  if (name === 'pipeline-history') return '/support/artifacts'
+  if (name === 'credential-history') return '/support/credentials'
+  if (name === 'run-evidence' || name === 'pipeline-history') return '/support/artifacts'
   if (tab === 'pipeline' && query.tab === 'credentials') return '/support/credentials'
   return guides.some(g => g.id === tab) ? '/support/' + tab : '/support'
 }

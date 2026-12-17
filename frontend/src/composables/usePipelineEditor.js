@@ -75,7 +75,6 @@ const wizardServiceAnalysisDone = ref(false);
 
 const activeTab = ref("basic"); // 当前激活的Tab
 const showResourcePackageModal = ref(false);
-const showBuildConfigJsonModal = ref(false); // 显示构建配置JSON模态框
 const buildConfigJsonText = ref(""); // JSON文本内容（用于CodeMirror）
 const buildConfigJsonError = ref(""); // JSON验证错误
 const dockerfileContentText = ref(""); // Dockerfile文本内容（用于CodeMirror）
@@ -439,17 +438,6 @@ watch(
   }
 );
 
-// 监听模态框显示，确保内容同步（只在显示时更新，避免递归）
-watch(showBuildConfigJsonModal, (isVisible) => {
-  if (isVisible) {
-    // 使用 nextTick 确保在模态框完全显示后再更新
-    nextTick(() => {
-      buildConfigJsonText.value = buildConfigJson.value;
-      buildConfigJsonError.value ="";
-    });
-  }
-});
-
 // 监听activeTab变化，当切换到build Tab时（新建或编辑模式），更新JSON内容
 // 当切换到service Tab时，自动加载服务列表（如果还没有加载）
 watch(activeTab, (newTab) => {
@@ -485,17 +473,6 @@ watch(buildConfigJsonText, (newText) => {
     buildConfigJsonError.value = `JSON格式错误: ${e.message}`;
   }
 });
-
-// 关闭构建配置JSON模态框
-function closeBuildConfigJsonModal() {
-  showBuildConfigJsonModal.value = false;
-  buildConfigJsonError.value ="";
-}
-
-function saveBuildConfigJson() {
-  applyBuildConfigJson();
-  closeBuildConfigJsonModal();
-}
 
 // 重置构建配置JSON（恢复到原始值）
 async function resetBuildConfigJson() {
@@ -2895,8 +2872,6 @@ function generateUUID() {
     repoVerified,
     activeTab,
     showResourcePackageModal,
-    showBuildConfigJsonModal,
-    saveBuildConfigJson,
     buildConfigJsonText,
     buildConfigJsonError,
     dockerfileContentText,
@@ -2925,7 +2900,6 @@ function generateUUID() {
     onSourceSelected,
     normalizeAsciiCommaSeparators,
     onPostBuildWebhookBranchesInput,
-    closeBuildConfigJsonModal,
     resetBuildConfigJson,
     applyBuildConfigJson,
     loadDockerfileFromRepo,

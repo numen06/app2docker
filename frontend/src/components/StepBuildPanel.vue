@@ -1277,12 +1277,17 @@
           <Button
             type="button"
             variant="outline" size="sm"
-            @click="showBuildConfigJsonModal = true"
+            :aria-expanded="showBuildJson" @click="showBuildJson = !showBuildJson"
           >
-            <AppIcon  name="code" /> 查看构建JSON
+            <AppIcon  name="code" /> {{ showBuildJson ? "收起构建 JSON" : "查看构建 JSON" }}
           </Button>
         </div>
 
+        <section v-if="showBuildJson" class="mb-4 min-w-0 space-y-2 rounded-lg border p-3">
+          <Button variant="outline" size="sm" @click="copyBuildConfigJson"><AppIcon name="copy" />复制 JSON</Button>
+          <codemirror :model-value="buildConfigJson" :style="{height:'min(500px, 55dvh)', fontSize:'13px'}"
+            :disabled="true" :extensions="jsonEditorExtensions" />
+        </section>
         <!-- 构建配置摘要 -->
         <div class="build-summary-card mb-3">
           <div class="build-summary-card__header">
@@ -1589,38 +1594,6 @@
     </div>
 
     <!-- 构建配置JSON模态框 -->
-    <UiDialog v-model="showBuildConfigJsonModal" title="构建配置 JSON">
-      <div class="relative z-10 mx-auto w-full max-w-3xl">
-        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
-          <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
-            <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground">
-              <AppIcon  name="code" /> 构建配置JSON
-            </h5>
-            <UiButton variant="ghost" size="icon" aria-label="关闭" @click="showBuildConfigJsonModal = false"><AppIcon  name="times" /></UiButton>
-          </div>
-          <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-            <div class="flex justify-end mb-2">
-              <Button
-                type="button"
-                variant="outline" size="sm"
-                @click="copyBuildConfigJson"
-              >
-                <AppIcon  name="copy" /> 复制JSON
-              </Button>
-            </div>
-            <codemirror
-              v-model="buildConfigJsonText"
-              :style="{ height: 'min(500px, 60vh)', fontSize: '13px' }"
-              :disabled="true"
-              :extensions="jsonEditorExtensions"
-            />
-          </div>
-          <div class="flex shrink-0 justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
-            <Button type="button" variant="outline" size="sm" @click="showBuildConfigJsonModal = false">关闭</Button>
-          </div>
-        </div>
-      </div>
-    </UiDialog>
 <!-- 上传进度对话框 -->
     <UiDialog :model-value="showUploadProgressModal" persistent title="上传进度">
       <div class="relative z-10 mx-auto w-full max-w-md">
@@ -1802,8 +1775,7 @@ const resourcePackagePaths = ref({}); // 资源包路径映射 {package_id: targ
 
 // Docker 信息相关
 const dockerInfo = ref(null);
-const showBuildConfigJsonModal = ref(false);  // 显示构建配置JSON模态框
-const buildConfigJsonText = ref('')  // JSON文本内容（用于CodeMirror）
+const showBuildJson = ref(false);
 
 // 上传进度相关
 const showUploadProgressModal = ref(false);  // 显示上传进度对话框
@@ -2691,15 +2663,7 @@ const buildConfigJson = computed(() => {
   return JSON.stringify(config, null, 2)
 })
 
-// 监听模态框打开，更新JSON文本
-watch(showBuildConfigJsonModal, (isVisible) => {
-  if (isVisible) {
-    // 使用 nextTick 确保在模态框完全显示后再更新
-    nextTick(() => {
-      buildConfigJsonText.value = buildConfigJson.value;
-    });
-  }
-});
+watch(currentStep, () => { showBuildJson.value = false; });
 
 // 复制构建配置JSON（带降级方案）
 async function copyBuildConfigJson() {

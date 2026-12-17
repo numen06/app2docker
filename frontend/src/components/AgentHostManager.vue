@@ -142,7 +142,7 @@
                     </div>
                   </div>
                   <div class="host-card__tools">
-                    <Button variant="ghost" size="sm" title="查看详情" @click="viewHost(host)">
+                    <Button variant="ghost" size="sm" title="查看详情" as="RouterLink" :to="{name:'host-info', params:{resourceId:host.host_id}}">
                       <AppIcon  name="info-circle" />
                     </Button>
                     <Button variant="ghost" size="sm" title="编辑" @click="editHost(host)">
@@ -217,7 +217,7 @@
                       </div>
                     </div>
                     <div class="host-card__tools">
-                      <Button variant="ghost" size="sm" title="查看详情" @click="viewHost(host)">
+                      <Button variant="ghost" size="sm" title="查看详情" as="RouterLink" :to="{name:'host-info', params:{resourceId:host.host_id}}">
                         <AppIcon  name="info-circle" />
                       </Button>
                       <Button variant="ghost" size="sm" title="部署命令" @click="showDeployCommand(host)">
@@ -721,158 +721,6 @@
       </template>
     </FormDialog>
 
-    <!-- 主机详情模态框 -->
-    <UiDialog v-if="selectedHost" v-model="showDetailModal" title="主机详情">
-      <div class="relative z-10 w-full max-w-3xl">
-        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
-          <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
-            <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground mb-0">
-              <AppIcon  name="info-circle" class="mr-2" /> Agent主机详情
-            </h5>
-            <UiButton variant="ghost" size="icon" aria-label="关闭" @click="showDetailModal = false"><AppIcon  name="times" /></UiButton>
-          </div>
-          <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4" style="max-height: 70vh; overflow-y: auto;">
-            <div class="grid grid-cols-1 gap-3 md:grid-cols-12">
-              <div class="md:col-span-6">
-                <h6 class="border-b border-border pb-2">基本信息</h6>
-                <UiTable class="w-full border-collapse text-sm">
-                  <UiTableBody>
-                    <UiTableRow>
-                      <UiTableCell width="40%"><strong>主机名称:</strong></UiTableCell>
-                      <UiTableCell>{{ selectedHost.name }}</UiTableCell>
-                    </UiTableRow>
-                    <UiTableRow>
-                      <UiTableCell><strong>连接状态:</strong></UiTableCell>
-                      <UiTableCell>
-                        <span :class="getStatusBadgeClass(selectedHost.status)" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium">
-                          <AppIcon :name="getStatusIcon(selectedHost.status)" :spin="selectedHost.status === 'connecting'" />
-                          {{ getStatusText(selectedHost.status) }}
-                        </span>
-                      </UiTableCell>
-                    </UiTableRow>
-                    <UiTableRow>
-                      <UiTableCell><strong>Token:</strong></UiTableCell>
-                      <UiTableCell>
-                        <code class="text-sm">{{ selectedHost.token }}</code>
-                        <Button variant="outline" size="sm" @click="copyToClipboard(selectedHost.token)">
-                          <AppIcon  name="copy" />
-                        </Button>
-                      </UiTableCell>
-                    </UiTableRow>
-                    <UiTableRow>
-                      <UiTableCell><strong>创建时间:</strong></UiTableCell>
-                      <UiTableCell>{{ formatTime(selectedHost.created_at) }}</UiTableCell>
-                    </UiTableRow>
-                    <UiTableRow>
-                      <UiTableCell><strong>最后心跳:</strong></UiTableCell>
-                      <UiTableCell>{{ selectedHost.last_heartbeat ? formatTime(selectedHost.last_heartbeat) : '-' }}</UiTableCell>
-                    </UiTableRow>
-                    <UiTableRow>
-                      <UiTableCell><strong>描述:</strong></UiTableCell>
-                      <UiTableCell>{{ selectedHost.description || '-' }}</UiTableCell>
-                    </UiTableRow>
-                  </UiTableBody>
-                </UiTable>
-              </div>
-              <div class="md:col-span-6">
-                <h6 class="border-b border-border pb-2">主机信息</h6>
-                <div v-if="selectedHost.host_info && Object.keys(selectedHost.host_info).length > 0">
-                  <UiTable class="w-full border-collapse text-sm">
-                    <UiTableBody>
-                      <UiTableRow v-if="selectedHost.host_info.hostname">
-                        <UiTableCell width="40%"><strong>主机名:</strong></UiTableCell>
-                        <UiTableCell>{{ selectedHost.host_info.hostname }}</UiTableCell>
-                      </UiTableRow>
-                      <UiTableRow v-if="selectedHost.host_info.ip">
-                        <UiTableCell><strong>IP地址:</strong></UiTableCell>
-                        <UiTableCell>{{ selectedHost.host_info.ip }}</UiTableCell>
-                      </UiTableRow>
-                      <UiTableRow v-if="selectedHost.host_info.os">
-                        <UiTableCell><strong>操作系统:</strong></UiTableCell>
-                        <UiTableCell>{{ selectedHost.host_info.os }}</UiTableCell>
-                      </UiTableRow>
-                      <UiTableRow v-if="selectedHost.host_info.kernel">
-                        <UiTableCell><strong>内核版本:</strong></UiTableCell>
-                        <UiTableCell>{{ selectedHost.host_info.kernel }}</UiTableCell>
-                      </UiTableRow>
-                      <UiTableRow v-if="selectedHost.host_info.cpu_usage !== undefined">
-                        <UiTableCell><strong>CPU使用率:</strong></UiTableCell>
-                        <UiTableCell>
-                          <div class="progress" style="height: 20px;">
-                            <div class="progress-bar" :style="{ width: selectedHost.host_info.cpu_usage + '%' }">
-                              {{ selectedHost.host_info.cpu_usage }}%
-                            </div>
-                          </div>
-                        </UiTableCell>
-                      </UiTableRow>
-                      <UiTableRow v-if="selectedHost.host_info.memory_usage !== undefined">
-                        <UiTableCell><strong>内存使用率:</strong></UiTableCell>
-                        <UiTableCell>
-                          <div class="progress" style="height: 20px;">
-                            <div class="progress-bar bg-amber-400 text-foreground" :style="{ width: selectedHost.host_info.memory_usage + '%' }">
-                              {{ selectedHost.host_info.memory_usage }}%
-                            </div>
-                          </div>
-                        </UiTableCell>
-                      </UiTableRow>
-                      <UiTableRow v-if="selectedHost.host_info.disk_usage !== undefined">
-                        <UiTableCell><strong>磁盘使用率:</strong></UiTableCell>
-                        <UiTableCell>
-                          <div class="progress" style="height: 20px;">
-                            <div class="progress-bar bg-red-600 text-white" :style="{ width: selectedHost.host_info.disk_usage + '%' }">
-                              {{ selectedHost.host_info.disk_usage }}%
-                            </div>
-                          </div>
-                        </UiTableCell>
-                      </UiTableRow>
-                    </UiTableBody>
-                  </UiTable>
-                </div>
-                <div v-else class="text-muted-foreground">
-                  <AppIcon  name="info-circle" /> 主机未连接，暂无信息
-                </div>
-              </div>
-            </div>
-            <div class="grid grid-cols-1 gap-3 md:grid-cols-12 mt-3">
-              <div class="col-span-full">
-                <h6 class="border-b border-border pb-2">Docker信息</h6>
-                <div v-if="selectedHost.docker_info && Object.keys(selectedHost.docker_info).length > 0">
-                  <UiTable class="w-full border-collapse text-sm">
-                    <UiTableBody>
-                      <UiTableRow v-if="selectedHost.docker_info.version">
-                        <UiTableCell width="40%"><strong>Docker版本:</strong></UiTableCell>
-                        <UiTableCell>{{ selectedHost.docker_info.version }}</UiTableCell>
-                      </UiTableRow>
-                      <UiTableRow v-if="selectedHost.docker_info.containers !== undefined">
-                        <UiTableCell><strong>容器数量:</strong></UiTableCell>
-                        <UiTableCell>{{ selectedHost.docker_info.containers }}</UiTableCell>
-                      </UiTableRow>
-                      <UiTableRow v-if="selectedHost.docker_info.images !== undefined">
-                        <UiTableCell><strong>镜像数量:</strong></UiTableCell>
-                        <UiTableCell>{{ selectedHost.docker_info.images }}</UiTableCell>
-                      </UiTableRow>
-                      <UiTableRow v-if="selectedHost.docker_info.networks !== undefined">
-                        <UiTableCell><strong>网络数量:</strong></UiTableCell>
-                        <UiTableCell>{{ selectedHost.docker_info.networks }}</UiTableCell>
-                      </UiTableRow>
-                    </UiTableBody>
-                  </UiTable>
-                </div>
-                <div v-else class="text-muted-foreground">
-                  <AppIcon  name="info-circle" /> Docker信息未检测
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="flex shrink-0 justify-end gap-2 border-t border-border bg-muted/50 px-4 py-3">
-            <Button type="button" variant="outline" size="sm" @click="showDetailModal = false">
-              关闭
-            </Button>
-          </div>
-        </div>
-      </div>
-    </UiDialog>
-
     <!-- 部署命令模态框 -->
     <UiDialog v-if="selectedHost" v-model="showDeployModal" title="部署命令">
       <div class="relative z-10 w-full max-w-5xl">
@@ -1171,6 +1019,8 @@
 </template>
 
 <script>
+import { ref } from "vue";
+import { useTaskListState } from "@/composables/useTaskNavigation";
 import Badge from "@/components/ui/badge/Badge.vue";
 import { toastSuccess, toastError, toastInfo, toastApiError } from "@/utils/notify";
 import { showConfirm } from "@/composables/useConfirm";
@@ -1188,10 +1038,14 @@ export default {
     Button,
     FormDialog,
   },
+  setup() {
+    const saved = useTaskListState(() => ({filterType:filterType.value}));
+    const filterType = ref(saved.filterType || "all");
+    return {filterType};
+  },
   data() {
     return {
       activeTab: 'hosts', // 当前标签页: hosts, secrets, pending
-      filterType: 'all', // 主机类型筛选: all, ssh, agent
       localAgent: null,
       hosts: [], // Agent主机列表
       sshHosts: [], // SSH主机列表
@@ -1199,7 +1053,6 @@ export default {
       loading: false,
       showAddModal: false,
       showEditModal: false,
-      showDetailModal: false,
       showDeployModal: false,
       editingHost: null,
       selectedHost: null,
@@ -1728,8 +1581,7 @@ export default {
       }
     },
     viewHost(host) {
-      this.selectedHost = host
-      this.showDetailModal = true
+      this.$router.push({ name: "host-info", params: { resourceId: host.host_id } })
     },
     showDeployCommand(host) {
       this.selectedHost = host

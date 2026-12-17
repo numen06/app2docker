@@ -1,4 +1,5 @@
 <script setup>
+import { useTaskListState } from "@/composables/useTaskNavigation";
 import { computed, onMounted, ref, watch } from "vue";
 import axios from "axios";
 import Button from "@/components/ui/button/Button.vue";
@@ -14,13 +15,12 @@ const params = { team_id: props.teamId };
 const types = { text: "密文", password: "用户名和密码", access_key: "AccessKey", file: "机密文件", android: "安卓签名证书" };
 const fields = { text: ["value"], password: ["username","password"], access_key: ["id","secret"], file: ["file"], android: ["file","password","alias"] };
 const labels = { value: "密文", username: "用户名", password: "密码", id: "AccessKey ID", secret: "AccessKey Secret", file: "文件（最多 1 MiB）", alias: "证书别名" };
-const actions = { migrate: "迁入", create: "新增", edit: "修改", rotate: "更换", enable: "启用", disable: "停用", use: "调用", publish: "发布前校验", denied: "拒绝" };
 const states = { active: "已启用", disabled: "已停用", expired: "已过期", expiring: "30 天内到期" };
 const items = ref([]), pipelines = ref([]), admin = ref(false);
 const loading = ref(false), busy = ref(false), error = ref("");
-const search = ref(""), filter = ref("");
+const saved = useTaskListState(() => ({ search: search.value, filter: filter.value }), "credentialList");
+const search = ref(saved.search || ""), filter = ref(saved.filter || "");
 const editor = ref(false), form = ref({}), material = ref({}), rotate = ref(false);
-const events = ref([]), historyOpen = ref(false), selected = ref(null);
 const managed = item => item.provider !== "encrypted";
 const pipelineName = id => pipelines.value.find(p => p.id === id)?.name || id;
 const visible = computed(() => items.value.filter(item =>
@@ -98,14 +98,6 @@ async function change(item, remove = false) {
   } catch (e) { toastError(message(e)); }
   finally { busy.value = false; }
 }
-async function history(item) {
-  try {
-    const { data } = await axios.get(api + "/" + item.id + "/history", { params });
-    selected.value = item;
-    events.value = data;
-    historyOpen.value = true;
-  } catch (e) { toastError(message(e)); }
-}
 </script>
 
 <template>
@@ -149,7 +141,7 @@ async function history(item) {
             </UiTableCell>
             <UiTableCell>{{ item.uses }}</UiTableCell>
             <UiTableCell v-if="admin" class="whitespace-nowrap text-right">
-              <Button variant="ghost" size="sm" @click="history(item)">使用记录</Button>
+              <Button variant="ghost" size="sm" as="RouterLink" :to="{name:'credential-history', params:{resourceId:item.id}}">使用记录</Button>
               <Button v-if="!managed(item)" variant="ghost" size="sm" :disabled="busy" @click="edit(item)">编辑</Button>
               <Button variant="outline" size="sm" :disabled="busy" @click="change(item)">{{ item.enabled ? "停用" : "启用" }}</Button>
               <Button v-if="!managed(item) && !item.enabled" variant="ghost" size="sm" class="text-destructive" :disabled="busy" @click="change(item,true)">删除</Button>
@@ -186,15 +178,6 @@ async function history(item) {
         <p class="text-xs text-muted-foreground">仅 GitHub Actions 工作流可在 run 步骤中引用通用凭证。请仅授权可信的仓库、分支和工作流。</p>
       </div>
       <template #footer><Button variant="outline" @click="editor=false">取消</Button><Button :disabled="busy" @click="save">保存</Button></template>
-    </FormDialog>
-    <FormDialog v-model="historyOpen" :title="(selected?.name || '') + ' · 使用记录'" size="lg">
-      <div class="text-sm text-muted-foreground">最近 100 条操作与调用记录</div>
-      <div v-for="(event,i) in events" :key="i" class="space-y-1 border-b py-3 text-sm">
-        <div class="flex justify-between gap-3"><strong>{{ actions[event.action] }}</strong>{{ new Date(event.created).toLocaleString() }}</div>
-        <p v-if="event.pipeline_id">{{ pipelineName(event.pipeline_id) }}</p>
-        <p v-if="event.task_id" class="break-all text-xs">任务 {{ event.task_id }}</p>
-        <p v-if="event.actor" class="break-all text-xs">操作人 {{ event.actor }}</p>
-      </div>
     </FormDialog>
   </section>
 </template>

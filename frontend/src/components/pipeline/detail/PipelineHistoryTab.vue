@@ -1,8 +1,5 @@
 <template>
   <div class="pipeline-history-tab">
-    <FormDialog :model-value="!!selected" title="运行追踪" @update:model-value="!$event && (selectedId = null)">
-      <RunTrace v-if="selected" :task="selected" @attempts="attempts" />
-    </FormDialog>
     <div class="mb-3 grid grid-cols-1 gap-3" :class="fileCI ? 'md:grid-cols-4' : 'md:grid-cols-3'">
       <div v-if="fileCI">
         <UiLabel class="mb-1 block text-xs font-medium">追踪记录</UiLabel>
@@ -88,7 +85,7 @@
               <Button v-if="task.ci?.run_id && task.task_id && task.status !== 'deleted'"
                 as="RouterLink" :to="taskLocation(task.task_id, 'trace')" variant="outline" size="sm" class="mr-1">追踪</Button>
               <Button v-else-if="task.ci?.run_id" variant="outline" size="sm" class="mr-1"
-                @click="selectedId = task.task_id || task.ci.run_id">追踪</Button>
+                as="RouterLink" :to="{name:'run-evidence', params:{pipelineId:route.params.pipelineId,resourceId:task.task_id || task.ci.run_id}}">追踪</Button>
               <Button v-if="task.ci?.jobs && ['failed', 'stopped'].includes(task.status)"
                 :disabled="retrying" variant="outline" size="sm" class="mr-1" @click="retry(task)">重试</Button>
               <Button
@@ -136,10 +133,8 @@
 </template>
 
 <script setup>
-import FormDialog from "@/components/ui/dialog/FormDialog.vue";
 import { taskLocation, useTaskListState } from "@/composables/useTaskNavigation";
 import { useRoute } from "vue-router";
-import RunTrace from "./RunTrace.vue";
 import { showConfirm } from "@/composables/useConfirm";
 import { toastApiError } from "@/utils/notify";
 
@@ -163,9 +158,6 @@ const statuses = {
   failed: ["失败", "danger"], stopped: ["已停止", "default"], deleted: ["已删除", "default"],
 };
 const historyTasks = ref([]);
-const selectedId = ref(null);
-const selected = computed(() => selectedId.value ? historyTasks.value.find(t =>
-  (t.task_id || t.ci?.run_id) === selectedId.value) : undefined);
 const route = useRoute();
 const savedList = useTaskListState(() => ({
   page: historyPagination.value.currentPage, search: search.value, filter: { ...historyFilter.value },
@@ -174,7 +166,6 @@ const run = typeof route.query.run === "string" ? route.query.run.slice(0, 128) 
 const search = ref(savedList.search ?? run);
 const retrying = ref(false);
 function attempts(runId) {
-  selectedId.value = null;
   search.value = runId;
   historyFilter.value = { trigger_source: "", status: "" };
   resetAndLoad();
@@ -262,7 +253,6 @@ onMounted(() => loadHistory(savedList.page || 1));
 watch(
   () => detail.pipeline.value?.pipeline_id,
   () => {
-    selectedId.value = null;
     search.value = "";
     historyPagination.value.currentPage = 1;
     loadHistory();

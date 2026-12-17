@@ -33,7 +33,7 @@
           <Button variant="outline" size="sm" title="编辑" @click="editRole(role)">
             <AppIcon  name="edit" />
           </Button>
-          <Button variant="outline" size="sm" title="查看权限" @click="viewPermissions(role)">
+          <Button variant="outline" size="sm" title="查看权限" as="RouterLink" :to="{name:'role-permissions', params:{resourceId:role.role_id}}">
             <AppIcon  name="eye" />
           </Button>
           <Button
@@ -74,7 +74,7 @@
                 <Button variant="outline" size="sm" title="编辑" @click="editRole(role)">
                   <AppIcon  name="edit" />
                 </Button>
-                <Button variant="outline" size="sm" title="查看权限" @click="viewPermissions(role)">
+                <Button variant="outline" size="sm" title="查看权限" as="RouterLink" :to="{name:'role-permissions', params:{resourceId:role.role_id}}">
                   <AppIcon  name="eye" />
                 </Button>
                 <Button
@@ -179,45 +179,6 @@
       </div>
     </BaseDialog>
 
-    <!-- 查看权限 -->
-    <BaseDialog v-model="showViewModal">
-      <div
-        class="relative z-10 mx-auto flex w-full max-w-[calc(100vw-1.5rem)] shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl sm:max-w-lg"
-        @click.stop
-      >
-        <div class="flex items-center justify-between border-b border-border px-4 py-3">
-          <h3 class="text-lg font-semibold text-foreground">
-            角色权限 — {{ viewRole.name }}
-          </h3>
-          <UiButton variant="ghost" size="compact"
-            type="button"
-            class="rounded-md p-2 text-muted-foreground hover:bg-muted"
-            @click="showViewModal = false"
-          >
-            <AppIcon  name="times" />
-          </UiButton>
-        </div>
-        <div class="max-h-[60vh] overflow-y-auto px-4 py-4">
-          <ul
-            v-if="viewRole.permissions?.length"
-            class="divide-y divide-border rounded-lg border border-border"
-          >
-            <li
-              v-for="permCode in viewRole.permissions"
-              :key="permCode"
-              class="px-3 py-2 text-sm"
-            >
-              <span class="font-medium text-foreground">{{ getPermissionName(permCode) }}</span>
-              <span class="ml-2 text-muted-foreground">({{ permCode }})</span>
-            </li>
-          </ul>
-          <EmptyState v-else message="该角色暂无权限" icon="shield-halved" />
-        </div>
-        <div class="flex justify-end border-t border-border bg-muted/50 px-4 py-3">
-          <Button variant="outline" @click="showViewModal = false">关闭</Button>
-        </div>
-      </div>
-    </BaseDialog>
   </div>
 </template>
 
@@ -246,8 +207,6 @@ const roles = ref([]);
 const availablePermissions = ref([]);
 const showCreateModal = ref(false);
 const showEditModal = ref(false);
-const showViewModal = ref(false);
-const viewRole = ref({});
 const error = ref("");
 
 const form = ref({
@@ -305,16 +264,6 @@ function editRole(role) {
   };
   showEditModal.value = true;
   error.value ="";
-}
-
-function viewPermissions(role) {
-  viewRole.value = role;
-  showViewModal.value = true;
-}
-
-function getPermissionName(permCode) {
-  const perm = availablePermissions.value.find((p) => p.code === permCode);
-  return perm ? perm.name : permCode;
 }
 
 async function saveRole() {

@@ -1,6 +1,7 @@
 <template>
   <div class="data-source-panel min-w-0">
 
+    <template v-if="!detail">
     <PageToolbar title="Git 数据源管理" icon="database">
       <template #actions>
         <Button
@@ -136,7 +137,7 @@
             <div class="border-t border-border pt-2 mt-2">
               <Button
                 variant="outline" size="sm" class="w-full"
-                @click="manageDockerfiles(source)"
+                as="RouterLink" :to="{name:'source-files', params:{resourceId:source.source_id}}"
                 title="管理 Dockerfile"
               >
                 <AppIcon  name="docker" /> 管理 Dockerfile
@@ -156,6 +157,7 @@
       </div>
     </div>
 
+    </template>
     <!-- 创建/编辑数据源模态框 -->
     <UiDialog :model-value="showModal" @update:model-value="!$event && closeModal()" title="数据源">
       <div class="relative z-10 mx-auto w-full max-w-3xl">
@@ -338,16 +340,8 @@
       </div>
     </UiDialog>
 <!-- Dockerfile 管理模态框 -->
-    <UiDialog v-if="currentSource" :model-value="showDockerfileModal" @update:model-value="!$event && closeDockerfileModal()" title="Dockerfile 列表">
-      <div class="relative z-10 mx-auto w-full max-w-5xl">
-        <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
-          <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
-            <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground">
-              <AppIcon  name="docker" /> Dockerfile 管理 - {{ currentSource.name }}
-            </h5>
-            <UiButton variant="ghost" size="icon" aria-label="关闭" @click="closeDockerfileModal"><AppIcon  name="times" /></UiButton>
-          </div>
-          <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4" style="max-height: 70vh; overflow-y: auto;">
+    <section v-if="currentSource">
+      <h2 class="mb-4 font-semibold">{{ currentSource.name }}</h2>
             <!-- 操作栏 -->
             <div class="data-source-dockerfile-toolbar grid grid-cols-1 gap-3 md:grid-cols-12 mb-4">
               <div class="md:col-span-5">
@@ -470,10 +464,7 @@
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-      </div>
-    </UiDialog>
+    </section>
 <!-- Dockerfile 编辑器模态框 -->
     <UiDialog v-if="currentSource" :model-value="showDockerfileEditor" @update:model-value="!$event && closeDockerfileEditor()" title="编辑 Dockerfile">
       <div class="relative z-10 mx-auto w-full max-w-5xl">
@@ -621,7 +612,7 @@ import TableRow from "@/components/ui/table/TableRow.vue";
 import TableHead from "@/components/ui/table/TableHead.vue";
 import TableCell from "@/components/ui/table/TableCell.vue";
 import axios from 'axios'
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import ResourceMemberPermissionDialog from '@/components/team/ResourceMemberPermissionDialog.vue'
 import { useTeamStore } from '@/stores/team'
 import { Codemirror } from 'vue-codemirror'
@@ -647,9 +638,9 @@ const isVerified = ref(false)  // 验证状态标识
 
 
 // Dockerfile 管理相关状态
-const showDockerfileModal = ref(false)
+const props = defineProps({ detail: Object })
 const showDockerfileEditor = ref(false)
-const currentSource = ref(null)
+const currentSource = computed(() => props.detail)
 const dockerfileList = ref([])
 const loadingDockerfiles = ref(false)
 const scanningDockerfiles = ref(false)
@@ -724,6 +715,7 @@ watch(() => formData.value.git_url, (newUrl) => {
 
 
 onMounted(() => {
+  if (props.detail) return loadDockerfiles(props.detail.source_id)
   loadSources()
 })
 
@@ -983,13 +975,6 @@ function formatDateTime(isoString) {
 }
 
 // Dockerfile 管理函数
-async function manageDockerfiles(source) {
-  currentSource.value = source
-  selectedBranch.value = '' // 重置分支选择
-  showDockerfileModal.value = true
-  await loadDockerfiles(source.source_id, true) // 保留更改状态
-}
-
 async function loadDockerfiles(sourceId, preserveChanges = false) {
   loadingDockerfiles.value = true
   try {
@@ -1063,13 +1048,6 @@ async function loadDockerfiles(sourceId, preserveChanges = false) {
   } finally {
     loadingDockerfiles.value = false
   }
-}
-
-function closeDockerfileModal() {
-  showDockerfileModal.value = false
-  currentSource.value = null
-  dockerfileList.value = []
-  selectedBranch.value = ''
 }
 
 function showCreateDockerfile() {
