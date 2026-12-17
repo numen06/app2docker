@@ -792,6 +792,13 @@ class PortainerClient:
         compose_content = yaml.safe_dump(compose, allow_unicode=True, sort_keys=False)
         return self.deploy_stack(container_name, compose_content, env=env)
     
+    def swarm_manager_id(self) -> str:
+        swarm = self.get_docker_info().get("Swarm") or {}
+        cluster_id = (swarm.get("Cluster") or {}).get("ID")
+        if not cluster_id or not swarm.get("ControlAvailable"):
+            raise ValueError("Portainer 目标不是 Swarm 管理节点")
+        return cluster_id
+
     def deploy_stack(
         self,
         name: str,
@@ -799,9 +806,10 @@ class PortainerClient:
         command: str = "up -d",
         env: Optional[List[str]] = None,
         revision: Optional[str] = None,
+        swarm_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
-        部署 Docker Compose Stack
+        部署 Compose 或 Swarm Stack
         
         Args:
             name: Stack 名称
@@ -817,6 +825,8 @@ class PortainerClient:
             )
             existing_stack = self.get_stack_by_name(name)
             if existing_stack:
+                if swarm_id and existing_stack.get("Type") != 1:
+                    return health.result("同名 Stack 不是 Swarm 类型，已停止更新")
                 stack_id = existing_stack["Id"]
                 result = self.update_stack(
                     stack_id,
@@ -838,6 +848,17 @@ class PortainerClient:
                     "StackFileContent": compose_content,
                     "Env": self._split_env_pairs(env),
                 }
+                if swarm_id:
+                    response = self._request(
+                        "POST", "/stacks/create/swarm/string",
+                        params={"endpointId": self.endpoint_id},
+                        json={**payload, "SwarmID": swarm_id, "FromAppTemplate": False},
+                        timeout=120,
+                    )
+                    if response.get("Type") != 1 or not response.get("Id"):
+                        return health.result("Portainer 未返回有效 Swarm Stack", checked=False)
+                    return dict(success=True, stack_id=response["Id"], stack_name=name,
+                                message="Swarm Stack 部署成功")
                 try:
                     create_response = self._request(
                         "POST",

@@ -61,6 +61,8 @@ def test_ssh_checks_detached_id_only(monkeypatch):
 
 def test_ssh_compose_project_and_stack(monkeypatch):
     def read(client, *args):
+        if "service" in args:
+            return "qa_worker 2 completed"
         if "services" in args:
             return "qa_worker 1/2"
         if "ps" in args:
@@ -70,3 +72,14 @@ def test_ssh_compose_project_and_stack(monkeypatch):
     monkeypatch.setattr(health, "ssh_read", read)
     assert health.ssh_project(None, "qa", {"worker": 2}, True)["pending"]
     assert not health.ssh_project(None, "qa", {"worker": 1})["success"]
+
+
+
+@pytest.mark.parametrize("state", ["rollback_completed", "rollback_started", "paused", "updating"])
+def test_ssh_swarm_does_not_accept_previous_replicas(monkeypatch, state):
+    def read(client, *args):
+        return "qa_worker 2/2" if "services" in args else f"qa_worker 15 {state}"
+    monkeypatch.setattr(health, "ssh_read", read)
+    result = health.ssh_project(None, "qa", {"worker": 2}, True)
+    assert not result["success"]
+    assert result["pending"] == (state == "updating")

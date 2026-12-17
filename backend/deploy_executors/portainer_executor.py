@@ -107,12 +107,14 @@ class PortainerExecutor(DeployExecutor):
         return any(k in msg for k in retryable_keywords)
 
     @staticmethod
-    async def _verify(client, result, stack_name, expected):
+    async def _verify(client, result, stack_name, expected, require_swarm=False):
         actual_name = result.get("stack_name") or stack_name
         state = await asyncio.to_thread(
             health.wait_ready,
             lambda: client.verify_stack_services(actual_name, expected_services=expected),
         )
+        if require_swarm and state.get("success") and state.get("workload_kind") != "swarm":
+            state = health.result("未找到本次部署的 Swarm 服务")
         result["verification"] = state
         if not state.get("success") or not state.get("checked"):
             result["success"] = False
@@ -126,6 +128,7 @@ class PortainerExecutor(DeployExecutor):
         compose_content: str,
         selected_stack_id: Optional[str] = None,
         update_status_callback: Optional[Callable[[str], None]] = None,
+        require_swarm: bool = False,
     ) -> Dict[str, Any]:
         """Portainer 发布请求超时后，确认远端 Stack 是否已经实际生效。"""
         if update_status_callback:
@@ -145,6 +148,8 @@ class PortainerExecutor(DeployExecutor):
                 if not stack:
                     continue
 
+                if require_swarm and stack.get("Type") != 1:
+                    return health.result("超时后查到的 Stack 不是 Swarm 类型")
                 actual_stack_name = stack.get("Name") or stack_name
                 stack_id = stack.get("Id") or stack.get("ID") or selected_stack_id
                 if not await asyncio.to_thread(client.stack_content_matches, stack_id, compose_content):
@@ -156,7 +161,7 @@ class PortainerExecutor(DeployExecutor):
                     "message": "Stack 发布请求超时，已确认配置和运行状态",
                 }
                 verification = await self._verify(
-                    client, result, actual_stack_name, health.expected_services(compose_content)
+                    client, result, actual_stack_name, health.expected_services(compose_content), require_swarm
                 )
                 if result["success"]:
                     result["timeout_recovered"] = True
@@ -258,6 +263,19 @@ class PortainerExecutor(DeployExecutor):
                     f"[Portainer] 正在通过 Portainer API 发布 Stack 到 {self.host_name}..."
                 )
             
+            swarm_id = None
+            if deploy_mode == "docker_compose" and deploy_config.get("compose_mode") == "docker-stack":
+                swarm_id = await asyncio.to_thread(client.swarm_manager_id)
+                selected_id = deploy_config.get("stack_id")
+                if selected_id:
+                    existing = await asyncio.to_thread(client.get_stack, int(selected_id))
+                else:
+                    app = (context or {}).get("app", {}).get("name", "app")
+                    name = deploy_config.get("stack_name") or f"{app}-{target_name}"
+                    existing = await asyncio.to_thread(client.get_stack_by_name, name)
+                if existing and existing.get("Type") != 1:
+                    return health.result("已有 Stack 不是 Swarm 类型，已停止部署")
+
             # 如果需要重新发布，根据策略处理
             redeploy_strategy = deploy_config.get("redeploy_strategy", "update_existing")
             if redeploy and redeploy_strategy == "remove_and_redeploy":
@@ -377,12 +395,13 @@ class PortainerExecutor(DeployExecutor):
                             client.update_stack, int(update_id), compose_content, stack_name=stack_name
                         )
                     else:
-                        result = await asyncio.to_thread(client.deploy_stack, stack_name, compose_content)
+                        options = {"swarm_id": swarm_id} if swarm_id else {}
+                        result = await asyncio.to_thread(client.deploy_stack, stack_name, compose_content, **options)
                 except Exception as exc:
                     result = {"success": False, "message": f"Stack 部署失败: {exc}"}
                 if not result.get("success") and self._is_retryable_error(result.get("message")):
                     result = await self._confirm_stack_after_retryable_error(
-                        client, stack_name, compose_content, update_id, update_status_callback
+                        client, stack_name, compose_content, update_id, update_status_callback, bool(swarm_id)
                     )
                 result.setdefault("stack_name", stack_name)
                 result["revision_injected"] = False
@@ -432,7 +451,7 @@ class PortainerExecutor(DeployExecutor):
                 if result.get("success"):
                     verification = result.get("verification") if result.get("timeout_recovered") else None
                     if verification is None:
-                        verification = await self._verify(client, result, stack_name, expected)
+                        verification = await self._verify(client, result, stack_name, expected, bool(swarm_id))
                     if verification and update_status_callback:
                         update_status_callback(
                             f"[Portainer] Stack 服务校验: {verification.get('message')}"
@@ -635,6 +654,8 @@ class PortainerExecutor(DeployExecutor):
             stack = client.get_stack_by_name(stack_name)
             if not stack or stack.get("Status") not in (1, "1", "Active", "active"):
                 return {**out, "message": f"Stack 不存在或未激活: {stack_name}"}
+            if deploy_config.get("compose_mode") == "docker-stack" and stack.get("Type") != 1:
+                return {**out, "message": "目标 Stack 不是 Swarm 类型"}
             return {**out, **client.verify_stack_services(stack_name, expected_services=expected)}
 
         return await asyncio.to_thread(_sync_check)

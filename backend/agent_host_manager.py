@@ -591,7 +591,7 @@ class AgentHostManager:
         self,
         host_id: str,
         deploy_type: str = "run",
-        agent_image: str = "local/app2docker-agent:3.1.3",
+        agent_image: str = "local/app2docker-agent:3.1.4",
         server_url: Optional[str] = None,
     ) -> Dict:
         """生成部署命令

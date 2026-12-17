@@ -125,14 +125,33 @@ def ssh_project(client, project, expected, swarm=False):
         lines = ssh_read(client, "docker", "stack", "services", project,
                          "--format", "{{.Name}} {{.Replicas}}")
         ready = set()
+        names = []
         for line in lines.splitlines():
             name, replicas, *_ = line.split()
             service = name.removeprefix(project + "_")
+            if not name.startswith(project + "_") or service not in expected:
+                continue
+            names.append(name)
             actual, desired = map(int, replicas.split("/"))
             if actual == desired and actual >= expected.get(service, 1):
                 ready.add(service)
-        if set(expected) <= ready:
-            return result("Stack 服务副本均已就绪", success=True)
+        if names:
+            updates = ssh_read(
+                client, "docker", "service", "inspect", "--format",
+                "{{.Spec.Name}} {{.Version.Index}} {{if .UpdateStatus}}{{.UpdateStatus.State}}{{else}}new{{end}}",
+                *sorted(names),
+            )
+            complete = set()
+            for line in updates.splitlines():
+                name, _, state = line.split()
+                if state == "updating":
+                    continue
+                if state not in ("new", "completed"):
+                    return result(f"{name} 更新未成功，状态 {state}")
+                complete.add(name.removeprefix(project + "_"))
+            if set(expected) <= ready & complete:
+                return dict(result("Stack 服务副本均已就绪", success=True),
+                            instances=sorted(updates.splitlines()))
         return result("Stack 服务副本尚未就绪", pending=True)
     ids = ssh_read(client, "docker", "ps", "-aq", "--no-trunc", "--filter",
                    "label=com.docker.compose.project=" + project).splitlines()

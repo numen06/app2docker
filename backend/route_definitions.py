@@ -12553,7 +12553,7 @@ async def get_deploy_command(
     host_id: str,
     type: str = Query("run", description="部署类型: run 或 stack"),
     agent_image: str = Query(
-        "local/app2docker-agent:3.1.3",
+        "local/app2docker-agent:3.1.4",
         description="Agent镜像",
     ),
     server_url: Optional[str] = Query(None, description="服务器URL（可选）"),

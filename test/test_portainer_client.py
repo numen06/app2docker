@@ -126,6 +126,25 @@ class FakePortainerClient(PortainerClient):
 
 
 class PortainerClientTests(unittest.TestCase):
+    def test_swarm_create_uses_swarm_endpoint_and_rejects_compose(self):
+        client = FakePortainerClient()
+        client.stacks[0]["Type"] = 2
+        self.assertFalse(client.deploy_stack("demo", client.stack_file, swarm_id="abc")["success"])
+        self.assertFalse(any(method != "GET" for method, *_ in client.calls))
+        client.stacks.clear()
+        client._request = lambda method, path, **opts: (
+            [] if method == "GET" else {"Type": 1, "Id": 44}
+            if path == "/stacks/create/swarm/string" and opts["json"]["SwarmID"] == "abc"
+            else {"Type": 2, "Id": 45}
+        )
+        self.assertTrue(client.deploy_stack("demo", client.stack_file, swarm_id="abc")["success"])
+
+    def test_swarm_manager_required(self):
+        client = FakePortainerClient()
+        client.get_docker_info = lambda: {"Swarm": {"ControlAvailable": False}}
+        with self.assertRaises(ValueError):
+            client.swarm_manager_id()
+
     def test_update_stack_requests_pull_image(self):
         client = FakePortainerClient()
 

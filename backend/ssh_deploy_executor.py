@@ -363,6 +363,12 @@ class SSHDeployExecutor:
                     redeploy_strategy = docker_config.get("redeploy_strategy", "update_existing")
                     redeploy = docker_config.get("redeploy", False)
                     
+                    if compose_mode == "docker-stack":
+                        manager = health.ssh_read(
+                            ssh_client, "docker", "info", "--format", "{{.Swarm.ControlAvailable}}"
+                        )
+                        if manager != "true":
+                            return health.result("SSH 目标不是 Swarm 管理节点")
                     expected = health.expected_services(compose_content)
                     project_name = health.ssh_project_name(docker_config)
                     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", project_name):

@@ -368,9 +368,7 @@
 
                 <!-- Docker Compose 模式选择 -->
                 <div
-                  v-if="
-                    simpleForm.deployMode === 'docker_compose' &&
-                    simpleForm.deployChannel !== 'portainer'"
+                  v-if="simpleForm.deployMode === 'docker_compose'"
                   class="mb-3"
                 >
                   <Label>Compose 部署模式 <span class="text-red-500">*</span></Label>
@@ -1223,9 +1221,7 @@
 
                   <!-- Docker Compose 模式选择 -->
                   <div
-                    v-if="
-                      editForm.deployMode === 'docker_compose' &&
-                      editForm.deployChannel !== 'portainer'"
+                    v-if="editForm.deployMode === 'docker_compose'"
                     class="mb-3"
                   >
                     <Label>Compose 部署模式
@@ -2517,7 +2513,7 @@ export default {
       handler(newMode, oldMode) {
         if (newMode !== oldMode && this.simpleForm.deployMode ==="docker_compose") {
           // 如果命令为空，设置默认值
-          if (!this.simpleForm.composeCommand.trim()) {
+          if (["", "up -d", "-c docker-compose.yml"].includes(this.simpleForm.composeCommand.trim())) {
             if (newMode ==="docker-stack") {
               this.simpleForm.composeCommand ="-c docker-compose.yml";
             } else if (newMode ==="docker-compose") {
@@ -2582,7 +2578,7 @@ export default {
       handler(newMode, oldMode) {
         if (newMode !== oldMode && this.editForm.deployMode ==="docker_compose") {
           // 如果命令为空，设置默认值
-          if (!this.editForm.composeCommand.trim()) {
+          if (["", "up -d", "-c docker-compose.yml"].includes(this.editForm.composeCommand.trim())) {
             if (newMode ==="docker-stack") {
               this.editForm.composeCommand ="-c docker-compose.yml";
             } else if (newMode ==="docker-compose") {
@@ -2991,8 +2987,9 @@ export default {
           // 支持 docker-compose（true）或不明确（null/undefined）都允许
           return dockerInfo.compose_supported !== false;
         } else if (mode ==="docker-stack") {
-          // 必须明确支持 stack（true）
-          return dockerInfo.stack_supported === true;
+          // SSH 与 Portainer 在下发前直接检查目标是否为管理节点。
+          return !host.host_type || host.host_type === "ssh" || host.host_type === "portainer" ||
+            dockerInfo.stack_supported === true;
         }
 
         return false;
@@ -3019,8 +3016,9 @@ export default {
           // 支持 docker-compose（true）或不明确（null/undefined）都允许
           return dockerInfo.compose_supported !== false;
         } else if (mode ==="docker-stack") {
-          // 必须明确支持 stack（true）
-          return dockerInfo.stack_supported === true;
+          // SSH 与 Portainer 在下发前直接检查目标是否为管理节点。
+          return !host.host_type || host.host_type === "ssh" || host.host_type === "portainer" ||
+            dockerInfo.stack_supported === true;
         }
 
         return false;
@@ -3226,10 +3224,7 @@ export default {
         if (this.simpleForm.deployMode ==="docker_compose") {
           deployConfig.compose_content = this.simpleForm.composeContent.trim();
           // 添加 compose_mode 和 redeploy_strategy
-          if (
-            this.simpleForm.deployChannel !=="portainer" &&
-            this.simpleForm.composeMode
-          ) {
+          if (this.simpleForm.composeMode) {
             deployConfig.compose_mode = this.simpleForm.composeMode;
           }
           if (this.simpleForm.redeployStrategy) {
@@ -3926,7 +3921,7 @@ export default {
         if (form.deployMode ==="docker_compose") {
           deployConfig.compose_content = form.composeContent.trim();
           // 添加 compose_mode 和 redeploy_strategy
-          if (form.deployChannel !=="portainer" && form.composeMode) {
+          if (form.composeMode) {
             deployConfig.compose_mode = form.composeMode;
           }
           if (form.redeployStrategy) {

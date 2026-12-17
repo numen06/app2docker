@@ -411,7 +411,8 @@ class DeployTaskManager:
                             "host_type": host_type,
                             "host_name": host_name,
                         }
-                elif compose_mode == "docker-stack":
+                # SSH 主机列表不缓存 Swarm 能力，执行器在写入前检查远端管理节点。
+                elif compose_mode == "docker-stack" and host_type != "ssh":
                     stack_supported = docker_info.get("stack_supported")
                     if stack_supported is not True:
                         if task_manager:

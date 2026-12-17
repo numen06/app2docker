@@ -164,6 +164,10 @@ GET /api/stacks/45?endpointId=4
 
 ### 2.3 创建 Stack（部署新容器）
 
+在 Portainer CE 2.39.0 上，App2Docker 的 `compose_mode: docker-stack` 先通过端点的 Docker info 确认管理权限，读取 `Swarm.Cluster.ID`，然后向 `POST /api/stacks/create/swarm/string?endpointId={endpointId}` 提交 `Name`、`SwarmID`、`StackFileContent` 和 `Env`。创建结果应为 `Type=1`，并能在 Swarm 服务列表中找到预期副本。发现同名普通 Compose Stack 时停止部署。
+
+以下示例用于独立 Compose 部署。
+
 **说明**: Portainer 2.33.3 中，创建容器应通过创建 Stack 实现。
 
 **请求:**
@@ -177,7 +181,7 @@ Authorization: Bearer <token>
 **参数:**
 
 - `endpointId`: Endpoint ID (如: 4)
-- `type=2`: Stack 类型 (2 = Swarm/Docker Compose)
+- `type=2` 创建独立 Compose Stack。Swarm Stack 的类型为 `1`。
 - `method=string`: 通过字符串提交 compose 内容
 
 **请求体:**
@@ -600,11 +604,7 @@ Authorization: Bearer <token>
 ]
 ```
 
-**Type 说明:**
-
-- `1`: Docker 单机环境
-- `2`: Docker Swarm 集群
-- `3`: Kubernetes 集群
+端点的 `Type` 与 Stack 的 `Type` 含义不同。判断目标能否管理 Swarm，应查看该端点 Docker info 中的 `Swarm.ControlAvailable` 和集群 ID。
 
 ---
 

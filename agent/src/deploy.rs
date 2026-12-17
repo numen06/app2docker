@@ -448,6 +448,34 @@ impl Project {
                 .all(|(name, n)| seen.get(name).copied().unwrap_or(0) >= *n))
     }
 
+    fn updates_complete(&self, lines: &str) -> Result<bool> {
+        let mut seen = std::collections::BTreeSet::new();
+        for line in lines.lines() {
+            let fields: Vec<_> = line.split_whitespace().collect();
+            let [name, _, state] = fields.as_slice() else {
+                anyhow::bail!("无法解析 Swarm 更新状态");
+            };
+            let name = name
+                .strip_prefix(&format!("{}_", self.name))
+                .context("服务名称不匹配")?;
+            match *state {
+                "new" | "completed" => {
+                    seen.insert(name);
+                }
+                "updating" => return Ok(false),
+                other => {
+                    return Err(
+                        StartupFailure(format!("服务 {name} 更新未成功，状态 {other}")).into(),
+                    )
+                }
+            }
+        }
+        Ok(self
+            .expected
+            .iter()
+            .all(|(name, n)| *n == 0 || seen.contains(name.as_str())))
+    }
+
     async fn snapshot(&self) -> Result<Option<Vec<String>>> {
         if self.swarm {
             let lines = host::output(&[
@@ -459,7 +487,29 @@ impl Project {
             ])
             .await
             .context("无法读取 Stack 服务")?;
-            return Ok(self.assess(&lines)?.then(|| vec![lines]));
+            // Rollback restores the previous replica count. Check update state separately.
+            let prefix = format!("{}_", self.name);
+            let mut names: Vec<_> = lines
+                .lines()
+                .filter_map(|line| line.split_whitespace().next())
+                .filter(|name| {
+                    name.strip_prefix(&prefix)
+                        .is_some_and(|n| self.expected.contains_key(n))
+                })
+                .collect();
+            if names.is_empty() {
+                return Ok(None);
+            }
+            names.sort();
+            let mut args=vec!["service","inspect","--format","{{.Spec.Name}} {{.Version.Index}} {{if .UpdateStatus}}{{.UpdateStatus.State}}{{else}}new{{end}}"];
+            args.extend(names);
+            let updates = host::output(&args)
+                .await
+                .context("无法读取 Swarm 更新状态")?;
+            if !self.updates_complete(&updates)? || !self.assess(&lines)? {
+                return Ok(None);
+            }
+            return Ok(Some(vec![updates]));
         }
         let filter = format!("label=com.docker.compose.project={}", self.name);
         let ids = host::output(&["ps", "-aq", "--no-trunc", "--filter", &filter])
@@ -715,6 +765,10 @@ mod tests {
         p.swarm = true;
         assert!(!p.assess("test_web 1/2").unwrap());
         assert!(p.assess("test_web 2/2").unwrap());
+        assert!(!p.updates_complete("test_web 1 updating").unwrap());
+        assert!(p.updates_complete("test_web 2 completed").unwrap());
+        assert!(p.updates_complete("test_web 3 rollback_completed").is_err());
+        assert!(p.updates_complete("test_web 4 paused").is_err());
     }
 
     #[test]
