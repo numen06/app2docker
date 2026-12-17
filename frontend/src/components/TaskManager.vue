@@ -66,7 +66,7 @@
       >
         <template #footer>
           <p class="text-xs text-muted-foreground">
-            {{ taskStats.completed }}/{{ taskStats.total || 1 }} 完成
+            {{ taskStats.completed }}/{{ taskStats.total }} 完成
           </p>
         </template>
       </StatCard>
@@ -835,48 +835,22 @@ function taskCreatorLabel(task) {
   return "团队";
 }
 
-// 任务统计信息（基于当前页的任务）
+// 汇总所有筛选结果，当前页状态由轮询实时更新。
+const otherPages = ref({});
 const taskStats = computed(() => {
-  const stats = {
-    total: totalTasks.value, // 使用后台返回的总数
-    pending: 0,
-    running: 0,
-    completed: 0,
-    failed: 0,
-    stopped: 0,
-    build: 0,
-    export: 0,
-    deploy: 0,
-    successRate: 0,
-  };
-
-  // 只统计当前页的任务（用于显示当前页的分布情况）
-  tasks.value.forEach((task) => {
-    // 统计状态
-    const status = task.status ||"pending";
-    if (stats.hasOwnProperty(status)) {
-      stats[status]++;
-    }
-
-    // 统计类型
-    const category = task.task_category ||"build";
-    if (category ==="build") stats.build++;
-    else if (category ==="export") stats.export++;
-    else if (category ==="deploy") stats.deploy++;
-  });
-
-  // 计算成功率（已完成任务 / 已完成+失败+停止的任务）
-  const finishedTasks = stats.completed + stats.failed + stats.stopped;
-  if (finishedTasks > 0) {
-    stats.successRate = Math.round((stats.completed / finishedTasks) * 100);
-  } else if (stats.total === 0) {
-    stats.successRate = 0;
-  } else {
-    // 如果没有已完成的任务，显示0%
-    stats.successRate = 0;
+  const counts = { ...otherPages.value };
+  for (const task of tasks.value) {
+    const status = task.status || "pending";
+    const category = task.task_category || "build";
+    counts[status] = (counts[status] || 0) + 1;
+    counts[category] = (counts[category] || 0) + 1;
   }
-
-  return stats;
+  const { completed = 0, failed = 0, stopped = 0, running = 0, build = 0, deploy = 0 } = counts;
+  const finished = completed + failed + stopped;
+  return {
+    total: totalTasks.value, completed, failed, running, build, deploy, export: counts.export || 0,
+    successRate: finished ? Math.round(completed * 100 / finished) : 0,
+  };
 });
 
 // 可见的页码列表
@@ -1039,6 +1013,7 @@ async function loadTasks(includeStats = true) {
   const teamId = teamStore.activeTeamIdForApi;
   if (!teamId) {
     tasks.value = [];
+    otherPages.value = {};
     totalTasks.value = 0;
     totalPages.value = 0;
     error.value ="请先在顶部选择团队";
@@ -1070,6 +1045,15 @@ async function loadTasks(includeStats = true) {
 
     const res = await axios.get("/api/tasks", { params });
     tasks.value = res.data.tasks || [];
+    const summary = res.data.summary;
+    const counts = { ...summary?.status, ...summary?.category };
+    if (summary) {
+      for (const task of tasks.value) {
+        counts[task.status || "pending"]--;
+        counts[task.task_category || "build"]--;
+      }
+    }
+    otherPages.value = counts;
     totalTasks.value = res.data.total || 0;
     totalPages.value = res.data.total_pages || 0;
 
@@ -1080,6 +1064,7 @@ async function loadTasks(includeStats = true) {
       err.response?.data?.error || err.message ||"加载任务列表失败";
     console.error("加载任务列表失败:", err);
     tasks.value = [];
+    otherPages.value = {};
     totalTasks.value = 0;
     totalPages.value = 0;
   } finally {

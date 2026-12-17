@@ -52,3 +52,28 @@ def test_dashboard_matches_task_list(monkeypatch):
         db.commit()
         assert cache.get_stats("a", "bob")["stats"]["totalTasks"] == 3
         assert inventory == {"stats": {"pipelines": 1}}
+
+
+def test_task_summary_precedes_pagination(monkeypatch):
+    import asyncio
+    import json
+    from types import SimpleNamespace
+    from backend import database, route_definitions as routes, team_scope
+
+    builds = [dict(task_type="build_from_source", status="completed", task_id=str(i)) for i in range(11)]
+    builds += [dict(task_type="build", status="failed", task_id="12")]
+    def list_tasks(**kwargs):
+        assert kwargs["team_id"] == "a" and kwargs["user_id"] == "alice"
+        return [row.copy() for row in builds if not kwargs["task_type"] or row["task_type"] == kwargs["task_type"]]
+
+    monkeypatch.setattr(routes, "require_auth", lambda _: "alice")
+    monkeypatch.setattr(routes, "get_user_id_by_username", lambda *_: "alice")
+    monkeypatch.setattr(database, "get_db_session", lambda: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(team_scope, "resolve_team_scope_from_request", lambda *_: "a")
+    monkeypatch.setattr(routes, "BuildTaskManager", lambda: SimpleNamespace(list_tasks=list_tasks))
+    for page, size in [(1, 10), (2, 2)]:
+        response = asyncio.run(routes.get_all_tasks(None, None, "build", None, "a", page, 10))
+        data = json.loads(response.body)
+        assert len(data["tasks"]) == size
+        assert data["total"] == 12
+        assert data["summary"] == {"category": {"build": 12}, "status": {"completed": 11, "failed": 1}}

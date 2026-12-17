@@ -5,6 +5,7 @@ import shutil
 import tempfile
 import asyncio
 import base64
+from collections import Counter
 from typing import Any, Dict, Optional, List
 from fastapi import (
     APIRouter,
@@ -4507,7 +4508,8 @@ async def get_all_tasks(
         if task_type and task_type == "deploy":
             build_tasks = []
         else:
-            build_task_type = task_type if task_type and task_type != "deploy" else None
+            # The build filter includes both uploaded and source/pipeline builds.
+            build_task_type = None if task_type == "build" else task_type
             build_tasks = build_manager.list_tasks(
                 status=status,
                 task_type=build_task_type,
@@ -4666,6 +4668,10 @@ async def get_all_tasks(
             {
                 "tasks": paginated_tasks,
                 "total": total,
+                "summary": {
+                    "status": Counter(t.get("status") or "pending" for t in all_tasks),
+                    "category": Counter(t["task_category"] for t in all_tasks),
+                },
                 "page": page,
                 "page_size": page_size,
                 "total_pages": (total + page_size - 1) // page_size if total > 0 else 0,
