@@ -15,7 +15,7 @@ defineEmits(["group", "navigate", "version"]);
     <component :is="mobile ? DialogPortal : 'aside'" v-bind="mobile ? {} : { class: ['sticky top-0 h-dvh shrink-0 border-r bg-sidebar', collapsed ? 'w-16' : 'w-60'] }">
       <DialogOverlay v-if="mobile" class="fixed inset-0 z-40 bg-foreground/35" />
       <component :is="mobile ? DialogContent : 'div'"
-        :class="['flex flex-col bg-sidebar text-sidebar-foreground', mobile ? 'fixed inset-y-0 left-0 z-50 w-[min(18rem,86vw)] shadow-xl' : 'h-full']">
+        :class="['flex flex-col text-sidebar-foreground', mobile ? 'fixed inset-y-0 left-0 z-50 w-[min(18rem,86vw)] bg-background shadow-xl' : 'h-full bg-sidebar']">
         <div class="flex h-15 shrink-0 items-center gap-2.5 px-4">
           <RouterLink to="/" aria-label="App2Docker 首页" title="返回首页"
             class="flex items-center gap-2.5 rounded-lg text-inherit hover:no-underline focus-visible:ring-2 focus-visible:ring-ring">
@@ -26,7 +26,7 @@ defineEmits(["group", "navigate", "version"]);
           <Button v-if="mobile" size="icon" class="ml-auto" variant="ghost" aria-label="关闭菜单" @click="open=false"><X/></Button>
         </div>
         <DialogDescription v-if="mobile" class="sr-only">工作台主导航</DialogDescription>
-        <nav aria-label="主导航" class="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 pb-4">
+        <nav aria-label="主导航" class="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 pb-4" :class="{ 'overscroll-contain': mobile }">
           <section v-for="group in groups" :key="group.id">
             <DropdownMenu v-if="collapsed && !mobile">
               <template #trigger>
