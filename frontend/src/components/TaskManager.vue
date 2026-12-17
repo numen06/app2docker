@@ -282,8 +282,8 @@
             <AppIcon name="terminal" /> 查看详情
           </Button>
           <Button v-if="task.task_category === 'deploy'" variant="outline" size="sm"
-            title="查看部署日志" @click="deployLogId = task.task_id">
-            <AppIcon name="terminal" />
+            title="查看部署日志" as="RouterLink" :to="deploymentLocation(task.task_id)">
+            <AppIcon name="terminal" /> 查看详情
           </Button>
           <Button
             v-if="task.task_category === 'export' && task.status === 'completed'"
@@ -564,9 +564,9 @@
                   variant="outline"
                   size="sm"
                   title="查看部署日志"
-                  @click="deployLogId = task.task_id"
+                  as="RouterLink" :to="deploymentLocation(task.task_id)"
                 >
-                  <AppIcon  name="terminal" />
+                  <AppIcon name="terminal" /> 详情
                 </Button>
                 <Button
                   v-if="task.status === 'failed' || task.status === 'stopped' || task.status === 'completed'"
@@ -583,7 +583,7 @@
                   variant="outline"
                   size="sm"
                   title="查看部署配置"
-                  @click="viewDeployConfig(task)"
+                  as="RouterLink" :to="deploymentLocation(task.task_id, 'config')"
                 >
                   <AppIcon  name="code" />
                 </Button>
@@ -649,38 +649,6 @@
 
     <AlertBanner :message="error || ''" />
 
-    <FormDialog :model-value="!!deployLogId" title="部署任务日志" size="2xl"
-      @update:model-value="!$event && (deployLogId = null)">
-      <TaskDetails v-if="deployLogId" :key="deployLogId" :task-id="deployLogId" deployment
-        @status="updateDeployStatus" />
-      <template #footer>
-        <Button variant="secondary" @click="deployLogId = null">关闭</Button>
-      </template>
-    </FormDialog>
-
-    <FormDialog
-      v-model="showConfigModal"
-      title="任务配置JSON"
-      icon="code"
-      size="lg"
-    >
-      <div class="mb-3 flex justify-end">
-        <Button variant="outline" size="sm" @click="copyTaskConfigJson">
-          <AppIcon  name="copy" />
-          复制JSON
-        </Button>
-      </div>
-      <codemirror
-        v-model="taskConfigJsonText"
-        :style="{ height: 'min(500px, 60vh)', fontSize: '13px' }"
-        :disabled="true"
-        :extensions="jsonEditorExtensions"
-      />
-      <template #footer>
-        <Button variant="outline" type="button" @click="showConfigModal = false">关闭</Button>
-      </template>
-    </FormDialog>
-
     <FormDialog
       v-model="showSaveAsPipelineModal"
       title="另存为流水线"
@@ -730,19 +698,13 @@ const fileBuild = task => task.pipeline_id && isFileCI({ project_type: fileProje
 import { toastSuccess, toastError, toastInfo, toastApiError } from "@/utils/notify";
 import { showConfirm } from "@/composables/useConfirm";
 
-import { StreamLanguage } from "@codemirror/language";
-import { javascript } from "@codemirror/legacy-modes/mode/javascript";
-import { oneDark } from "@codemirror/theme-one-dark";
 import axios from "axios";
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import { copyToClipboard } from "../utils/clipboard.js";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import {
   exportImageArchiveFilename,
   triggerBrowserDownload,
 } from "@/utils/download.js";
-import { Codemirror } from "vue-codemirror";
-import TaskDetails from "@/components/TaskDetails.vue";
-import { taskLocation, useTaskListState } from "@/composables/useTaskNavigation";
+import { deploymentLocation, taskLocation, useTaskListState } from "@/composables/useTaskNavigation";
 import { registerTask } from "@/composables/useTaskCompletionWatcher";
 import { useTeamStore } from "@/stores/team";
 import PageToolbar from "@/components/ui/PageToolbar.vue";
@@ -773,7 +735,6 @@ const savedList = useTaskListState(() => ({
 }));
 const statusFilter = ref(savedList.status || "");
 const categoryFilter = ref(savedList.category || "");
-const deployConfigFilterId = ref(null);
 let filterDebounceTimer = null; // 防抖定时器
 const downloading = ref(null);
 const deleting = ref(null);
@@ -782,7 +743,6 @@ const retrying = ref(null); // 重试中的任务ID
 const retryingDeploy = ref(null); // 重试部署中的任务ID
 const stopping = ref(null); // 停止中的任务ID
 const teamStore = useTeamStore();
-const deployLogId = ref(null);
 
 async function ensureTeamContextForTasks() {
   if (!teamStore.memberships.length) {
@@ -807,15 +767,10 @@ const exportDirSize = ref("0 MB"); // 下载目录容量
 const exportDirCount = ref(0); // 下载目录文件数量
 const cacheCleanupStatus = ref(null);
 const saving = ref(false); // 保存中状态
-const showConfigModal = ref(false); // 任务配置JSON模态框
-const taskConfigJson = ref(""); // 任务配置JSON
-const taskConfigJsonText = ref(""); // JSON文本内容（用于CodeMirror）
 const maxConcurrentTasks = ref(10);
 const queueRunningCount = ref(0);
 const queuePendingCount = ref(0);
 
-// CodeMirror 扩展配置（JSON模式，使用JavaScript模式）
-const jsonEditorExtensions = [StreamLanguage.define(javascript), oneDark];
 
 const showSaveAsPipelineModal = ref(false); // 另存为流水线模态框
 const pipelineForm = ref({
@@ -1101,7 +1056,6 @@ async function loadTasks(includeStats = true) {
     };
     if (statusFilter.value) params.status = statusFilter.value;
     if (categoryFilter.value) params.task_type = categoryFilter.value;
-    if (deployConfigFilterId.value) params.deploy_config_id = deployConfigFilterId.value;
 
     // 根据是否需要统计信息决定是否并行加载
     if (includeStats) {
@@ -1255,32 +1209,6 @@ async function refreshRunningTasks() {
     }
   } catch (err) {
     console.error("刷新运行中任务状态失败:", err);
-  }
-}
-
-function updateDeployStatus(status) {
-  const task = tasks.value.find(t => t.task_id === deployLogId.value);
-  if (task) task.status = status;
-}
-
-// 复制JSON到剪贴板（带降级方案）
-async function copyTaskConfigJson() {
-  const text = taskConfigJson.value;
-  const success = await copyToClipboard(text);
-  if (success) {
-    toastSuccess("JSON配置已复制到剪贴板");
-  } else {
-    toastError("自动复制失败，请手动选择并复制文本（已自动选中）");
-    nextTick(() => {
-      const editor = document.querySelector(".cm-editor");
-      if (editor) {
-        const range = document.createRange();
-        range.selectNodeContents(editor);
-        const selection = window.getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-      }
-    });
   }
 }
 
@@ -2046,26 +1974,6 @@ async function retryDeployTask(task) {
   }
 }
 
-// 查看部署配置
-async function viewDeployConfig(task) {
-  try {
-    const res = await axios.get(`/api/deploy-tasks/${task.task_id}`);
-    const taskData = res.data.task;
-    const configContent =
-      taskData.config_content ||
-      (taskData.task_config && taskData.task_config.config_content) ||"";
-
-    taskConfigJson.value = configContent;
-    taskConfigJsonText.value = configContent;
-    showConfigModal.value = true;
-  } catch (err) {
-    console.error("获取部署配置失败:", err);
-    const errorMsg =
-      err.response?.data?.detail || err.message ||"获取配置失败";
-    toastError(`获取部署配置失败: ${errorMsg}`);
-  }
-}
-
 // 监听任务创建事件
 let taskCreatedRefreshTimer = null;
 let taskFinishedRefreshTimer = null;
@@ -2103,13 +2011,6 @@ onMounted(async () => {
   if (statusFilterFromStorage) {
     statusFilter.value = statusFilterFromStorage;
     sessionStorage.removeItem("taskStatusFilter"); // 使用后清除
-  }
-  // 检查是否有从部署配置管理传递过来的筛选条件
-  const deployConfigId = sessionStorage.getItem("deployConfigFilter");
-  if (deployConfigId) {
-    deployConfigFilterId.value = deployConfigId;
-    categoryFilter.value ="deploy";
-    sessionStorage.removeItem("deployConfigFilter");
   }
   if (sessionStorage.getItem("tasksNeedRefresh")) {
     sessionStorage.removeItem("tasksNeedRefresh");

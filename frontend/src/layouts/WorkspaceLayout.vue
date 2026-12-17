@@ -98,6 +98,10 @@
             :allow-pipeline="hasPermission('menu.pipeline')" />
           <p v-else role="alert" class="text-sm text-destructive">当前团队没有查看任务的权限。</p>
         </template>
+        <template v-if="isDeployTaskRoute && permissionsLoaded">
+          <TaskDetails v-if="hasPermission('menu.tasks')" :task-id="String(route.params.taskId)" deployment allow-config />
+          <p v-else role="alert" class="text-sm text-destructive">当前团队没有查看部署任务的权限。</p>
+        </template>
         <TaskManager
           v-if="activeTab === 'tasks' && hasPermission('menu.tasks')"
         />
@@ -110,8 +114,13 @@
           v-if="activeTab === 'host' && hasPermission('menu.host')"
         />
         <DeployTaskManager
-          v-if="activeTab === 'deploy' && hasPermission('menu.deploy')"
+          v-if="(activeTab === 'deploy' || (isDeployConfigRoute && permissionsLoaded)) && hasPermission('menu.deploy')"
+          :config-id="isDeployConfigRoute ? String(route.params.configId) : ''"
+          :allow-history="hasPermission('menu.tasks')"
         />
+        <p v-if="isDeployConfigRoute && permissionsLoaded && !hasPermission('menu.deploy')" role="alert" class="text-sm text-destructive">
+          当前团队没有查看部署配置的权限。
+        </p>
         <UserManagement
           v-if="activeTab === 'users' && hasPermission('menu.users')"
         />
@@ -462,6 +471,8 @@ const ACTIVE_TAB_STORAGE_KEY ="app2docker-active-tab";
 
 const username = computed(() => authStore.username || getUsername() ||"User");
 
+const isDeployTaskRoute = computed(() => route.name === "deploy-task");
+const isDeployConfigRoute = computed(() => route.name === "deploy-config");
 const isBuildTaskRoute = computed(() => route.name === "build-task");
 const isPipelineCreateRoute = computed(() => route.name ==="pipeline-create");
 
@@ -477,7 +488,7 @@ const isPipelinePipelineSubRoute = computed(
 );
 
 const activeTab = computed(() => {
-  if (isBuildTaskRoute.value || isPipelinePipelineSubRoute.value) {
+  if (isBuildTaskRoute.value || isDeployTaskRoute.value || isDeployConfigRoute.value || isPipelinePipelineSubRoute.value) {
     return"";
   }
   const p = route.params.tab;
@@ -485,6 +496,8 @@ const activeTab = computed(() => {
 });
 
 const sidebarActiveTab = computed(() => {
+  if (isDeployConfigRoute.value) return "deploy";
+  if (isDeployTaskRoute.value) return "tasks";
   if (isBuildTaskRoute.value) return hasPermission("menu.tasks") ? "tasks" : "pipeline";
   if (isPipelinePipelineSubRoute.value) return"pipeline";
   return activeTab.value;
@@ -494,7 +507,7 @@ const sidebarActiveTab = computed(() => {
 // 流水线子路由的 query.tab 仅作 UI 状态，勿编入 key，否则切换配置 Tab 会 remount 并清空未保存表单
 const panelContentKey = computed(() => {
   if (
-    isBuildTaskRoute.value ||
+    isBuildTaskRoute.value || isDeployTaskRoute.value || isDeployConfigRoute.value ||
     isPipelineDetailRoute.value ||
     isPipelineHistoryRoute.value ||
     isPipelineCreateRoute.value
@@ -646,6 +659,8 @@ watch(
 );
 
 const pageTitle = computed(() => {
+  if (isDeployConfigRoute.value) return "部署配置详情";
+  if (isDeployTaskRoute.value) return "部署任务详情";
   if (isBuildTaskRoute.value) return "构建任务详情";
   if (route.name ==="pipeline-create") return"新建流水线";
   if (route.name ==="pipeline-detail") return"流水线配置";
@@ -842,6 +857,9 @@ async function selectTeam(nextId) {
   teamSwitching.value = true;
   try {
     await teamStore.setCurrentTeam(nextId);
+    if (isDeployConfigRoute.value || isDeployTaskRoute.value) {
+      await router.replace(isDeployConfigRoute.value ? "/app/deploy" : "/app/tasks");
+    }
     if (permissionsLoaded.value) {
       await refreshEffectivePermissions();
     }
@@ -859,7 +877,9 @@ function openUserCenter(tab ="password") {
 }
 
 function openRunningTask(task) {
-  if (task.task_category === "build" && task.task_id) {
+  if (task.task_category === "deploy" && task.task_id) {
+    router.push({ name: "deploy-task", params: { taskId: task.task_id } });
+  } else if (task.task_category === "build" && task.task_id) {
     router.push({ name: "build-task", params: { taskId: task.task_id } });
   } else {
     goToRunningTasks();

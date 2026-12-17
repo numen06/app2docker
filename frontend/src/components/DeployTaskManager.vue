@@ -1,5 +1,8 @@
 <template>
   <div class="min-w-0 max-w-full">
+    <DeployConfigDetails v-if="configId" ref="details" :config-id="configId" :allow-history="allowHistory"
+      @edit="editTask" @copy="copyTask" @execute="executeTask" />
+    <template v-else>
     <PageToolbar title="部署配置管理" icon="rocket">
       <template #actions>
         <Button variant="outline" size="sm" @click="showImportModal = true">
@@ -86,7 +89,7 @@
             </dd>
           </dl>
           <div class="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
-            <Button variant="outline" size="sm" @click="viewTask(task)" title="查看详情">
+            <Button variant="outline" size="sm" as="RouterLink" :to="deployConfigLocation(task.task_id)" title="查看详情">
               <AppIcon  name="eye" />
             </Button>
             <Button variant="outline" size="sm" @click="executeTask(task)" title="触发部署">
@@ -94,10 +97,10 @@
               <span class="ml-1">触发</span>
             </Button>
             <Button
-              v-if="task.execution_count > 0"
+              v-if="allowHistory && task.execution_count > 0"
               variant="outline"
               size="sm"
-              @click="viewExecutions(task)"
+              as="RouterLink" :to="deployConfigLocation(task.task_id, 'history')"
               title="执行历史"
             >
               <AppIcon  name="history" />
@@ -160,7 +163,7 @@
             <Badge variant="info" class="mr-1">
               <AppIcon  name="play-circle" class="mr-1" />{{ task.execution_count || 0 }}
             </Badge>
-            <Button v-if="task.execution_count > 0" variant="ghost" size="sm" class="h-auto p-0 text-xs" @click="viewExecutions(task)" title="查看执行历史">
+            <Button v-if="allowHistory && task.execution_count > 0" variant="ghost" size="sm" class="h-auto p-0 text-xs" as="RouterLink" :to="deployConfigLocation(task.task_id, 'history')" title="查看执行历史">
               <AppIcon  name="external-link-alt" />
             </Button>
           </TableCell>
@@ -178,7 +181,7 @@
           </TableCell>
           <TableCell>
             <div class="flex flex-wrap gap-1">
-              <Button variant="outline" size="sm" @click="viewTask(task)" title="查看详情"><AppIcon  name="eye" /></Button>
+              <Button variant="outline" size="sm" as="RouterLink" :to="deployConfigLocation(task.task_id)" title="查看详情"><AppIcon  name="eye" /></Button>
               <Button variant="outline" size="sm" @click="executeTask(task)" title="触发部署（将创建新任务）"><AppIcon  name="play" /> 触发</Button>
               <Button v-if="task.webhook_token" variant="outline" size="sm" @click="showWebhookUrl(task)" title="查看 Webhook URL"><AppIcon  name="link" /></Button>
               <Button variant="outline" size="sm" @click="editTask(task)" title="编辑配置"><AppIcon  name="edit" /></Button>
@@ -201,6 +204,8 @@
       :total-pages="totalPages"
       @update:page="goToPage"
     />
+
+    </template>
 
     <FormDialog
       :model-value="showSimpleCreateModal"
@@ -1047,158 +1052,6 @@
               @click="showImportModal = false"
             >
               取消
-            </Button>
-      </template>
-    </FormDialog>
-    <FormDialog
-      :model-value="showDetailModal && selectedTask"
-      :title="'任务详情 - ' + (selectedTask?.task_id?.substring(0, 8) || '')"
-      icon="info-circle"
-      size="xl"
-      @update:model-value="(v) => !v && (showDetailModal = false)"
-    >
-      <UiTabs class="mb-3" v-model="detailTab" :items="[
-          {value: 'config', label: '配置信息', icon: 'cog'},
-          {value: 'status', label: '执行状态', icon: 'tasks'},
-          {value: 'logs', label: '执行日志', icon: 'file-alt'}
-        ]" />
-
-            <div v-if="detailTab === 'config'">
-              <pre
-                class="max-h-[500px] overflow-y-auto rounded-lg bg-slate-900 p-3 text-slate-100"
-                style="max-height: 500px; overflow-y: auto"
-              ><code>{{ selectedTask.config_content || selectedTask.task_config?.config_content || '' }}</code></pre>
-            </div>
-
-            <div v-if="detailTab === 'status'">
-              <div class="mb-3">
-                <strong>任务状态:</strong>
-                <Badge
-                  :variant="selectedTask.status === 'completed' ? 'success' : selectedTask.status === 'failed' ? 'danger' : selectedTask.status === 'running' ? 'info' : 'default'"
-                  class="ml-2"
-                >
-                  {{ getStatusText(selectedTask.status) }}
-                </Badge>
-                <span
-                  v-if="selectedTask.created_at"
-                  class="text-muted-foreground text-sm ml-3"
-                >
-                  创建时间: {{ formatTime(selectedTask.created_at) }}
-                </span>
-                <span
-                  v-if="selectedTask.completed_at"
-                  class="text-muted-foreground text-sm ml-3"
-                >
-                  完成时间: {{ formatTime(selectedTask.completed_at) }}
-                </span>
-              </div>
-              <div v-if="selectedTask.error" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 mb-3">
-                <strong>错误信息:</strong> {{ selectedTask.error }}
-              </div>
-              <div v-if="selectedTask.config?.targets" class="mb-3">
-                <strong>目标主机配置:</strong>
-                <UiTable class="mt-2 w-full border-collapse text-sm">
-                  <UiTableHeader>
-                    <UiTableRow>
-                      <UiTableHead>主机名称</UiTableHead>
-                      <UiTableHead>主机类型</UiTableHead>
-                      <UiTableHead>配置</UiTableHead>
-                    </UiTableRow>
-                  </UiTableHeader>
-                  <UiTableBody>
-                    <UiTableRow
-                      v-for="target in selectedTask.config.targets"
-                      :key="target.name"
-                    >
-                      <UiTableCell>{{ target.name || target.host_name ||"-" }}</UiTableCell>
-                      <UiTableCell>
-                        <Badge variant="info">{{ target.host_type || target.mode ||"-" }}</Badge>
-                      </UiTableCell>
-                      <UiTableCell>
-                        <small class="text-muted-foreground">{{
-                          target.host_name ||
-                          target.host ||
-                          target.agent?.name ||"-"
-                        }}</small>
-                      </UiTableCell>
-                    </UiTableRow>
-                  </UiTableBody>
-                </UiTable>
-              </div>
-            </div>
-
-            <!-- 执行日志标签页 -->
-            <div v-if="detailTab === 'logs'">
-              <div
-                class="mb-2 flex justify-between items-center"
-              >
-                <strong>执行日志</strong>
-                <Button
-                  variant="outline" size="sm"
-                  @click="refreshTask(selectedTask)"
-                  title="刷新日志"
-                >
-                  <AppIcon  name="sync-alt" class="mr-1" /> 刷新
-                </Button>
-              </div>
-
-              <div v-if="taskLogs && taskLogs.length > 0">
-                <div
-                  class="max-h-[600px] overflow-y-auto rounded-lg bg-slate-900 p-3 font-mono text-xs text-slate-100"
-                  style="
-                    max-height: 600px;
-                    overflow-y: auto;
-                    font-size: 12px;"
-                >
-                  <div
-                    v-for="(log, idx) in taskLogs"
-                    :key="idx"
-                    class="log-line mb-1"
-                    :class="getLogLineClass(log)"
-                  >
-                    <span class="text-muted-foreground"
-                      >[{{ formatTime(log.log_time) }}]</span
-                    >
-                    <span
-                      class="ml-2"
-                      v-html="formatLogMessage(log.log_message)"
-                    ></span>
-                  </div>
-                </div>
-              </div>
-
-              <div v-else class="text-muted-foreground text-center py-4">
-                <AppIcon  name="info-circle" class="mr-1" />
-                暂无执行日志
-              </div>
-            </div>
-      <template #footer>
-        <Button
-              type="button"
-              variant="secondary"
-              @click="showDetailModal = false"
-            >
-              关闭
-            </Button>
-            <Button
-              variant="outline"
-              @click="editTask(selectedTask)"
-            >
-              <AppIcon  name="edit" class="mr-1" /> 编辑
-            </Button>
-            <Button
-              variant="outline"
-              @click="copyTask(selectedTask)"
-            >
-              <AppIcon  name="copy" class="mr-1" /> 复制
-            </Button>
-            <Button
-              variant="default"
-              @click="executeTask(selectedTask)"
-              :disabled="selectedTask.status === 'running'"
-            >
-              <AppIcon  name="play" class="mr-1" />
-              {{ selectedTask.status ==="running" ?"执行中..." :"执行任务" }}
             </Button>
       </template>
     </FormDialog>
@@ -2249,12 +2102,22 @@ import TableHeader from "@/components/ui/table/TableHeader.vue";
 import TableRow from "@/components/ui/table/TableRow.vue";
 import ResourceMemberPermissionDialog from "@/components/team/ResourceMemberPermissionDialog.vue";
 import { useTeamStore } from "@/stores/team";
+import { reactive, toRefs } from "vue";
+import DeployConfigDetails from "@/components/DeployConfigDetails.vue";
+import { deployConfigLocation, useTaskListState } from "@/composables/useTaskNavigation";
 import { registerTask } from "@/composables/useTaskCompletionWatcher";
 
 
 export default {
   name:"DeployTaskManager",
+  props: { configId: String, allowHistory: Boolean },
+  setup() {
+    const saved = useTaskListState(() => ({ ...filters }));
+    const filters = reactive({ taskTypeFilter: saved.taskTypeFilter || "all", currentPage: saved.currentPage || 1 });
+    return { ...toRefs(filters), deployConfigLocation };
+  },
   components: {
+    DeployConfigDetails,
     PageToolbar,
     PaginationBar,
     EmptyState,
@@ -2280,14 +2143,10 @@ export default {
       showCreateModal: false,
       showSimpleCreateModal: false,
       showImportModal: false,
-      showDetailModal: false,
       showEditModal: false,
       permissionDialogOpen: false,
       permissionTarget: null,
       editingTask: null,
-      selectedTask: null,
-      taskLogs: [],
-      detailTab:"config",
       editMode:"form", // 编辑模式：'form', 'yaml', 'webhook'
       editHostFilter:"all",
       editFilterOnlineOnly: true,
@@ -2351,11 +2210,9 @@ export default {
       loadingStacks: false,
       selectedStackDetails: null,
       autoRefreshInterval: null, // 自动刷新定时器
-      taskTypeFilter:"all",
       createTypeLock: null, // standard | portainer
       editTypeLock: null, // standard | portainer
       // 分页相关
-      currentPage: 1,
       pageSize: 20,
       totalTasks: 0,
     };
@@ -2737,6 +2594,7 @@ export default {
     },
   },
   mounted() {
+    if (this.configId) return;
     this.loadTasks();
     this.loadAgentHosts();
     this.loadSSHHosts();
@@ -2949,6 +2807,7 @@ export default {
       }
     },
     async loadTasks(page) {
+      if (this.configId) return this.$refs.details?.reload();
       if (page !== undefined) {
         this.currentPage = page;
       }
@@ -3071,19 +2930,10 @@ export default {
             8
           )}\n可在"任务管理"页面查看执行情况。`);
         this.loadTasks();
-        if (this.showDetailModal) {
-          this.viewTask(task);
-        }
       } catch (error) {
         console.error("触发部署配置失败:", error);
         toastError("触发部署配置失败:" + (error.response?.data?.detail || error.message));
       }
-    },
-    viewExecutions(task) {
-      // 跳转到任务管理页面，筛选该配置的任务
-      const configId = task.task_id;
-      sessionStorage.setItem("deployConfigFilter", configId);
-      window.dispatchEvent(new CustomEvent("navigate", { detail: { tab:"tasks" } }));
     },
     async deleteTask(task) {
       if (!(await showConfirm({ message:"确定要删除此部署配置吗？", danger: true }))) return;
@@ -3093,12 +2943,6 @@ export default {
         await axios.delete(`/api/deploy-tasks/${task.task_id}`);
         toastSuccess("删除成功");
         this.loadTasks();
-        if (
-          this.showDetailModal &&
-          this.selectedTask?.task_id === task.task_id
-        ) {
-          this.showDetailModal = false;
-        }
       } catch (error) {
         console.error("删除部署任务失败:", error);
         toastError("删除部署任务失败:" + (error.response?.data?.detail || error.message));
@@ -3125,51 +2969,6 @@ export default {
         console.error("导出部署任务失败:", error);
         toastError("导出部署任务失败:" + (error.response?.data?.detail || error.message));
       }
-    },
-    async viewTask(task) {
-      try {
-        const res = await axios.get(`/api/deploy-tasks/${task.task_id}`);
-        const taskData = res.data.task;
-        // 适配新的数据结构
-        this.selectedTask = {
-          ...taskData,
-          status: taskData.status?.status || taskData.status ||"pending",
-          config: taskData.config || taskData.task_config?.config || {},
-          config_content:
-            taskData.config_content ||
-            taskData.task_config?.config_content ||"",
-          created_at: taskData.created_at || taskData.status?.created_at,
-          completed_at: taskData.completed_at || taskData.status?.completed_at,
-          error: taskData.error,
-        };
-        this.detailTab ="config";
-        this.showDetailModal = true;
-
-        // 加载任务日志
-        await this.loadTaskLogs(task.task_id);
-      } catch (error) {
-        console.error("获取任务详情失败:", error);
-        toastError("获取任务详情失败:" + (error.response?.data?.detail || error.message));
-      }
-    },
-    async loadTaskLogs(taskId) {
-      try {
-        // 从任务管理API获取日志（部署任务现在也使用统一的任务管理）
-        const res = await axios.get(`/api/tasks/${taskId}`);
-        this.taskLogs = res.data.logs || [];
-      } catch (error) {
-        console.error("加载任务日志失败:", error);
-        this.taskLogs = [];
-      }
-    },
-    getStatusBadgeClass(status) {
-      const map = {
-        pending:"bg-slate-500 text-white",
-        running:"bg-primary text-primary-foreground",
-        completed:"bg-green-600 text-white",
-        failed:"bg-red-600 text-white",
-      };
-      return map[status] ||"bg-slate-500 text-white";
     },
     // 检查主机是否支持指定的 Compose 模式
     isComposeModeSupported(mode) {
@@ -3718,10 +3517,6 @@ export default {
 
         this.showEditModal = true;
         this.editMode ="form"; // 默认使用表单编辑
-        // 如果详情模态框打开，先关闭它
-        if (this.showDetailModal) {
-          this.showDetailModal = false;
-        }
       } catch (error) {
         console.error("获取任务详情失败:", error);
         toastError("获取任务详情失败:" + (error.response?.data?.detail || error.message));
@@ -4236,77 +4031,10 @@ export default {
         toastSuccess("任务克隆成功！\n\n已创建新的部署任务，您可以对其进行编辑和执行。");
         this.loadTasks();
 
-        // 如果详情模态框打开，刷新显示
-        if (
-          this.showDetailModal &&
-          this.selectedTask?.task_id === task.task_id
-        ) {
-          // 可以选择打开新任务或保持当前任务
-        }
       } catch (error) {
         console.error("复制任务失败:", error);
         toastError("克隆任务失败:" + (error.response?.data?.detail || error.message));
       }
-    },
-    async refreshTask(task) {
-      // 刷新任务状态
-      await this.loadTasks();
-      // 如果详情模态框打开，重新加载任务详情和日志
-      if (this.showDetailModal && this.selectedTask?.task_id === task.task_id) {
-        await this.viewTask(task);
-      }
-    },
-    formatLogMessage(message) {
-      // 格式化日志消息，支持简单的HTML标记
-      if (!message) return"";
-      // 转义HTML，但保留换行
-      return message
-        .replace(/&/g,"&amp;")
-        .replace(/</g,"&lt;")
-        .replace(/>/g,"&gt;")
-        .replace(/\n/g,"<br>");
-    },
-    getLogLineClass(log) {
-      // 根据日志消息内容返回样式类
-      // log可能是字符串或对象
-      const message =
-        typeof log ==="string" ? log : log.log_message || log.message ||"";
-      if (!message) return"";
-      const msg = message.toLowerCase();
-      if (
-        msg.includes("错误") ||
-        msg.includes("error") ||
-        msg.includes("失败") ||
-        msg.includes("failed") ||
-        msg.includes("❌")
-      ) {
-        return"text-danger";
-      }
-      if (
-        msg.includes("成功") ||
-        msg.includes("success") ||
-        msg.includes("完成") ||
-        msg.includes("completed") ||
-        msg.includes("✅")
-      ) {
-        return"text-green-600";
-      }
-      if (
-        msg.includes("警告") ||
-        msg.includes("warning") ||
-        msg.includes("⚠️")
-      ) {
-        return"text-amber-600";
-      }
-      if (
-        msg.includes("信息") ||
-        msg.includes("info") ||
-        msg.includes("📦") ||
-        msg.includes("🚀")
-      ) {
-        return"text-info";
-      }
-      return"text-light";
     },
     generateUUID() {
       return"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(

@@ -1,0 +1,173 @@
+<script setup>
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { ArrowLeft, Copy, Link2, Pencil, Play, RefreshCw, Terminal } from "lucide-vue-next";
+import axios from "axios";
+import Button from "@/components/ui/button/Button.vue";
+import Badge from "@/components/ui/badge/Badge.vue";
+import AlertBanner from "@/components/ui/AlertBanner.vue";
+import PaginationBar from "@/components/ui/PaginationBar.vue";
+import { useTeamStore } from "@/stores/team";
+import { deployConfigLocation, deploymentLocation } from "@/composables/useTaskNavigation";
+import { formatDateTime } from "@/utils/pipelineDisplay";
+import { copyToClipboard } from "@/utils/clipboard";
+import { toastSuccess, toastError } from "@/utils/notify";
+
+const props = defineProps({ configId: { type: String, required: true }, allowHistory: Boolean });
+defineEmits(["edit", "copy", "execute"]);
+const route = useRoute();
+const router = useRouter();
+const team = useTeamStore();
+const item = shallowRef(null);
+const error = ref("");
+const historyError = ref("");
+const runs = ref([]);
+const loading = ref(false);
+const total = ref(0);
+const pageSize = 10;
+const page = computed(() => Math.max(1, Number.parseInt(route.query.page, 10) || 1));
+const history = computed(() => props.allowHistory && route.query.tab === "history");
+const targets = computed(() => {
+  const rows = item.value?.config?.targets;
+  if (!Array.isArray(rows)) return [];
+  return rows.map(t => typeof t === "string" ? t :
+    [t?.name, t?.host_name || t?.agent?.name || t?.host, t?.host_type || t?.mode].filter(Boolean).join(" · ")).filter(Boolean);
+});
+const statuses = { completed: ["成功", "success"], failed: ["失败", "danger"], stopped: ["已停止", "default"],
+  pending: ["等待中", "warning"], running: ["进行中", "info"] };
+let configRequest, historyRequest;
+
+function back() {
+  if (/^\/app\/deploy(?:\?|$)/.test(router.options.history.state.back || "")) router.back();
+  else router.replace("/app/deploy");
+}
+
+function changePage(value) {
+  router.replace({ query: { ...route.query, page: value > 1 ? value : undefined } });
+}
+
+async function copyPage() {
+  const location = deployConfigLocation(props.configId, history.value ? "history" : "config");
+  if (history.value && page.value > 1) location.query.page = page.value;
+  if (team.activeTeamId) location.query.team_id = team.activeTeamId;
+  const url = new URL(router.resolve(location).href, window.location.origin);
+  if (await copyToClipboard(url.href)) toastSuccess("页面链接已复制，访问时需要登录");
+  else toastError("请复制浏览器地址栏中的链接");
+}
+
+async function reload() {
+  configRequest?.abort();
+  error.value = "";
+  if (!/^[\w-]+$/.test(props.configId)) {
+    error.value = "部署配置 ID 无效。";
+    return;
+  }
+  configRequest = new AbortController();
+  const { signal } = configRequest;
+  try {
+    const { data } = await axios.get("/api/deploy-tasks/" + encodeURIComponent(props.configId), { signal, timeout: 30000 });
+    if (signal.aborted) return;
+    const task = data.task;
+    if (task?.task_id !== props.configId) throw new Error("Invalid response");
+    // 旧接口也接受执行 ID，不能把一次执行当成可再次触发的配置。
+    if (Object.hasOwn(task, "deploy_config_id")) {
+      await router.replace(deploymentLocation(task.task_id));
+      return;
+    }
+    item.value = task;
+  } catch (e) {
+    if (signal.aborted) return;
+    item.value = null;
+    error.value = e.response?.status === 403 ? "无权访问这份部署配置。" :
+      e.response?.status === 404 ? "部署配置不存在或已删除。" : "部署配置加载失败。";
+  }
+}
+
+async function loadHistory() {
+  historyRequest?.abort();
+  historyError.value = "";
+  runs.value = [];
+  total.value = 0;
+  if (!history.value || !item.value) return;
+  historyRequest = new AbortController();
+  const { signal } = historyRequest;
+  loading.value = true;
+  try {
+    const { data } = await axios.get("/api/tasks", {
+      params: { task_type: "deploy", deploy_config_id: props.configId, page: page.value, page_size: pageSize },
+      signal, timeout: 30000,
+    });
+    if (signal.aborted) return;
+    runs.value = data.tasks || [];
+    total.value = data.total || 0;
+  } catch (e) {
+    if (!signal.aborted) historyError.value = "无法加载执行历史，请检查团队权限或重试。";
+  } finally {
+    if (!signal.aborted) loading.value = false;
+  }
+}
+
+watch([item, history, page], loadHistory);
+reload();
+defineExpose({ reload });
+onBeforeUnmount(() => {
+  configRequest?.abort();
+  historyRequest?.abort();
+});
+</script>
+
+<template>
+  <div class="space-y-4" data-deploy-config>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <Button variant="ghost" size="sm" class="-ml-2" @click="back"><ArrowLeft />返回部署管理</Button>
+      <Button variant="outline" size="sm" @click="copyPage"><Link2 />复制页面链接</Button>
+    </div>
+    <AlertBanner :message="error" />
+    <Button v-if="error" variant="outline" size="sm" @click="reload">重试加载</Button>
+    <p v-else-if="!item" role="status" class="text-sm text-muted-foreground">正在加载部署配置…</p>
+    <template v-else>
+      <section class="space-y-3 rounded-xl border bg-card p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="min-w-0 break-all text-base font-semibold">{{ item.app_name || item.config?.app?.name || "部署配置" }}</h2>
+          <div class="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" @click="$emit('edit',item)"><Pencil />编辑</Button>
+            <Button variant="outline" size="sm" @click="$emit('copy',item)"><Copy />克隆</Button>
+            <Button size="sm" @click="$emit('execute',item)"><Play />触发部署</Button>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-x-6 gap-y-1 break-all text-xs text-muted-foreground">
+          <span>配置 ID <code>{{ configId }}</code></span>
+          <span>创建时间 {{ formatDateTime(item.status?.created_at) }}</span>
+        </div>
+        <div v-if="targets.length" class="flex flex-wrap items-center gap-2 text-sm">
+          目标主机
+          <Badge v-for="(target,i) in targets" :key="i" class="max-w-full break-all">
+            {{ target }}
+          </Badge>
+        </div>
+      </section>
+      <nav class="flex flex-wrap gap-2 border-b pb-2" aria-label="部署配置详情">
+        <Button as="RouterLink" replace :to="deployConfigLocation(configId)" :variant="history ? 'ghost' : 'secondary'" size="sm">配置信息</Button>
+        <Button v-if="allowHistory" as="RouterLink" replace :to="deployConfigLocation(configId,'history')" :variant="history ? 'secondary' : 'ghost'" size="sm">执行历史</Button>
+      </nav>
+      <section v-if="history" class="space-y-3">
+        <div class="flex items-center justify-between text-sm text-muted-foreground">
+          <span>共 {{ total }} 次执行</span>
+          <Button variant="outline" size="sm" :disabled="loading" @click="loadHistory"><RefreshCw />刷新</Button>
+        </div>
+        <AlertBanner :message="historyError" />
+        <p v-if="loading" role="status" class="text-sm">正在读取执行记录…</p>
+        <p v-else-if="!historyError && !runs.length" class="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">当前团队暂无可查看的执行记录</p>
+        <div v-for="run in runs" :key="run.task_id" class="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
+          <Badge :variant="statuses[run.status]?.[1]">{{ statuses[run.status]?.[0] || run.status }}</Badge>
+          <span>{{ formatDateTime(run.created_at) }}</span>
+          <code class="text-muted-foreground">{{ run.task_id.slice(0,8) }}</code>
+          <Button as="RouterLink" :to="deploymentLocation(run.task_id)" variant="outline" size="sm" class="ml-auto"><Terminal />查看日志</Button>
+        </div>
+        <PaginationBar v-if="total > pageSize" :page="page" :page-size="pageSize" :total="total"
+          :total-pages="Math.ceil(total / pageSize)" @update:page="changePage" />
+      </section>
+      <pre v-else class="max-h-[65dvh] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-slate-950 p-4 text-xs leading-relaxed text-slate-100 sm:text-sm">{{ item.config_content || JSON.stringify(item.config, null, 2) }}</pre>
+    </template>
+  </div>
+</template>

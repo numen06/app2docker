@@ -20,7 +20,7 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   scrollBehavior(to, from, saved) {
     if (saved) return saved
-    if (to.name === 'build-task') return { top: 0 }
+    if (['build-task', 'deploy-task', 'deploy-config'].includes(to.name)) return { top: 0 }
     if (to.name === 'support' && /^#step-\d+$/.test(to.hash)) return { el: to.hash, top: 98 }
     if (to.name === 'landing' && ['#delivery', '#targets'].includes(to.hash)) return { el: to.hash, top: 60 }
     if (to.name === 'support' || from.name === 'support' || to.name === 'landing') return { top: 0 }
@@ -91,6 +91,18 @@ const router = createRouter({
     {
       path: '/app/tasks/:taskId',
       name: 'build-task',
+      component: WorkspaceLayout,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/app/tasks/deploy/:taskId',
+      name: 'deploy-task',
+      component: WorkspaceLayout,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/app/deploy/:configId',
+      name: 'deploy-config',
       component: WorkspaceLayout,
       meta: { requiresAuth: true },
     },

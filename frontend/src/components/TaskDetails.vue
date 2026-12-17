@@ -1,6 +1,6 @@
 <template>
   <div class="min-w-0 space-y-4" data-task-detail>
-    <div v-if="!deployment" class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
       <Button variant="ghost" size="sm" class="-ml-2" @click="back">
         <ArrowLeft />{{ backLabel }}
       </Button>
@@ -32,8 +32,8 @@
         <pre v-if="task.error" class="max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-md bg-destructive/10 p-3 text-xs text-destructive">{{ task.error }}</pre>
       </section>
 
-      <nav v-if="!deployment" class="flex flex-wrap gap-1 border-b pb-2" aria-label="构建详情">
-        <Button v-for="[key, label] in tabs" :key="key" as="RouterLink" replace :to="taskLocation(taskId, key)"
+      <nav class="flex flex-wrap gap-1 border-b pb-2" :aria-label="deployment ? '部署详情' : '构建详情'">
+        <Button v-for="[key, label] in tabs" :key="key" as="RouterLink" replace :to="detailLocation(taskId, key)"
           :aria-current="tab === key ? 'page' : undefined" :variant="tab === key ? 'secondary' : 'ghost'" size="sm">{{ label }}</Button>
       </nav>
       <section v-show="tab === 'logs'" class="min-w-0 space-y-3">
@@ -50,11 +50,10 @@
           <span v-if="isTaskRunning" class="text-xs text-muted-foreground">自动刷新中</span>
         </div>
         <pre ref="logContainer" tabindex="0" aria-label="任务日志"
-          class="min-h-52 max-w-full overflow-auto whitespace-pre-wrap break-all rounded-lg bg-slate-950 p-3 font-mono text-xs leading-relaxed text-slate-100 sm:p-4 sm:text-sm"
-          :class="deployment ? 'max-h-[50dvh]' : 'h-[max(45dvh,calc(100dvh-27rem))]'">{{ logs || '暂无日志' }}</pre>
+          class="h-[max(45dvh,calc(100dvh-27rem))] min-h-52 max-w-full overflow-auto whitespace-pre-wrap break-all rounded-lg bg-slate-950 p-3 font-mono text-xs leading-relaxed text-slate-100 sm:p-4 sm:text-sm">{{ logs || '暂无日志' }}</pre>
       </section>
       <section v-if="tab === 'config'" class="space-y-3">
-        <Button v-if="configText" variant="outline" size="sm" @click="copyConfig"><Copy />复制 JSON</Button>
+        <Button v-if="configText" variant="outline" size="sm" @click="copyConfig"><Copy />{{ deployment ? "复制配置" : "复制 JSON" }}</Button>
         <pre v-if="configText" class="max-h-[65dvh] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-slate-950 p-4 text-xs text-slate-100 sm:text-sm">{{ configText }}</pre>
         <p v-else-if="!tabError" class="text-sm text-muted-foreground">正在读取配置…</p>
       </section>
@@ -73,7 +72,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { useRoute, useRouter } from "vue-router";
 import { ArrowLeft, Copy, Download, History, Link2, Pause, Play, RefreshCw } from "lucide-vue-next";
 import axios from "axios";
-import { taskLocation } from "@/composables/useTaskNavigation";
+import { taskLocation, deploymentLocation } from "@/composables/useTaskNavigation";
 import { fileModes } from "@/utils/fileCI";
 import { formatDateTime } from "@/utils/pipelineDisplay";
 import { toastSuccess, toastError, toastApiError } from "@/utils/notify";
@@ -90,7 +89,7 @@ const props = defineProps({
   allowConfig: Boolean,
   allowPipeline: Boolean,
 });
-const emit = defineEmits(["status"]);
+const detailLocation = props.deployment ? deploymentLocation : taskLocation;
 const route = useRoute();
 const router = useRouter();
 const task = shallowRef(null);
@@ -109,13 +108,14 @@ const ci = computed(() => task.value?.task_config?.ci);
 const pipeline = computed(() => props.allowPipeline && task.value?.pipeline_id
   ? { name: "pipeline-history", params: { pipelineId: task.value.pipeline_id } } : null);
 const tabs = computed(() => [
-  ["logs", "构建日志"],
+  ["logs", props.deployment ? "部署日志" : "构建日志"],
   ...(pipeline.value && ci.value?.run_id ? [["trace", "运行追踪"]] : []),
-  ...(props.allowConfig ? [["config", "配置 JSON"]] : []),
+  ...(props.allowConfig ? [["config", props.deployment ? "执行配置" : "配置 JSON"]] : []),
 ]);
 const tab = computed(() => tabs.value.find(([key]) => key === route.query.tab)?.[0] || "logs");
 const previous = router.options.history.state.back || "";
-const previousLabel = /^\/app\/tasks(?:\?|$)/.test(previous) ? "返回任务管理"
+const previousLabel = /^\/app\/deploy\/[^/]+(?:\?|$)/.test(previous) ? "返回部署配置"
+  : /^\/app\/tasks(?:\?|$)/.test(previous) ? "返回任务管理"
   : /^\/app\/pipeline\/[^/]+\/history(?:\?|$)/.test(previous) ? "返回历史构建"
   : /^\/app\/pipeline(?:\?|$)/.test(previous) ? "返回流水线" : "";
 const backLabel = computed(() => previousLabel || (props.allowConfig ? "任务管理" : "流水线"));
@@ -128,18 +128,30 @@ function showAttempts(run) {
 }
 const target = computed(() => {
   const t = task.value;
+  if (props.deployment) {
+    const config = t.task_config?.config;
+    return config?.app?.name || config?.app_name || t.image || "部署任务";
+  }
   const mode = fileModes[ci.value?.project || t.project_type || (t.tag === "ci" ? t.image : "")];
-  return mode || [t.image, t.tag].filter(Boolean).join(":") || (props.deployment ? "部署任务" : "构建任务");
+  return mode || [t.image, t.tag].filter(Boolean).join(":") || "构建任务";
 });
 const statusVariant = computed(() => ({
   completed: "success", running: "info", failed: "danger", stopped: "warning",
 })[task.value.status] || "default");
+function deploymentTargets(config) {
+  if (Array.isArray(config?.target_names) && config.target_names.length) return config.target_names.join("、");
+  const targets = config?.targets || config?.config?.targets;
+  return Array.isArray(targets) ? targets.map(t => typeof t === "string" ? t : t?.name || t?.host_name || t?.agent?.name).filter(Boolean).join("、") : "";
+}
+
 const metadata = computed(() => {
   const t = task.value;
   const start = t.started_at || t.created_at;
   return [
     ["创建时间", formatDateTime(t.created_at)],
     ["发起人", t.created_by_username || ci.value?.actor || t.trigger_source || "—"],
+    ["镜像标签", props.deployment && (t.task_config?.tag || t.tag)],
+    ["部署目标", props.deployment && deploymentTargets(t.task_config)],
     ["分支或引用", ci.value?.ref || t.branch],
     ["提交", ci.value?.commit?.slice(0, 12)],
     ["开始时间", t.started_at && formatDateTime(t.started_at)],
@@ -170,10 +182,12 @@ async function refreshLogs() {
     const { data } = await axios.get(api, { signal: controller.signal, timeout: 30000 });
     if (controller.signal.aborted) return;
     if (data?.task_id !== props.taskId || !Array.isArray(data.logs)) throw new Error("invalid response");
+    if ((data.task_type === "deploy") !== props.deployment) {
+      await router.replace((props.deployment ? taskLocation : deploymentLocation)(props.taskId, route.query.tab));
+      return;
+    }
     error.value = "";
-    const previousStatus = task.value?.status;
     task.value = data;
-    if (previousStatus !== data.status) emit("status", data.status);
   } catch (e) {
     if (controller.signal.aborted) return;
     if ([401, 403, 404].includes(e.response?.status)) task.value = null;
@@ -193,6 +207,13 @@ async function loadTab() {
   try {
     if (tab.value === "config") {
       if (configText.value) return;
+      if (props.deployment) {
+        // 执行时保存的快照可能与现在的部署配置不同。
+        const snapshot = task.value.task_config;
+        configText.value = snapshot?.config_content || (snapshot?.config ? JSON.stringify(snapshot.config, null, 2) : "");
+        if (!configText.value) tabError.value = "本次部署没有保存配置快照。";
+        return;
+      }
       const { data } = await axios.get(api + "/config", { signal, timeout: 30000 });
       if (!signal.aborted) configText.value = JSON.stringify(data, null, 2);
     } else {
@@ -226,7 +247,7 @@ onBeforeUnmount(() => {
 });
 
 async function copyPage() {
-  const location = taskLocation(props.taskId, tab.value);
+  const location = detailLocation(props.taskId, tab.value);
   if (task.value?.team_id) location.query.team_id = task.value.team_id;
   const url = new URL(router.resolve(location).href, window.location.origin);
   if (await copyToClipboard(url.href)) toastSuccess("页面链接已复制，访问时需要登录");
