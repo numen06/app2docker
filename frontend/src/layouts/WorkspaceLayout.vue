@@ -976,6 +976,7 @@ async function handleLogout() {
   if (!(await showConfirm({ message:"确定要退出登录吗？", danger: true }))) return;
   // Unmount panels before clearing the team, so their mount hooks cannot refetch after logout.
   signingOut.value = true;
+  taskCompletionWatcher.stop();
   stopRunningTasksTimer();
   await logout();
   authStore.clearSession();
@@ -1004,7 +1005,11 @@ watch(activeTab, async () => {
   await refreshEffectivePermissions();
 });
 
+let unmounted = false;
 onMounted(async () => {
+  window.addEventListener("navigate", handleNavigateEvent);
+  window.addEventListener("taskCreated", handleGlobalTaskCreated);
+  window.addEventListener("resize", updateMobileState);
   updateMobileState();
   authStore.syncUsernameFromStorage();
   authStore.applyAxiosAuthHeader();
@@ -1026,15 +1031,12 @@ onMounted(async () => {
     syncExpandedSidebarGroups();
   }
 
+  if (unmounted || signingOut.value) return;
   startRunningTasksTimer();
   taskCompletionWatcher.start();
 
   await loadSystemVersion();
-  await loadUpdateCheck();
-
-  window.addEventListener("navigate", handleNavigateEvent);
-  window.addEventListener("taskCreated", handleGlobalTaskCreated);
-  window.addEventListener("resize", updateMobileState);
+  if (!unmounted && !signingOut.value) await loadUpdateCheck();
 });
 
 function handleNavigateEvent(e) {
@@ -1044,6 +1046,8 @@ function handleNavigateEvent(e) {
 }
 
 onUnmounted(() => {
+  unmounted = true;
+  clearTimeout(globalTaskCreatedDebounce);
   taskCompletionWatcher.stop();
   stopRunningTasksTimer();
   dismissUpdateSnack();
