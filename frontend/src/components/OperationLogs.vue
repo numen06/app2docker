@@ -1,7 +1,7 @@
 <template>
   <div class="min-w-0">
     <div
-      class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+      class="panel mb-4 flex flex-wrap items-center justify-between gap-3 p-4"
     >
       <p class="shrink-0 text-xs text-muted-foreground sm:max-w-md">
         {{ authEvents ? "全局认证日志 · 仅系统管理员可见" : "当前团队日志 · 保留最近 90 天" }}
@@ -73,7 +73,7 @@
         <div
           v-for="(log, index) in logs"
           :key="logKey(log, index)"
-          class="rounded-lg border border-border bg-slate-50/50 p-3"
+          class="panel p-3"
         >
           <div class="flex flex-wrap items-center gap-2">
             <Badge variant="info">{{ getOperationLogLabel(log.operation) }}</Badge>

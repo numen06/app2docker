@@ -16,8 +16,11 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem 1rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid hsl(var(--border));
+  padding: 1rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-xl);
+  background: hsl(var(--card));
+  box-shadow: var(--shadow-panel);
 }
 
 .pipeline-config-toolbar__main {
@@ -203,7 +206,7 @@
   padding: 0.5rem 0.625rem;
   text-align: center;
   border: 1px solid hsl(var(--border));
-  border-radius: 0.375rem;
+  border-radius: var(--radius);
   font-size: 0.8125rem;
   font-weight: 600;
   color: hsl(var(--foreground));
@@ -258,7 +261,7 @@
 
 .pipeline-webhook-block {
   border: 1px solid hsl(var(--border));
-  border-radius: 0.5rem;
+  border-radius: var(--radius-xl);
   background: hsl(var(--background));
   padding: 1rem;
 }
@@ -374,7 +377,7 @@
   padding: 0.5rem 0.625rem;
   text-align: center;
   border: 1px solid hsl(var(--border));
-  border-radius: 0.375rem;
+  border-radius: var(--radius);
   font-size: 0.8125rem;
   font-weight: 600;
   color: hsl(var(--foreground));
@@ -413,7 +416,7 @@
 
 .pipeline-webhook-list-box {
   border: 1px solid hsl(var(--border));
-  border-radius: 0.375rem;
+  border-radius: var(--radius);
   padding: 0.75rem;
   background: hsl(var(--muted));
 }
@@ -425,7 +428,7 @@
 
 .pipeline-webhook-item {
   border: 1px solid hsl(var(--border));
-  border-radius: 0.5rem;
+  border-radius: var(--radius-xl);
   background: hsl(var(--muted) / 0.5);
   overflow: hidden;
 }
@@ -485,7 +488,7 @@
   font-size: 0.875rem;
   color: hsl(var(--muted-foreground));
   border: 1px dashed hsl(var(--input));
-  border-radius: 0.375rem;
+  border-radius: var(--radius);
   background: hsl(var(--muted));
 }
 
@@ -553,9 +556,9 @@
   min-height: 400px;
   padding: 1rem;
   border: 1px solid hsl(var(--border));
-  border-radius: 0.5rem;
+  border-radius: var(--radius-xl);
   background: hsl(var(--background));
-  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.04);
+  box-shadow: var(--shadow-panel);
 }
 
 .pipeline-create-page .step-panel__title {
@@ -571,7 +574,7 @@
 
 .pipeline-create-page .build-summary-card {
   border: 1px solid hsl(var(--border));
-  border-radius: 0.5rem;
+  border-radius: var(--radius-xl);
   overflow: hidden;
   background: hsl(var(--background));
 }

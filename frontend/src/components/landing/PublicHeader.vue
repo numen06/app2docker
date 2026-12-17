@@ -84,12 +84,12 @@ onBeforeUnmount(() => {
       <BrandLink class="mr-auto lg:mr-6" @click="open = false"/>
       <nav id="public-menu" aria-label="公开导航"
         :class="open ? 'flex' : 'hidden'"
-        class="absolute inset-x-0 top-full max-h-[calc(100dvh-73px)] flex-col overflow-y-auto overscroll-contain lg:max-h-none lg:overflow-visible border-y bg-white p-3 shadow-md lg:static lg:mr-auto lg:flex lg:flex-row lg:items-center lg:gap-6 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
+        class="absolute inset-x-0 top-full max-h-[calc(100dvh-73px)] flex-col overflow-y-auto overscroll-contain lg:max-h-none lg:overflow-visible border-y bg-white p-3 shadow-md lg:static lg:mr-auto lg:flex lg:flex-row lg:items-center lg:gap-1 xl:gap-3 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
         <RouterLink v-for="[to,label] in links" :key="to" :to="to" custom
           :replace="route.name === 'landing' && (to === '/' || to.startsWith('/#'))" v-slot="{ href, navigate }">
           <a :href="href" :aria-current="active === to ? 'page' : undefined"
-            class="whitespace-nowrap rounded-lg px-3 py-3 text-sm font-medium hover:text-primary hover:no-underline lg:px-0"
-            :class="active === to ? 'bg-blue-50 text-blue-700 lg:bg-transparent' : 'text-slate-600'"
+            class="whitespace-nowrap rounded-lg px-3 py-3 text-sm font-medium hover:text-primary hover:no-underline lg:py-2"
+            :class="active === to ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted'"
             @click="open = false; navigate($event)">{{ label }}</a>
         </RouterLink>
         <RouterLink v-if="!auth.isAuthenticated && !isAuthPage" to="/register"

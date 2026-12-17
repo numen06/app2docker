@@ -18,7 +18,7 @@
       <div
         v-for="team in teams"
         :key="team.team_id"
-        class="rounded-lg border border-border bg-slate-50/50 p-3"
+        class="panel p-3"
       >
         <div class="font-medium text-foreground">{{ team.name }}</div>
         <div class="mt-0.5 text-xs text-muted-foreground">{{ team.slug }}</div>

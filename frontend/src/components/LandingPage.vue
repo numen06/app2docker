@@ -40,7 +40,7 @@ const query = ref('')
 </script>
 
 <template>
-  <div class="min-h-screen bg-white text-slate-950">
+  <div class="min-h-dvh bg-background text-foreground">
     <PublicHeader/>
     <main>
       <section class="hero relative isolate overflow-hidden border-b border-blue-100">
@@ -83,9 +83,9 @@ const query = ref('')
           <UiTabs v-model="choice" :items="scenarios" class="max-w-full"/>
         </div>
         <div :key="choice" class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-live="polite">
-          <article v-for="([icon,title,body],idx) in current.steps" :key="title" class="rounded-xl border border-slate-200 p-6 shadow-[0_3px_12px_#122a4f06]">
+          <article v-for="([icon,title,body],idx) in current.steps" :key="title" class="panel p-5 sm:p-6">
             <div class="mb-5 flex items-center justify-between">
-              <span class="rounded-xl bg-blue-50 p-3 text-primary"><component :is="icon" class="size-6"/></span>
+              <span class="rounded-xl bg-primary/10 p-3 text-primary"><component :is="icon" class="size-6"/></span>
               <span class="font-mono text-sm tracking-widest text-slate-400">0{{ idx + 1 }}</span>
             </div>
             <h3 class="text-lg font-semibold">{{ title }}</h3>
@@ -100,7 +100,7 @@ const query = ref('')
           <div class="self-center">
             <h2 class="text-2xl font-bold sm:text-3xl">技术支持</h2>
             <p class="mb-6 mt-3 text-slate-600">查找部署步骤、模块用法和常见问题。</p>
-            <form role="search" class="flex items-center gap-2 rounded-xl border bg-white p-2 shadow-sm focus-within:ring-2 focus-within:ring-blue-200" @submit.prevent="$router.push({path:'/support',query:{q:query.trim()||undefined}})">
+            <form role="search" class="flex items-center gap-2 panel p-2 focus-within:ring-2 focus-within:ring-blue-200" @submit.prevent="$router.push({path:'/support',query:{q:query.trim()||undefined}})">
               <Search class="ml-2 size-5 shrink-0 text-slate-400"/>
               <UiInput v-model="query" type="search" aria-label="搜索帮助文档" placeholder="例如，怎么部署应用？" class="border-0 px-1 shadow-none focus-visible:ring-0"/>
               <UiButton type="submit" aria-label="搜索"><ArrowRight/></UiButton>
@@ -108,7 +108,7 @@ const query = ref('')
             <RouterLink to="/support" class="mt-5 inline-flex items-center gap-1 text-sm font-medium">浏览全部文档 <ArrowUpRight class="size-4"/></RouterLink>
           </div>
           <div class="grid gap-3 sm:grid-cols-2">
-            <RouterLink v-for="[icon,title,desc,slug] in topics" :key="slug" :to="'/support/'+slug" class="rounded-xl border bg-white p-5 text-slate-900 transition hover:border-blue-300 hover:no-underline hover:shadow-sm">
+            <RouterLink v-for="[icon,title,desc,slug] in topics" :key="slug" :to="'/support/'+slug" class="panel p-5 transition-colors hover:border-blue-300 hover:no-underline hover:shadow-sm">
               <span class="flex items-center gap-2 font-semibold"><component :is="icon" class="size-5 text-primary"/>{{ title }}</span>
               <p class="mt-2 text-sm leading-6 text-slate-600">{{ desc }}</p>
             </RouterLink>

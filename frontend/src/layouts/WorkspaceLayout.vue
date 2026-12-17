@@ -1,14 +1,18 @@
 <template>
-  <div class="flex min-h-dvh bg-background text-foreground">
+  <div class="flex min-h-dvh bg-canvas text-foreground">
     <Sidebar v-model:open="sidebarOpen" :mobile="isMobile" :collapsed="sidebarCollapsed"
       :groups="navigation" :active="sidebarActiveTab" :expanded="expandedGroupIds"
       :version="appVersion" :update="updateStatus.hasUpdate"
       @navigate="goTab" @group="toggleGroup" @version="openVersionModal"/>
     <div class="min-w-0 flex-1">
-      <header class="sticky top-0 z-30 flex h-15 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:px-6">
+      <header class="sticky top-0 z-30 flex h-16 items-center gap-1 border-b bg-card/95 px-2 backdrop-blur sm:gap-2 sm:px-5 lg:px-7">
         <Button variant="ghost" size="icon" :aria-label="isMobile?'打开菜单':'展开或收起侧边栏'" @click="toggleSidebar"><PanelLeft/></Button>
-        <div class="mr-1 h-5 w-px bg-border" />
-        <h1 class="min-w-0 flex-1 truncate text-base font-semibold">{{ pageTitle }}</h1>
+        <div class="mx-1 hidden h-5 w-px bg-border sm:block" />
+        <div class="flex min-w-0 flex-1 items-center gap-2">
+          <span class="hidden shrink-0 text-sm text-muted-foreground lg:inline">{{ sectionTitle }}</span>
+          <ChevronRight class="hidden size-3.5 shrink-0 text-muted-foreground/60 lg:block" aria-hidden="true"/>
+          <h1 class="truncate text-base font-semibold tracking-tight">{{ pageTitle }}</h1>
+        </div>
         <RouterLink :to="helpPath(sidebarActiveTab, route.name, route.query)" target="_blank" rel="noopener"
           aria-label="当前模块帮助" title="当前模块帮助" class="flex shrink-0 items-center gap-1.5 rounded-md p-2 text-sm text-muted-foreground hover:bg-muted hover:text-primary hover:no-underline">
           <BookOpen class="size-4"/><span class="hidden lg:inline">技术支持</span>
@@ -37,7 +41,11 @@
           <DropdownMenuItem v-if="hasPermission('menu.tasks')" @select="goToRunningTasks">查看任务管理</DropdownMenuItem>
         </DropdownMenu>
         <DropdownMenu>
-          <template #trigger><Button variant="ghost" size="sm" aria-label="账户菜单"><CircleUserRound/><span class="hidden max-w-28 truncate md:inline">{{username}}</span></Button></template>
+          <template #trigger><Button variant="ghost" size="sm" class="h-10 gap-2 px-1.5 sm:px-2" aria-label="账户菜单">
+            <span class="grid size-8 place-items-center rounded-full bg-primary/10 font-semibold text-primary">{{ username.slice(0, 1).toUpperCase() }}</span>
+            <span class="hidden max-w-28 truncate md:inline">{{ username }}</span>
+            <ChevronDown class="hidden text-muted-foreground md:block"/>
+          </Button></template>
           <DropdownMenuItem @select="openUserCenter('password')">修改密码</DropdownMenuItem>
           <DropdownMenuItem @select="openUserCenter('appkeys')">CLI 认证</DropdownMenuItem>
           <DropdownMenuItem @select="goTab('logs')">操作日志</DropdownMenuItem>
@@ -45,7 +53,7 @@
           <DropdownMenuItem class="border-t text-destructive" @select="handleLogout">退出登录</DropdownMenuItem>
         </DropdownMenu>
       </header>
-      <main v-if="!signingOut" :key="panelContentKey" class="mx-auto w-full min-w-0 max-w-[120rem] p-3 sm:p-5 lg:p-6">
+      <main v-if="!signingOut" :key="panelContentKey" class="mx-auto w-full min-w-0 max-w-[106rem] p-3 pb-8 sm:p-5 lg:p-7 lg:pb-10">
         <template v-if="route.meta.resource && permissionsLoaded">
           <ResourceDetailPage v-if="hasPermission(route.meta.resource.permission)" />
           <p v-else role="alert" class="text-sm text-destructive">当前团队无权查看此页面。</p>
@@ -271,7 +279,7 @@
 
 <script setup>
 import { helpPath } from "@/help/catalog";
-import { BookOpen, PanelLeft, Activity, CircleUserRound, UsersRound, Check, ChevronsUpDown } from "lucide-vue-next";
+import { BookOpen, PanelLeft, Activity, ChevronDown, ChevronRight, UsersRound, Check, ChevronsUpDown } from "lucide-vue-next";
 import Button from "@/components/ui/button/Button.vue";
 import DropdownMenu from "@/components/ui/dropdown/DropdownMenu.vue";
 import DropdownMenuItem from "@/components/ui/dropdown/DropdownMenuItem.vue";
@@ -642,6 +650,10 @@ watch(
     expandGroupForTab(newTab);
   },
   { immediate: true }
+);
+
+const sectionTitle = computed(() =>
+  SIDEBAR_GROUPS.find(group => group.children.some(item => item.id === sidebarActiveTab.value))?.label || "工作台"
 );
 
 const pageTitle = computed(() => {

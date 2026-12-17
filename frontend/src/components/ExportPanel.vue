@@ -1,5 +1,5 @@
 <template>
-  <div class="export-panel">
+  <div class="panel p-4 sm:p-6">
     <UiTabs class="mb-4" v-model="exportMode" :items="[
         { value: 'single', label: '单个镜像', icon: 'cube' },
         { value: 'compose', label: 'Compose 批量导出', icon: 'diagram-project' }
@@ -211,19 +211,3 @@ async function handleExport() {
 
 onMounted(() => loadRegistries());
 </script>
-
-<style scoped>
-.export-panel {
-  animation: fadeIn 0.3s;
-}
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-</style>

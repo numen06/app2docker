@@ -59,7 +59,7 @@ function copyLink(hash = '') {
 </script>
 
 <template>
-  <div class="min-h-screen bg-white text-slate-900">
+  <div class="min-h-dvh bg-canvas text-foreground">
     <PublicHeader/>
     <main>
       <div class="support-banner border-b" :class="doc ? 'py-5' : 'py-12 sm:py-14'">
@@ -95,7 +95,7 @@ function copyLink(hash = '') {
           <RouterLink to="/support/troubleshooting">查看常见问题与排查</RouterLink>
         </div>
         <RouterLink v-for="r in results" :key="r.doc.id" :to="'/support/'+r.doc.id+(r.section ? '#'+r.section.anchor : '')" @click="q = ''"
-          class="group block border-b py-5 hover:no-underline">
+          class="panel group mb-3 block p-5 hover:border-primary/40 hover:no-underline">
           <div class="mb-1 text-xs text-slate-500">{{ r.doc.group }}</div>
           <div class="font-semibold group-hover:underline">{{ r.doc.title }} <span v-if="r.section"> · {{ r.section.title }}</span></div>
           <p class="mt-2 line-clamp-2 break-words text-sm leading-6 text-slate-600">{{ r.section?.text || r.doc.summary }}</p>
@@ -107,10 +107,10 @@ function copyLink(hash = '') {
           <div v-for="[name,rows] in groups" :key="name" class="mb-5">
             <h2 class="mb-1.5 px-3 text-sm font-semibold">{{ name }}</h2>
             <RouterLink v-for="[id,title] in rows" :key="id" :to="'/support/'+id" class="block rounded-md px-3 py-2 text-sm hover:bg-slate-50 hover:no-underline"
-              :class="id === doc.id ? 'bg-blue-50 font-medium text-primary' : 'text-slate-600'">{{ title }}</RouterLink>
+              :class="id === doc.id ? 'bg-primary/10 font-semibold text-primary' : 'text-slate-600'">{{ title }}</RouterLink>
           </div>
         </aside>
-        <article class="min-w-0">
+        <article class="panel p-4 sm:p-7">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{{ doc.title }}</h1>
             <UiButton size="sm" variant="outline" @click="copyLink(route.hash)"><Link2/>复制链接</UiButton>
@@ -149,8 +149,8 @@ function copyLink(hash = '') {
         <p v-if="route.params.article" class="mb-5 text-sm text-slate-600">这个文档地址已失效，请从下方目录重新选择。</p>
         <h2 class="mb-6 flex items-center gap-3 text-2xl font-semibold">全部文档<span class="text-sm font-normal text-slate-500">{{ index.length }} 篇指南</span></h2>
         <div class="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          <section v-for="([name,rows],i) in groups" :key="name" class="rounded-xl border p-5 shadow-sm">
-            <h3 class="mb-3 flex items-center gap-3 text-lg font-semibold"><span class="rounded-lg bg-blue-50 p-2 text-blue-600"><component :is="icons[i]" class="size-5"/></span>{{ name }}</h3>
+          <section v-for="([name,rows],i) in groups" :key="name" class="panel p-5">
+            <h3 class="mb-3 flex items-center gap-3 text-lg font-semibold"><span class="toolbar-icon"><component :is="icons[i]" class="size-5"/></span>{{ name }}</h3>
             <RouterLink v-for="[id,title] in rows" :key="id" :to="'/support/'+id" class="flex items-center justify-between gap-2 rounded-md px-2 py-2.5 text-sm text-slate-600 hover:bg-blue-50 hover:text-primary hover:no-underline">{{ title }}<ChevronRight class="size-4 text-slate-400"/></RouterLink>
           </section>
         </div>

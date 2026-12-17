@@ -34,10 +34,10 @@ const selected = ref(0)
         <span class="hidden text-xs font-normal text-slate-500 sm:block">{{ target.output }}</span>
       </UiButton>
     </div>
-    <div class="mt-4 rounded-xl border bg-slate-50/80 p-5 sm:px-7 sm:py-6" aria-live="polite">
+    <div class="mt-4 panel bg-canvas p-5 sm:px-7 sm:py-6" aria-live="polite">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 class="font-semibold sm:text-lg">{{ targets[selected].title }}</h3>
-        <span class="rounded-md bg-blue-100/70 px-2 py-1 text-xs text-blue-700">{{ targets[selected].mode }}</span>
+        <span class="rounded-md bg-primary/10 px-2 py-1 text-xs text-primary">{{ targets[selected].mode }}</span>
         <RouterLink :to="targets[selected].name === 'Android' ? '/support/validation#step-1' : '/support/validation#step-2'"
           class="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
           <CircleCheck class="size-4"/>{{ targets[selected].name === 'Android' ? '项目打包已验证' : '样例打包已验证' }}

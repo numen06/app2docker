@@ -5,7 +5,7 @@ defineProps({ steps: { type: Array, required: true }, currentStep: { type: Numbe
 defineEmits(["step-click"]);
 </script>
 <template>
-  <StepperRoot :key="steps.length" :model-value="currentStep" class="mb-5 flex w-full items-start"
+  <StepperRoot :key="steps.length" :model-value="currentStep" class="panel mb-4 flex w-full items-start px-2 py-4 sm:p-5"
     @update:model-value="$emit('step-click', $event)">
     <StepperItem v-for="(step,index) in steps" :key="step.num" :step="step.num"
       :disabled="step.num > currentStep" class="relative flex min-w-0 flex-1 flex-col items-center gap-2">

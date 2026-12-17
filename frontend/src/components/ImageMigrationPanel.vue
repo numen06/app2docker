@@ -47,7 +47,7 @@
         <div
           v-for="task in tasks"
           :key="`mobile-${task.task_id}`"
-          class="rounded-lg border border-border bg-slate-50/50 p-3"
+          class="panel p-3"
         >
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0 flex-1 font-medium text-foreground">
@@ -1380,19 +1380,3 @@ onUnmounted(() => {
   window.removeEventListener("team-context-changed", onTeamChanged);
 });
 </script>
-
-<style scoped>
-.image-migration-panel {
-  animation: fadeIn 0.3s;
-}
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-</style>

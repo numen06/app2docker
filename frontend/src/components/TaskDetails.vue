@@ -15,7 +15,7 @@
     <Button v-if="error" variant="outline" size="sm" :disabled="refreshingLogs" @click="refreshLogs">重试加载</Button>
     <p v-if="!task && !error" class="p-6 text-sm text-muted-foreground" role="status">正在加载任务…</p>
     <template v-if="task">
-      <section class="min-w-0 space-y-3 rounded-xl border bg-card p-4 text-card-foreground">
+      <section class="min-w-0 space-y-3 panel p-4 sm:p-5">
         <div class="flex flex-wrap items-center gap-2">
           <Badge :variant="statusVariant" role="status">{{ getStatusText(task.status) }}</Badge>
           <h2 class="min-w-0 break-all text-base font-semibold">{{ target }}</h2>
@@ -57,7 +57,7 @@
         <pre v-if="configText" class="max-h-[65dvh] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-slate-950 p-4 text-xs text-slate-100 sm:text-sm">{{ configText }}</pre>
         <p v-else-if="!tabError" class="text-sm text-muted-foreground">正在读取配置…</p>
       </section>
-      <section v-if="tab === 'trace'" class="rounded-lg border p-4">
+      <section v-if="tab === 'trace'" class="panel p-4 sm:p-5">
         <RunTrace v-if="trace" :task="trace" @attempts="showAttempts" />
         <p v-else-if="!tabError" class="text-sm text-muted-foreground">正在读取运行记录…</p>
       </section>

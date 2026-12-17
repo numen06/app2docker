@@ -199,7 +199,7 @@
                   class="col-span-full"
                 >
                   <div
-                    class="rounded-lg border border-border bg-background shadow-sm"
+                    class="panel"
                     :class="{
                       'border-secondary opacity-75':
                         multiServiceFormData.push_mode === 'multi' &&

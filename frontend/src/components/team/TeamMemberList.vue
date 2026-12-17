@@ -1,5 +1,5 @@
 <template>
-  <div class="rounded-lg border border-border bg-background shadow-sm">
+  <div class="panel">
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
       <div>
         <h3 class="font-semibold text-foreground">成员列表</h3>
@@ -29,7 +29,7 @@
         <div
           v-for="m in members"
           :key="m.user_id"
-          class="rounded-lg border border-border bg-slate-50/50 p-3"
+          class="panel p-3"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0 flex-1">

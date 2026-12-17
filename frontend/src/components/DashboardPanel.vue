@@ -1,15 +1,12 @@
 <template>
   <div class="min-h-[400px]">
-    <div class="mb-4 flex items-center justify-between gap-3">
-      <h2 class="flex items-center gap-2 text-lg font-semibold text-foreground">
-        <AppIcon  name="chart-line" class="text-primary" />
-        {{ dashboardTitle }}
-      </h2>
-      <Button variant="outline" size="sm" :disabled="loading" @click="loadDashboard(true)">
-        <AppIcon name="sync-alt" />
-        刷新
-      </Button>
-    </div>
+    <PageToolbar :title="dashboardTitle" icon="chart-line">
+      <template #actions>
+        <Button variant="outline" size="sm" :disabled="loading" @click="loadDashboard(true)">
+          <AppIcon name="sync-alt" :spin="loading"/>刷新
+        </Button>
+      </template>
+    </PageToolbar>
 
     <div v-if="loading && !stats" class="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
       <AppIcon  name="spinner" spin />
@@ -17,10 +14,10 @@
     </div>
 
     <template v-else>
-      <div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard title="总任务数" :value="stats?.totalTasks" icon="tasks" accent="blue">
+      <div class="mb-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+        <StatCard title="任务总数" :value="stats?.totalTasks" icon="tasks" accent="blue">
           <template #footer>
-            <div class="grid grid-cols-2 gap-2 text-center text-sm">
+            <div class="grid grid-cols-2 gap-1 text-center text-xs sm:text-sm">
               <div>
                 <p class="text-muted-foreground">运行中</p>
                 <p class="font-semibold text-amber-600">{{ stats?.runningTasks || 0 }}</p>
@@ -33,9 +30,9 @@
           </template>
         </StatCard>
 
-        <StatCard title="流水线" :value="stats?.pipelines" icon="project-diagram" accent="sky">
+        <StatCard title="流水线总数" :value="stats?.pipelines" icon="project-diagram" accent="sky">
           <template #footer>
-            <div class="grid grid-cols-2 gap-2 text-center text-sm">
+            <div class="grid grid-cols-2 gap-1 text-center text-xs sm:text-sm">
               <div>
                 <p class="text-muted-foreground">已启用</p>
                 <p class="font-semibold text-green-600">{{ stats?.enabledPipelines || 0 }}</p>
@@ -48,28 +45,7 @@
           </template>
         </StatCard>
 
-        <StatCard title="数据源" :value="stats?.datasources" icon="database" accent="green">
-          <template #footer>
-            <div class="text-center text-sm">
-              <p class="text-muted-foreground">Git 仓库</p>
-              <p class="font-semibold text-foreground">{{ stats?.datasources || 0 }}</p>
-            </div>
-          </template>
-        </StatCard>
-
-        <StatCard title="镜像仓库" :value="stats?.registries" icon="box" accent="amber">
-          <template #footer>
-            <div class="text-center text-sm">
-              <p class="text-muted-foreground">已配置</p>
-              <p class="font-semibold text-foreground">{{ stats?.registries || 0 }}</p>
-            </div>
-          </template>
-        </StatCard>
-
-        <StatCard title="模板" :value="stats?.templates" icon="layer-group" accent="slate" />
-        <StatCard title="资源包" :value="stats?.resourcePackages" icon="archive" accent="dark" />
-        <StatCard title="主机" :value="stats?.hosts" icon="server" accent="red" />
-        <StatCard
+        <StatCard class="col-span-2 lg:col-span-1"
           title="存储使用"
           :value="formatStorage(stats?.totalStorage || 0)"
           icon="hdd"
@@ -90,6 +66,19 @@
         </StatCard>
       </div>
 
+      <section class="panel mb-5 px-4 py-5 sm:px-5" aria-labelledby="resource-summary">
+        <h3 id="resource-summary" class="mb-4 font-semibold">团队资源</h3>
+        <dl class="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
+          <div v-for="resource in resources" :key="resource.key" class="relative min-w-0 pl-12">
+            <dt class="text-sm text-muted-foreground">
+              <span class="toolbar-icon absolute left-0 top-1/2 -translate-y-1/2"><AppIcon :name="resource.icon"/></span>
+              {{ resource.label }}
+            </dt>
+            <dd class="text-xl font-semibold tabular-nums">{{ stats?.[resource.key] ?? 0 }}</dd>
+          </div>
+        </dl>
+      </section>
+
       <Card>
         <CardHeader class="border-b border-border pb-3">
           <CardTitle class="flex items-center gap-2 text-base">
@@ -99,7 +88,7 @@
         </CardHeader>
         <CardContent class="p-4">
           <div v-if="systemInfo" class="space-y-4 text-sm">
-            <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <InfoBlock title="Docker 状态" icon="docker" icon-class="text-sky-600">
                 <Badge :variant="systemInfo.connected ? 'success' : 'danger'">
                   {{ systemInfo.connected ?"已连接" :"未连接" }}
@@ -128,6 +117,7 @@
               </InfoBlock>
 
               <InfoBlock title="版本信息" icon="code-branch" icon-class="text-primary">
+                <p v-if="!systemInfo.version && !systemInfo.api_version && !systemInfo.runtime && !systemInfo.buildx_available" class="text-muted-foreground">暂无版本信息</p>
                 <div class="space-y-1 text-muted-foreground">
                   <p v-if="systemInfo.version">
                     Docker: <span class="font-medium text-foreground">{{ systemInfo.version }}</span>
@@ -148,6 +138,7 @@
               </InfoBlock>
 
               <InfoBlock title="系统资源" icon="server" icon-class="text-green-600">
+                <p v-if="!systemInfo.ncpu && !systemInfo.mem_total && !systemInfo.os_type && !systemInfo.arch" class="text-muted-foreground">暂无资源信息</p>
                 <div class="space-y-1 text-muted-foreground">
                   <p v-if="systemInfo.ncpu">
                     CPU: <span class="font-medium text-foreground">{{ systemInfo.ncpu }} 核</span>
@@ -195,7 +186,7 @@
 
             <div
               v-if="systemInfo.storage_driver || systemInfo.docker_root || systemInfo.kernel_version"
-              class="rounded-lg border border-border bg-slate-50/80 p-4"
+              class="panel-inset"
             >
               <h4 class="mb-2 flex items-center gap-2 font-medium text-foreground">
                 <AppIcon  name="cog" class="text-muted-foreground" />
@@ -238,6 +229,7 @@ import Card from "@/components/ui/card/Card.vue";
 import CardHeader from "@/components/ui/card/CardHeader.vue";
 import CardTitle from "@/components/ui/card/CardTitle.vue";
 import CardContent from "@/components/ui/card/CardContent.vue";
+import PageToolbar from "@/components/ui/PageToolbar.vue";
 import StatCard from "@/components/ui/StatCard.vue";
 import { Badge } from "@/components/ui/badge";
 import InfoBlock from "@/components/ui/InfoBlock.vue";
@@ -245,6 +237,13 @@ import InfoBlock from "@/components/ui/InfoBlock.vue";
 defineEmits(["navigate"]);
 
 const teamStore = useTeamStore();
+const resources = [
+  { key: "datasources", label: "数据源", icon: "database" },
+  { key: "registries", label: "镜像仓库", icon: "box" },
+  { key: "templates", label: "模板", icon: "layer-group" },
+  { key: "resourcePackages", label: "资源包", icon: "archive" },
+  { key: "hosts", label: "主机", icon: "server" },
+];
 const dashboardTitle = computed(() => {
   const name = teamStore.activeTeam?.name;
   return name ? `${name} · 团队仪表盘` :"系统仪表盘";

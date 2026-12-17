@@ -114,7 +114,7 @@ async function change(item, remove = false) {
     <p v-if="!teamId">请选择团队</p>
     <p v-else-if="error" class="text-destructive">{{ error }}</p>
     <p v-else-if="loading" class="text-muted-foreground">正在加载凭证…</p>
-    <div v-else class="overflow-x-auto rounded-lg border">
+    <div v-else class="panel overflow-x-auto">
       <UiTable>
         <UiTableHeader><UiTableRow>
           <UiTableHead>凭证</UiTableHead><UiTableHead>授权范围</UiTableHead>

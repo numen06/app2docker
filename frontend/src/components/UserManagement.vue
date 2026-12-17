@@ -17,7 +17,7 @@
       <div
         v-for="user in users"
         :key="user.user_id"
-        class="rounded-lg border border-border bg-slate-50/50 p-3"
+        class="panel p-3"
       >
         <div class="min-w-0">
           <div class="font-medium text-foreground">{{ user.username }}</div>
@@ -183,7 +183,7 @@
 
         <div class="space-y-2">
           <Label>角色 <span class="text-red-500">*</span></Label>
-          <div class="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-border bg-slate-50/50 p-3">
+          <div class="max-h-48 space-y-2 overflow-y-auto panel p-3">
             <UiLabel
               v-for="role in availableRoles"
               :key="role.role_id"

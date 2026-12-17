@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full rounded-lg border border-border bg-slate-50/60 p-4">
+  <div class="panel-inset h-full min-w-0 [overflow-wrap:anywhere]">
     <div class="mb-2 flex items-center gap-2">
       <AppIcon :name="icon" :class="[iconClass, 'text-lg']" />
       <h4 class="font-medium text-foreground">{{ title }}</h4>

@@ -19,7 +19,7 @@
       <div
         v-for="role in roles"
         :key="role.role_id"
-        class="rounded-lg border border-border bg-slate-50/50 p-3"
+        class="panel p-3"
       >
         <div class="min-w-0">
           <div class="font-medium text-foreground">
@@ -140,7 +140,7 @@
             <div class="space-y-2">
               <Label>权限配置 <span class="text-red-500">*</span></Label>
               <div
-                class="max-h-80 overflow-y-auto rounded-lg border border-border bg-slate-50/50 p-3"
+                class="max-h-80 overflow-y-auto panel p-3"
               >
                 <UiLabel
                   v-for="permission in availablePermissions"

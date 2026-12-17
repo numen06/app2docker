@@ -10,8 +10,8 @@
           <p class="pipeline-config-toolbar__hint">编辑配置 · 修改后请点击保存</p>
         </div>
         <div v-if="pipeline" class="flex shrink-0 flex-wrap gap-1">
-          <span v-if="pipeline.enabled" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-green-600 text-white">已启用</span>
-          <span v-else class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-slate-500 text-white">已禁用</span>
+          <span v-if="pipeline.enabled" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-emerald-50 text-emerald-800">已启用</span>
+          <span v-else class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground">已禁用</span>
         </div>
       </div>
       <div v-if="pageState === 'ready'" class="pipeline-config-toolbar__actions">

@@ -1,11 +1,11 @@
 <template>
   <BaseDialog :title="title" :model-value="modelValue" @update:model-value="$emit('update:modelValue', $event)">
     <div
-      class="relative z-10 mx-auto flex max-h-[min(90vh,100dvh)] w-full shrink-0 flex-col overflow-hidden rounded-t-xl border border-border bg-background text-foreground shadow-xl sm:max-h-[90vh] sm:rounded-lg"
+      class="relative z-10 mx-auto flex max-h-[min(90vh,100dvh)] w-full shrink-0 flex-col overflow-hidden rounded-t-2xl border border-border bg-background text-foreground shadow-xl sm:max-h-[90vh] sm:rounded-2xl"
       :class="widthClass"
       @click.stop
     >
-      <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+      <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3 sm:px-6">
         <h3 class="flex items-center gap-2 text-lg font-semibold text-foreground">
           <AppIcon v-if="icon" :name="icon" :class="iconClass" />
           {{ title }}
@@ -19,12 +19,12 @@
           <AppIcon name="times" class="h-4 w-4" />
         </button>
       </div>
-      <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+      <div class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
         <slot />
       </div>
       <div
         v-if="$slots.footer"
-        class="flex shrink-0 flex-col gap-2 border-t border-border bg-muted/50 px-4 py-3 sm:flex-row sm:justify-end"
+        class="flex shrink-0 flex-col gap-2 border-t border-border bg-muted/50 px-4 py-3 sm:flex-row sm:justify-end sm:px-6"
       >
         <slot name="footer" />
       </div>

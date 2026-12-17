@@ -1,7 +1,7 @@
 <template>
-  <span
+  <span data-slot="badge"
     :class="cn(
-        'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium',
+        'inline-flex max-w-full items-center gap-1 rounded-md leading-5 [overflow-wrap:anywhere] px-2 py-0.5 text-xs font-medium',
         variants[variant] ?? variants.default,
         $attrs.class ?? ''
       )"
@@ -20,10 +20,10 @@ defineProps({
 });
 
 const variants = {
-  default:"bg-muted text-foreground",
-  success:"bg-green-100 text-green-800",
-  danger:"bg-red-100 text-red-800",
-  warning:"bg-amber-100 text-amber-900",
-  info:"bg-sky-100 text-sky-800",
+  default:"bg-muted text-muted-foreground",
+  success:"bg-emerald-50 text-emerald-800",
+  danger:"bg-red-50 text-red-800",
+  warning:"bg-amber-50 text-amber-900",
+  info:"bg-primary/10 text-primary",
 };
 </script>

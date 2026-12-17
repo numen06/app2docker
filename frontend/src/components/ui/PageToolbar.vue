@@ -1,10 +1,10 @@
 <template>
-  <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-    <h2 class="flex items-center gap-2 text-lg font-semibold text-foreground">
-      <AppIcon v-if="icon" :name="icon" :class="iconClass" />
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <h2 class="toolbar-title">
+      <span v-if="icon" class="toolbar-icon"><AppIcon :name="icon" :class="iconClass" /></span>
       {{ title }}
     </h2>
-    <div v-if="$slots.actions" class="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+    <div v-if="$slots.actions" class="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
       <slot name="actions" />
     </div>
   </div>

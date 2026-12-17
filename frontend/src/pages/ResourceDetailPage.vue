@@ -126,7 +126,7 @@ onBeforeUnmount(() => request?.abort());
     <AlertBanner :message="error" />
     <Button v-if="error" size="sm" variant="outline" @click="load">重新加载</Button>
     <p v-else-if="!resource" class="text-sm text-muted-foreground" role="status">正在加载详情…</p>
-    <div v-else class="min-w-0 rounded-xl border bg-card p-3 text-card-foreground sm:p-5">
+    <div v-else class="panel p-4 sm:p-5">
       <component :is="page" v-bind="pageProps" />
     </div>
   </section>

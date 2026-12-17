@@ -7,11 +7,11 @@ defineProps({
   variant:{type:String,default:"default"},size:{type:String,default:"default"},
   disabled:Boolean,loading:Boolean,icon:String,
 });
-const styles = cva("inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4", {
+const styles = cva("inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors hover:no-underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25 disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4", {
   variants:{
     variant:{
-      default:"bg-primary text-primary-foreground shadow-xs hover:bg-primary/90",
-      outline:"border border-input bg-background text-foreground shadow-xs hover:bg-accent",
+      default:"bg-primary text-primary-foreground shadow-sm shadow-primary/15 hover:bg-primary/90 active:bg-primary/95",
+      outline:"border border-input bg-background text-foreground shadow-xs hover:border-primary/40 hover:bg-primary/5 hover:text-primary",
       secondary:"bg-secondary text-secondary-foreground hover:bg-secondary/80",
       ghost:"hover:bg-accent hover:text-accent-foreground",
       destructive:"bg-destructive text-destructive-foreground hover:bg-destructive/90",

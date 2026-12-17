@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-4">
-    <div class="rounded-lg border border-blue-200 bg-primary/5 px-4 py-3 text-sm text-blue-900">
+    <div class="panel px-4 py-3 text-sm text-muted-foreground">
       <AppIcon  name="circle-info" class="mr-1" />
       接口认证支持 <code class="rounded bg-white/80 px-1">Authorization: Bearer &lt;token&gt;</code> 或
       <code class="rounded bg-white/80 px-1">X-API-Key: &lt;api-key&gt;</code>

@@ -25,7 +25,7 @@
         <div
           v-for="pkg in packages"
           :key="`mobile-${pkg.package_id}`"
-          class="rounded-lg border border-border bg-slate-50/50 p-3"
+          class="panel p-3"
         >
           <div class="min-w-0">
             <div class="font-medium text-foreground">

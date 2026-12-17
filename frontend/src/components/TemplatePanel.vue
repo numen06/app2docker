@@ -25,7 +25,7 @@
         <div
           v-for="tpl in templates"
           :key="`mobile-${tpl.name}`"
-          class="rounded-lg border border-border bg-slate-50/50 p-3"
+          class="panel p-3"
         >
           <div class="min-w-0">
             <div class="font-medium text-foreground">
@@ -362,21 +362,3 @@ onMounted(() => {
   loadTemplates();
 });
 </script>
-
-<style scoped>
-.template-panel {
-  animation: fadeIn 0.3s;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-</style>

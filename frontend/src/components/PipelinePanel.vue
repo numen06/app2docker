@@ -1,5 +1,5 @@
 <template>
-  <div class="pipeline-panel">
+  <div class="min-w-0">
     <UiTabs v-model="pipelineTab" class="mb-4" :items="[
       { value: 'pipelines', label: '流水线列表' },
       { value: 'credentials', label: '凭证管理' },
@@ -7,9 +7,8 @@
     <PipelineCredentials v-if="pipelineTab === 'credentials'"
       :key="teamStore.activeTeamIdForApi" :team-id="teamStore.activeTeamIdForApi" />
     <template v-else>
-    <div class="pipeline-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-3">
-      <h5 class="mb-0"><AppIcon  name="project-diagram" /> 流水线管理</h5>
-      <div class="pipeline-toolbar-actions flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+    <PageToolbar title="流水线管理" icon="project-diagram">
+      <template #actions>
         <Button
           variant="outline" size="sm"
           @click="loadPipelines"
@@ -21,14 +20,14 @@
         <Button size="sm" @click="goToCreate">
           <AppIcon  name="plus" /> 新建流水线
         </Button>
-        <Button size="sm" @click="openJsonCreateModal">
-          <AppIcon  name="code" /> 通过JSON创建
+        <Button variant="outline" size="sm" @click="openJsonCreateModal">
+          <AppIcon  name="code" /> 通过 JSON 创建
         </Button>
-      </div>
-    </div>
+      </template>
+    </PageToolbar>
 
     <div
-      class="mb-3 flex flex-col gap-3 rounded-lg border border-border bg-slate-50/50 p-3 sm:flex-row sm:flex-wrap sm:items-end"
+      class="panel mb-4 flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-end"
     >
       <div class="min-w-[12rem] flex-1">
         <UiLabel class="mb-1 block text-xs font-medium text-muted-foreground">名称搜索</UiLabel>
@@ -87,20 +86,16 @@
     <div v-if="loading" class="text-center py-12">
       <AppIcon  name="spinner" spin /> 加载中...
     </div>
-    <div v-else-if="pipelines.length === 0" class="text-center py-12 text-muted-foreground">
-      <AppIcon  name="inbox" class="text-4xl mb-3" />
-      <p class="mb-0">
-        {{ hasActiveFilters ?"暂无符合筛选条件的流水线" :"暂无流水线配置" }}
-      </p>
-    </div>
+    <EmptyState v-else-if="pipelines.length === 0" class="panel" icon="project-diagram"
+      :message="hasActiveFilters ? '暂无符合筛选条件的流水线' : '暂无流水线配置'" />
     <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
       <div
         v-for="pipeline in pipelines"
         :key="pipeline.pipeline_id"
         >
-        <div class="rounded-lg border border-border bg-background shadow-sm h-full">
+        <div class="panel h-full">
           <!-- 卡片头部 -->
-          <div class="border-b border-border bg-muted/50 px-4 py-3 relative bg-background">
+          <div class="relative rounded-t-xl border-b border-border bg-card px-4 py-3">
             <div class="mb-2">
               <h5 class="text-base font-semibold text-foreground mb-2">
                 <strong class="break-words cursor-pointer text-primary hover:underline" @click="goToDetail(pipeline)">{{ pipeline.name }}</strong>
@@ -148,7 +143,7 @@
                  name="spinner" class="ml-1" spin />
                 <span
                   v-else-if="pipeline.queue_length && pipeline.queue_length > 0"
-                  class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-500 text-white ml-1"
+                  class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-50 text-sky-800 ml-1"
                 >
                   {{ pipeline.queue_length }}个排队
                 </span>
@@ -232,7 +227,7 @@
                 class="flex items-center flex-wrap gap-2 ml-4"
                 style="min-height: 24px"
               >
-                <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-slate-500 text-white" style="font-size: 0.75rem">
+                <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground" style="font-size: 0.75rem">
                   <AppIcon  name="code-branch" />
                   {{ pipeline.branch ||"默认" }}
                 </span>
@@ -254,7 +249,7 @@
                 </span>
                 <span
                   v-if="pipeline.cron_expression"
-                  class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-500 text-white"
+                  class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-50 text-sky-800"
                   :title="pipeline.cron_expression"
                   style="font-size: 0.75rem"
                 >
@@ -306,15 +301,15 @@
                   pipeline.selected_services.length > 0"
                 class="flex items-center flex-wrap gap-2 ml-4 mt-2"
               >
-                <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-500 text-white" style="font-size: 0.75rem">
+                <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-50 text-sky-800" style="font-size: 0.75rem">
                   <AppIcon  name="layer-group" />
                   {{ pipeline.selected_services.length }} 个服务
                 </span>
                 <span
                   class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium"
                   :class="pipeline.push_mode === 'multi'
-                      ? 'bg-green-600 text-white'
-                      : 'bg-slate-500 text-white'"
+                      ? 'bg-emerald-50 text-emerald-800'
+                      : 'bg-muted text-muted-foreground'"
                   style="font-size: 0.75rem"
                 >
                   <AppIcon :name="pipeline.push_mode === 'multi' ? 'sitemap' : 'cube'" />
@@ -648,13 +643,13 @@
         </div>
       </div>
     </UiDialog>
-<!-- 通过JSON创建流水线模态框 -->
+<!-- 通过 JSON 创建流水线模态框 -->
     <UiDialog v-model="showJsonCreateModal" title="通过 JSON 创建流水线">
       <div class="relative z-10 mx-auto w-full max-w-3xl">
         <div class="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl" @click.stop>
           <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
             <h5 class="flex items-center gap-2 text-lg font-semibold text-foreground">
-              <AppIcon  name="code" /> 通过JSON创建流水线
+              <AppIcon  name="code" /> 通过 JSON 创建流水线
             </h5>
             <UiButton variant="ghost" size="compact"
               type="button"
@@ -670,7 +665,7 @@
             </div>
 
             <!-- 必要参数输入框 -->
-            <div class="rounded-lg border border-border bg-background shadow-sm mb-3">
+            <div class="panel mb-3">
               <div class="border-b border-border bg-muted/50 px-4 py-3">
                 <strong>必要参数</strong>
               </div>
@@ -757,6 +752,8 @@
   </div>
 </template>
 <script setup>
+import EmptyState from "@/components/ui/EmptyState.vue";
+import PageToolbar from "@/components/ui/PageToolbar.vue";
 import { taskLocation, useTaskListState } from "@/composables/useTaskNavigation";
 import { fileModes, isFileCI } from "@/utils/fileCI";
 import { toastSuccess, toastError, toastInfo, toastApiError } from "@/utils/notify";
@@ -1089,7 +1086,7 @@ async function createPipelineFromJson() {
     closeJsonCreateModal();
     loadPipelines({ resetPage: true });
   } catch (error) {
-    console.error("通过JSON创建流水线失败:", error);
+    console.error("通过 JSON 创建流水线失败:", error);
     const errorMsg =
       error.response?.data?.detail || error.message ||"创建流水线失败";
     jsonError.value = errorMsg;
@@ -1594,43 +1591,7 @@ function isLastBuildRunning(pipeline) {
 </script>
 
 <style scoped>
-.pipeline-panel {
-  padding: 1rem;
-  max-width: 100%;
-  min-width: 0;
-  overflow-x: hidden;
-  box-sizing: border-box;
-}
-
-
-
-
-
-/* 卡片操作按钮：桌面单行，移动端可换行 */
-
-
-
-/* 响应式调整 */
 @media (max-width: 767px) {
-
-  .pipeline-panel {
-    padding: 0;
-  }
-
-  .pipeline-toolbar h5 {
-    font-size: 1rem;
-  }
-
-  .pipeline-toolbar-actions {
-    width: 100%;
-  }
-
-  .pipeline-toolbar-actions > * {
-    flex: 1 1 100%;
-    min-width: 0;
-    justify-content: center;
-  }
-
   .pipeline-card-badges {
     flex-direction: column;
     align-items: flex-start;

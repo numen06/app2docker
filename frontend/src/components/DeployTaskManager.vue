@@ -50,7 +50,7 @@
         <div
           v-for="task in filteredTasks"
           :key="`mobile-${task.task_id}`"
-          class="rounded-lg border border-border bg-slate-50/50 p-3"
+          class="panel p-3"
         >
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div class="min-w-0 flex-1">

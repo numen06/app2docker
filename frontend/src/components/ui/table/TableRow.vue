@@ -1,5 +1,5 @@
 <template>
-  <tr class="border-b border-border transition-colors hover:bg-slate-50/80">
+  <tr class="border-b border-border transition-colors hover:bg-primary/[0.035] focus-within:bg-primary/[0.035]">
     <slot />
   </tr>
 </template>

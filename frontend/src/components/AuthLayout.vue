@@ -66,10 +66,3 @@ onMounted(async () => {
   }
 });
 </script>
-
-<style scoped>
-.auth-shell {
-  background: radial-gradient(ellipse at 18% 45%, #e6f0ff, transparent 60%),
-    linear-gradient(125deg, #f8fbff 20%, #f3f7ff 75%, #e8f0ff);
-}
-</style>

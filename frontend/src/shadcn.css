@@ -20,42 +20,46 @@
   --color-popover-foreground: hsl(var(--popover-foreground));
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
-  --color-sidebar: hsl(var(--muted) / .6);
+  --color-sidebar: hsl(var(--card));
   --color-sidebar-foreground: hsl(var(--foreground));
-  --color-sidebar-accent: hsl(var(--primary) / .10);
+  --color-sidebar-accent: hsl(var(--primary) / .085);
+  --color-canvas: hsl(var(--canvas));
+  --shadow-panel: 0 2px 5px hsl(var(--foreground) / .025), 0 1px 2px hsl(var(--foreground) / .03);
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
 }
 
 :root {
+  --canvas: 218 48% 97.5%;
   --background: 0 0% 100%;
-  --foreground: 222.2 84% 4.9%;
+  --foreground: 222 47% 12%;
   --card: 0 0% 100%;
-  --card-foreground: 222.2 84% 4.9%;
+  --card-foreground: 222 47% 12%;
   --popover: 0 0% 100%;
-  --popover-foreground: 222.2 84% 4.9%;
+  --popover-foreground: 222 47% 12%;
   --primary: 221.2 83.2% 53.3%;
   --primary-foreground: 210 40% 98%;
   --secondary: 210 40% 96.1%;
   --secondary-foreground: 222.2 47.4% 11.2%;
   --muted: 210 40% 96.1%;
-  --muted-foreground: 215.4 16.3% 46.9%;
+  --muted-foreground: 215 19% 41%;
   --accent: 210 40% 96.1%;
   --accent-foreground: 222.2 47.4% 11.2%;
   --destructive: 0 84.2% 60.2%;
   --destructive-foreground: 210 40% 98%;
-  --border: 214.3 31.8% 91.4%;
-  --input: 214.3 31.8% 91.4%;
-  --ring: 222.2 84% 4.9%;
-  --radius: 0.5rem;
+  --border: 216 34% 90%;
+  --input: 215 28% 84%;
+  --ring: var(--primary);
+  --radius: 0.625rem;
 }
 
 .dark {
-  --background: 222.2 84% 4.9%;
+  --canvas: 222 47% 8%;
+  --background: 222 47% 12%;
   --foreground: 210 40% 98%;
-  --card: 222.2 84% 4.9%;
+  --card: 222 47% 12%;
   --card-foreground: 210 40% 98%;
-  --popover: 222.2 84% 4.9%;
+  --popover: 222 47% 12%;
   --popover-foreground: 210 40% 98%;
   --primary: 210 40% 98%;
   --primary-foreground: 222.2 47.4% 11.2%;
@@ -80,8 +84,18 @@
   a { @apply text-primary hover:underline; }
 }
 @layer components {
+  .auth-shell {
+    background: radial-gradient(ellipse at 18% 45%, #e6f0ff, transparent 60%),
+      linear-gradient(125deg, #f8fbff 20%, #f3f7ff 75%, #e8f0ff);
+  }
+  .panel {
+    @apply min-w-0 rounded-xl border border-border bg-card text-card-foreground shadow-panel;
+  }
+  .panel-inset { @apply rounded-lg bg-muted/60 p-3 sm:p-4; }
+  .toolbar-title { @apply flex min-w-0 items-center gap-2.5 text-lg font-semibold tracking-tight; }
+  .toolbar-icon { @apply grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary; }
   .shadcn-field {
-    @apply w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-xs outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-xs outline-none transition-colors placeholder:text-muted-foreground/80 enabled:hover:border-primary/40 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50;
   }
   input.shadcn-field, select.shadcn-field { @apply h-9; }
   .choice-input { @apply sr-only; }

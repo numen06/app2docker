@@ -57,7 +57,7 @@
     <!-- 主机列表标签页 -->
     <div v-show="activeTab === 'hosts'">
       <section v-if="localAgent && ['all', 'agent'].includes(filterType)"
-        aria-label="内置主机客户端" class="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-background p-4 text-sm">
+        aria-label="内置主机客户端" class="panel mb-4 flex flex-wrap items-center gap-3 p-4 text-sm">
         <span class="font-medium">本地主机 · 内置客户端</span>
         <Badge variant="secondary">Rust {{ localAgent.version }}</Badge>
         <Badge :variant="localAgent.status === 'online' ? 'success' : 'secondary'">{{ getStatusText(localAgent.status) }}</Badge>
@@ -80,7 +80,7 @@
             :key="`${host.host_type || 'ssh'}-${host.host_id}`"
           >
             <!-- SSH主机卡片 -->
-            <div v-if="!host.host_type || host.host_type === 'ssh'" class="host-card rounded-lg border border-border bg-background shadow-sm">
+            <div v-if="!host.host_type || host.host_type === 'ssh'" class="host-card panel">
               <div class="host-card__header">
                 <div class="host-card__headline">
                   <div class="host-card__headline-main">
@@ -102,9 +102,9 @@
                   </div>
                 </div>
                 <div class="host-card__badges">
-                  <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-slate-500 text-white"><AppIcon  name="server" class="me-1" />SSH</span>
-                  <span v-if="host.has_private_key" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-500 text-white"><AppIcon  name="key" class="me-1" />密钥</span>
-                  <span v-else-if="host.has_password" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-slate-500 text-white"><AppIcon  name="lock" class="me-1" />密码</span>
+                  <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground"><AppIcon  name="server" class="me-1" />SSH</span>
+                  <span v-if="host.has_private_key" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-50 text-sky-800"><AppIcon  name="key" class="me-1" />密钥</span>
+                  <span v-else-if="host.has_password" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground"><AppIcon  name="lock" class="me-1" />密码</span>
                 </div>
                 <p class="host-card__desc" :class="{ 'host-card__desc--empty': !host.description }">{{ host.description }}</p>
               </div>
@@ -116,7 +116,7 @@
                   </div>
                   <div class="host-card__docker-row">
                     <template v-if="host.docker_version">
-                      <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-green-600 text-white"><AppIcon  name="docker" class="me-1" />Docker可用</span>
+                      <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-emerald-50 text-emerald-800"><AppIcon  name="docker" class="me-1" />Docker可用</span>
                       <div class="text-sm text-muted-foreground mt-1">Docker {{ host.docker_version }}</div>
                     </template>
                     <span v-else class="host-card__placeholder"><AppIcon  name="docker" class="me-1" />未检测</span>
@@ -130,7 +130,7 @@
             </div>
 
             <!-- Agent主机卡片 -->
-            <div v-else class="host-card rounded-lg border border-border bg-background shadow-sm">
+            <div v-else class="host-card panel">
               <div class="host-card__header">
                 <div class="host-card__headline">
                   <div class="host-card__headline-main">
@@ -154,7 +154,7 @@
                   </div>
                 </div>
                 <div class="host-card__badges">
-                  <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium" :class="host.host_type === 'portainer' ? 'bg-primary text-primary-foreground' : 'bg-slate-500 text-white'">
+                  <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium" :class="host.host_type === 'portainer' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'">
                     <AppIcon  name="network-wired" class="me-1" />{{ host.host_type === 'portainer' ? 'Portainer' : 'Agent' }}
                   </span>
                   <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ms-1" :class="getStatusBadgeClass(host.status)">
@@ -175,7 +175,7 @@
                     <span v-else class="host-card__placeholder"><AppIcon  name="exclamation-circle" class="me-1" />{{ host.host_type === 'portainer' ? '未上报系统信息' : '未连接' }}</span>
                   </div>
                   <div class="host-card__docker-row">
-                    <span v-if="host.docker_info && host.docker_info.version" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-500 text-white">
+                    <span v-if="host.docker_info && host.docker_info.version" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-50 text-sky-800">
                       <AppIcon  name="docker" class="me-1" />{{ host.docker_info.version }}
                     </span>
                     <span v-else class="host-card__placeholder"><AppIcon  name="exclamation-circle" class="me-1" />未检测</span>
@@ -205,7 +205,7 @@
           </div>
           <div v-else class="host-cards-grid">
             <div v-for="host in filteredHosts" :key="host.host_id">
-              <div class="host-card rounded-lg border border-border bg-background shadow-sm">
+              <div class="host-card panel">
                 <div class="host-card__header">
                   <div class="host-card__headline">
                     <div class="host-card__headline-main">
@@ -235,7 +235,7 @@
                     </div>
                   </div>
                   <div class="host-card__badges">
-                    <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium" :class="host.host_type === 'portainer' ? 'bg-primary text-primary-foreground' : 'bg-slate-500 text-white'">
+                    <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium" :class="host.host_type === 'portainer' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'">
                       <AppIcon  name="network-wired" class="me-1" />{{ host.host_type === 'portainer' ? 'Portainer' : 'Agent' }}
                     </span>
                     <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ms-1" :class="getStatusBadgeClass(host.status)">
@@ -268,7 +268,7 @@
                     </div>
                     <div class="host-card__docker-row">
                       <template v-if="host.docker_info && Object.keys(host.docker_info).length > 0">
-                        <span v-if="host.docker_info.version" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-500 text-white">
+                        <span v-if="host.docker_info.version" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-sky-50 text-sky-800">
                           <AppIcon  name="docker" class="me-1" />{{ host.docker_info.version }}
                         </span>
                         <div class="mt-1 text-muted-foreground">
@@ -371,7 +371,7 @@
                     </div>
                   </UiTableCell>
                   <UiTableCell>
-                    <span :class="secret.enabled ? 'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-green-600 text-white' : 'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-slate-500 text-white'">
+                    <span :class="secret.enabled ? 'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-emerald-50 text-emerald-800' : 'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground'">
                       {{ secret.enabled ? '启用' : '禁用' }}
                     </span>
                   </UiTableCell>
@@ -429,7 +429,7 @@
       </div>
       <div v-else class="host-cards-grid">
         <div v-for="host in pendingHosts" :key="host.agent_token">
-          <div class="pending-host-card rounded-lg border border-border bg-background shadow-sm h-full border-amber-300">
+          <div class="pending-host-card panel h-full border-amber-300">
             <div class="border-b border-border bg-muted/50 px-4 py-3">
               <div class="flex items-center justify-between gap-2 mb-1">
                 <h6 class="mb-0 font-semibold text-foreground">
@@ -526,7 +526,7 @@
               <div class="mb-3" v-else>
                 <UiLabel class="block text-sm font-medium text-foreground">主机类型</UiLabel>
                 <div class="text-sm text-foreground">
-                  <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium" :class="hostForm.host_type === 'portainer' ? 'bg-primary text-primary-foreground' : 'bg-slate-500 text-white'">
+                  <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium" :class="hostForm.host_type === 'portainer' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'">
                     <AppIcon :name="hostForm.host_type === 'agent' ? 'network-wired' : 'docker'" />
                     {{ hostForm.host_type === 'portainer' ? 'Portainer' : 'Agent' }}
                   </span>
@@ -1685,11 +1685,11 @@ docker stack deploy -c docker-compose.yml app2docker-agent`
     },
     getStatusBadgeClass(status) {
       const statusMap = {
-        'online': 'bg-green-600 text-white',
-        'offline': 'bg-slate-500 text-white',
-        'connecting': 'bg-amber-400 text-foreground'
+        'online': 'bg-emerald-50 text-emerald-800',
+        'offline': 'bg-muted text-muted-foreground',
+        'connecting': 'bg-amber-50 text-amber-900'
       }
-      return statusMap[status] || 'bg-slate-500 text-white'
+      return statusMap[status] || 'bg-muted text-muted-foreground'
     },
     getStatusIcon(status) {
       const iconMap = {

@@ -1,12 +1,12 @@
 <template>
   <div class="docker-manager">
     <!-- Docker 服务信息区域 -->
-    <div class="rounded-lg border border-border bg-background shadow-sm mb-3">
+    <div class="panel mb-3">
       <div
-        class="border-b border-border bg-muted/50 px-4 py-3 bg-primary text-primary-foreground flex justify-between items-center py-2"
+        class="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-4"
       >
         <div>
-          <AppIcon  name="server" />
+          <AppIcon name="server" class="text-primary"/>
           <strong class="ms-1">Docker 服务信息</strong>
           <small
             v-if="dockerInfo && dockerInfo.cached_at"
@@ -20,16 +20,14 @@
           </small>
         </div>
         <div class="flex gap-2">
-          <UiButton variant="ghost" size="compact"
-            class="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-50 min-h-9 py-1.5 text-xs border border-border bg-background text-foreground"
+          <UiButton variant="outline" size="sm"
             @click="refreshDockerInfo(false)"
             :disabled="loadingInfo"
             title="刷新（使用缓存）"
           >
             <AppIcon name="sync-alt" />
           </UiButton>
-          <UiButton variant="ghost" size="compact"
-            class="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-50 min-h-9 py-1.5 text-xs border border-amber-400 bg-amber-400 text-foreground hover:bg-amber-500"
+          <UiButton size="sm"
             @click="forceRefreshDockerInfo()"
             :disabled="loadingInfo"
             title="强制刷新（重新获取）"
@@ -54,7 +52,7 @@
               <div class="info-value">
                 <span
                   class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium"
-                  :class="dockerInfo.connected ? 'bg-green-600 text-white' : 'bg-red-600 text-white'"
+                  :class="dockerInfo.connected ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'"
                 >
                   {{ dockerInfo.connected ?"已连接" :"未连接" }}
                 </span>
@@ -92,7 +90,7 @@
               <div class="info-value">
                 <span
                   class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium"
-                  :class="dockerInfo.buildx_available ? 'bg-green-600 text-white' : 'bg-amber-400 text-foreground'"
+                  :class="dockerInfo.buildx_available ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'"
                 >
                   {{ dockerInfo.buildx_available ?"✓ 支持" :"✗ 不支持" }}
                 </span>
@@ -282,8 +280,8 @@
     </div>
 
     <!-- 容器和镜像 Tab 管理 -->
-    <div class="rounded-lg border border-border bg-background shadow-sm">
-      <div class="border-b border-border bg-muted/50 px-4 py-3 bg-background py-0">
+    <div class="panel">
+      <div class="rounded-t-xl border-b border-border bg-card px-4 py-3 py-0">
         <UiTabs class="mb-4" v-model="activeTab" :items="[
         { value: 'containers', label: '容器管理', icon: 'cubes', count: containerLastSync ? containerTotal : undefined },
         { value: 'images', label: '镜像管理', icon: 'images', count: imageLastSync ? imageTotal : undefined }
@@ -879,7 +877,7 @@ function formatTime(timeStr) {
 
 function getBuilderBadgeClass(type) {
   return (
-    { local:"bg-green-600 text-white", remote:"bg-primary text-primary-foreground", mock:"bg-amber-400 text-foreground" }[type] ||"bg-slate-500 text-white"
+    { local:"bg-emerald-50 text-emerald-800", remote:"bg-primary/10 text-primary", mock:"bg-amber-50 text-amber-900" }[type] ||"bg-muted text-muted-foreground"
   );
 }
 
@@ -956,33 +954,24 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.docker-manager {
-  animation: fadeIn 0.3s;
-}
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
+
+
 
 /* Docker 信息卡片 */
 .info-item {
   padding: 0.5rem;
-  background: #f8f9fa;
-  border-radius: 0.25rem;
+  background: hsl(var(--muted) / 0.6);
+  border-radius: var(--radius);
   height: 100%;
 }
 .info-label {
   font-size: 0.75rem;
-  color: #6c757d;
+  color: hsl(var(--muted-foreground));
   margin-bottom: 0.15rem;
 }
 .info-value {
   font-size: 0.9rem;
-  color: #212529;
+  color: hsl(var(--foreground));
   font-weight: 600;
 }
 

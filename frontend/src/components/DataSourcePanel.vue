@@ -34,8 +34,8 @@
     </EmptyState>
     <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
       <div v-for="source in sources" :key="source.source_id">
-        <div class="rounded-lg border border-border bg-background shadow-sm h-full">
-          <div class="border-b border-border bg-muted/50 px-4 py-3 bg-background">
+        <div class="panel h-full">
+          <div class="rounded-t-xl border-b border-border bg-card px-4 py-3">
             <div class="mb-2 min-w-0">
               <div class="flex flex-wrap items-center gap-1.5 mb-1">
                 <h5 class="text-base font-semibold text-foreground mb-0">
@@ -245,7 +245,7 @@
                 </div>
               </div>
               <div class="mb-3">
-                <div class="rounded-lg border border-border bg-background shadow-sm border-sky-300">
+                <div class="panel border-sky-300">
                   <div class="border-b border-border bg-muted/50 px-4 py-3 bg-sky-500 text-white bg-opacity-10 py-2">
                     <small class="text-muted-foreground">
                       <AppIcon  name="lock" /> 认证信息（可选）
@@ -397,7 +397,7 @@
             </div>
             <div v-else class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               <div v-for="item in dockerfileList" :key="item.path" class="col-span-full">
-                <div class="rounded-lg border border-border bg-background shadow-sm">
+                <div class="panel">
                   <div class="p-4 p-3">
                     <div class="data-source-dockerfile-item flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start">
                       <div class="min-w-0 flex-1">

@@ -40,7 +40,7 @@
                   role="tabpanel"
                   id="git-pane"
                 >
-                  <div class="rounded-lg border border-border bg-background shadow-sm">
+                  <div class="panel">
                     <div class="border-b border-border bg-muted/50 px-4 py-3">
                       <h6 class="mb-0">
                         <AppIcon  name="code-branch" class="text-primary" /> Git 配置
@@ -315,7 +315,7 @@
                   <!-- 旧表单界面（已废弃，保留作为参考） -->
                   <div v-if="false" style="display: none">
                     <!-- Dockerfile 配置模块 -->
-                    <div class="rounded-lg border border-border bg-background shadow-sm mb-4">
+                    <div class="panel mb-4">
                       <div class="border-b border-border bg-muted/50 px-4 py-3">
                         <h6 class="mb-0">
                           <AppIcon  name="file-code" class="text-primary" />
@@ -523,7 +523,7 @@
                     </div>
 
                     <!-- 镜像配置 -->
-                    <div class="rounded-lg border border-border bg-background shadow-sm mb-4">
+                    <div class="panel mb-4">
                       <div class="border-b border-border bg-muted/50 px-4 py-3">
                         <h6 class="mb-0">
                           <AppIcon  name="docker" class="text-primary" /> 镜像配置
@@ -618,7 +618,7 @@
                   id="dockerfile-pane"
                 >
                   <!-- Dockerfile 来源选择 -->
-                  <div class="rounded-lg border border-border bg-background shadow-sm mb-3">
+                  <div class="panel mb-3">
                     <div class="border-b border-border bg-muted/50 px-4 py-3">
                       <h6 class="mb-0">
                         <AppIcon  name="layer-group" class="text-primary" />
@@ -674,7 +674,7 @@
                   </div>
 
                   <!-- 模式1: 从项目中选择 Dockerfile -->
-                  <div v-if="formData.use_project_dockerfile" class="rounded-lg border border-border bg-background shadow-sm mb-3">
+                  <div v-if="formData.use_project_dockerfile" class="panel mb-3">
                     <div class="border-b border-border bg-muted/50 px-4 py-3">
                       <h6 class="mb-0">
                         <AppIcon  name="file-code" class="text-primary" />
@@ -792,7 +792,7 @@
                   <!-- 模式2: 从模板库中选择 -->
                   <div
                     v-if="!formData.use_project_dockerfile"
-                    class="rounded-lg border border-border bg-background shadow-sm mb-3"
+                    class="panel mb-3"
                   >
                     <div class="border-b border-border bg-muted/50 px-4 py-3">
                       <h6 class="mb-0">
@@ -878,7 +878,7 @@
                   role="tabpanel"
                   id="resource-pane"
                 >
-                  <div class="rounded-lg border border-border bg-background shadow-sm">
+                  <div class="panel">
                     <div
                       class="border-b border-border bg-muted/50 px-4 py-3 flex justify-between items-center"
                     >
@@ -1556,7 +1556,7 @@
                 class="pipeline-field"
               >
                 <div
-                  class="rounded-lg border border-border bg-background shadow-sm h-full"
+                  class="panel h-full"
                   :class="{
                     'border-blue-300': isResourcePackageSelected(pkg.package_id),
                   }"

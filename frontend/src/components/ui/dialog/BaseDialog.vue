@@ -6,7 +6,7 @@ defineProps({persistent: Boolean, zIndex: {type:Number, default:2000}, title: {t
 <template>
   <DialogRoot :open="open" @update:open="value => { if (!persistent) open = value }">
     <DialogPortal>
-      <DialogOverlay :style="{zIndex}" class="fixed inset-0 bg-foreground/40" />
+      <DialogOverlay :style="{zIndex}" class="fixed inset-0 bg-foreground/35 backdrop-blur-[2px]" />
       <DialogContent :style="{zIndex}" class="fixed inset-0 flex items-end justify-center p-2 outline-none sm:items-center sm:p-4"
         @click.self="!persistent && (open=false)">
         <DialogTitle class="sr-only">{{title}}</DialogTitle>

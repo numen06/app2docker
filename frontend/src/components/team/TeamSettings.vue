@@ -18,7 +18,7 @@
       。
     </div>
     <template v-else>
-      <div class="rounded-lg border border-border bg-background p-6 shadow-sm">
+      <div class="panel p-4 sm:p-6">
         <h3 class="mb-4 font-semibold text-foreground">基本信息</h3>
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div class="grow space-y-2">
@@ -34,7 +34,7 @@
         </p>
       </div>
 
-      <div class="rounded-lg border border-border bg-background p-6 shadow-sm">
+      <div class="panel p-4 sm:p-6">
         <h3 class="mb-4 font-semibold text-foreground">任务设置</h3>
         <div class="grid gap-4 md:grid-cols-2">
           <div class="space-y-2">

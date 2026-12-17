@@ -1,16 +1,17 @@
 <template>
-  <div class="flex min-h-screen items-center justify-center bg-muted/50 px-4 py-12">
-    <Card class="w-full max-w-lg shadow-lg shadow-slate-200/70">
-      <CardHeader class="pb-4 text-center">
-        <div class="mb-2 flex justify-center">
-          <AppIcon  name="people-group" class="text-4xl text-primary" />
-        </div>
-        <CardTitle class="text-center">加入或创建团队</CardTitle>
-        <CardDescription>
-          每位用户需至少属于一个团队。创建新团队或通过邀请链接加入已有团队。
-        </CardDescription>
+  <div class="auth-shell flex min-h-dvh flex-col">
+    <header class="flex h-16 shrink-0 items-center justify-between border-b bg-card px-4 sm:h-[72px] sm:px-8">
+      <BrandLink/>
+      <RouterLink to="/support" class="text-sm font-medium">技术支持</RouterLink>
+    </header>
+    <main class="mx-auto flex w-full max-w-xl flex-1 items-center px-4 py-10">
+    <Card class="w-full rounded-2xl shadow-[0_16px_56px_-20px_#1e42943d]">
+      <CardHeader class="gap-3 px-6 pt-7 sm:px-8 sm:pt-8">
+        <span class="toolbar-icon"><AppIcon name="people-group" class="size-5"/></span>
+        <h1 class="text-2xl font-bold tracking-tight">加入或创建团队</h1>
+        <CardDescription>创建一个新团队，或使用邀请链接加入已有团队。</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent class="px-6 pb-7 sm:px-8 sm:pb-8">
         <UiTabs v-if="!activeInviteFromQuery" class="mb-4" v-model="mode" :items="[
         { value: 'create', label: '创建团队', icon: 'plus' },
         { value: 'join', label: '加入团队', icon: 'users' }
@@ -183,6 +184,7 @@
         </p>
       </CardContent>
     </Card>
+    </main>
   </div>
 </template>
 
@@ -197,7 +199,7 @@ import { useTeamStore } from "@/stores/team";
 import Button from "@/components/ui/button/Button.vue";
 import Card from "@/components/ui/card/Card.vue";
 import CardHeader from "@/components/ui/card/CardHeader.vue";
-import CardTitle from "@/components/ui/card/CardTitle.vue";
+import BrandLink from "./BrandLink.vue";
 import CardDescription from "@/components/ui/card/CardDescription.vue";
 import CardContent from "@/components/ui/card/CardContent.vue";
 import Input from "@/components/ui/input/Input.vue";

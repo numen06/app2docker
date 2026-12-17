@@ -129,7 +129,7 @@ onBeforeUnmount(() => {
     <Button v-if="error" variant="outline" size="sm" @click="reload">重试加载</Button>
     <p v-else-if="!item" role="status" class="text-sm text-muted-foreground">正在加载部署配置…</p>
     <template v-else>
-      <section class="space-y-3 rounded-xl border bg-card p-4">
+      <section class="space-y-3 panel p-4 sm:p-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <h2 class="min-w-0 break-all text-base font-semibold">{{ item.app_name || item.config?.app?.name || "部署配置" }}</h2>
           <div class="flex flex-wrap gap-2">
@@ -164,12 +164,12 @@ onBeforeUnmount(() => {
         </div>
         <AlertBanner :message="historyError" />
         <p v-if="loading" role="status" class="text-sm">正在读取执行记录…</p>
-        <div v-else-if="!historyError && summary?.summary_only" class="rounded-lg border bg-muted/40 p-4 text-sm">
+        <div v-else-if="!historyError && summary?.summary_only" class="rounded-xl border border-primary/15 bg-primary/5 p-4 text-sm">
           {{ summary.summary_only }} 次仅保留了累计计数，无法确认执行结果或查看日志。
           <p v-if="summary.last_executed_at" class="mt-1 text-muted-foreground">最近触发 {{ formatDateTime(summary.last_executed_at) }}</p>
         </div>
         <p v-else-if="!historyError && !runs.length" class="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">当前团队暂无可查看的执行记录</p>
-        <div v-for="run in runs" :key="run.task_id" class="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
+        <div v-for="run in runs" :key="run.task_id" class="panel flex flex-wrap items-center gap-3 p-4 text-sm">
           <Badge v-if="run.source === 'trigger'" variant="secondary">结果未知</Badge>
           <Badge v-else :variant="statuses[run.status]?.[1]">{{ statuses[run.status]?.[0] || run.status }}</Badge>
           <span>{{ formatDateTime(run.created_at) }}</span>

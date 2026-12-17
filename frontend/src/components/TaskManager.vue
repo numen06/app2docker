@@ -1,13 +1,13 @@
 <template>
-  <div class="animate-in fade-in duration-300">
+  <div class="min-w-0">
     <!-- 统计信息栏 -->
-    <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+    <div class="mb-5 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
       <StatCard title="总任务" :value="taskStats.total" icon="tasks" accent="blue">
         <template #footer>
           <div class="flex flex-wrap gap-1.5">
-            <Badge variant="success">{{ taskStats.completed }}</Badge>
-            <Badge variant="warning">{{ taskStats.running }}</Badge>
-            <Badge variant="danger">{{ taskStats.failed }}</Badge>
+            <Badge variant="success">完成 {{ taskStats.completed }}</Badge>
+            <Badge variant="warning">运行 {{ taskStats.running }}</Badge>
+            <Badge variant="danger">失败 {{ taskStats.failed }}</Badge>
           </div>
         </template>
       </StatCard>
@@ -27,16 +27,16 @@
         </template>
       </StatCard>
 
-      <StatCard title="目录统计" value="—" icon="folder" accent="slate">
+      <StatCard title="构建目录" :value="buildDirSize" icon="folder" accent="slate">
         <template #footer>
           <div class="min-w-0 space-y-1 text-sm text-muted-foreground">
             <div class="flex items-center gap-1.5">
               <AppIcon  name="download" class="shrink-0 text-green-600" />
-              <span>{{ exportDirSize }}</span>
+              <span>导出 {{ exportDirSize }}</span>
             </div>
             <div class="flex items-center gap-1.5">
               <AppIcon  name="folder-open" class="shrink-0 text-muted-foreground" />
-              <span>{{ buildDirSize }}</span>
+              <span>{{ buildDirCount }} 个构建目录</span>
             </div>
             <div class="break-words text-xs leading-relaxed text-muted-foreground">
               <template v-if="cacheCleanupStatus?.last_cleanup">
@@ -72,7 +72,7 @@
       </StatCard>
 
       <StatCard
-        title="团队并发"
+        class="col-span-2 md:col-span-1" title="团队并发"
         :value="queueRunningCount + '/' + maxConcurrentTasks"
         icon="stream"
         accent="amber"
@@ -240,7 +240,7 @@
       <div
         v-for="task in paginatedTasks"
         :key="task.task_id"
-        class="rounded-lg border border-border bg-slate-50/50 p-3"
+        class="panel p-3"
       >
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div class="flex flex-wrap gap-1">
@@ -307,7 +307,7 @@
     </div>
 
     <div class="hidden md:block">
-    <Table min-width-class="min-w-[52rem]">
+    <Table min-width-class="min-w-[58rem] [&_td>[data-slot=badge]]:whitespace-nowrap">
       <TableHeader>
         <TableRow>
           <TableHead class="w-[100px]">类型</TableHead>
@@ -319,7 +319,7 @@
           <TableHead class="w-[140px]">创建时间</TableHead>
           <TableHead class="hidden w-[90px] lg:table-cell">时长</TableHead>
           <TableHead class="w-[90px]">文件大小</TableHead>
-          <TableHead class="min-w-[200px] text-end">操作</TableHead>
+          <TableHead class="min-w-[222px] text-end">操作</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -461,7 +461,7 @@
             </span>
           </TableCell>
           <TableCell>
-            <div class="flex flex-col gap-1">
+            <div class="flex flex-col items-start gap-1 whitespace-nowrap">
               <Badge v-if="task.status === 'pending'" variant="default">
                 <AppIcon  name="clock" class="mr-1" /> 等待中
               </Badge>
@@ -515,7 +515,7 @@
             <span v-else>-</span>
           </TableCell>
           <TableCell class="text-end">
-            <div class="flex flex-wrap justify-end gap-1">
+            <div class="flex flex-wrap justify-end gap-1 [&>button:has(>svg:only-child)]:px-2">
               <template v-if="task.task_category === 'build'">
                 <Button
                   variant="outline"

@@ -1,8 +1,8 @@
 <template>
   <div
-    class="w-full max-w-full overflow-x-auto rounded-lg border border-border [-webkit-overflow-scrolling:touch]"
+    class="panel w-full max-w-full overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]"
   >
-    <table :class="['w-full caption-bottom text-sm', minWidthClass]">
+    <table :class="['w-full caption-bottom text-sm tabular-nums', minWidthClass]">
       <slot />
     </table>
   </div>

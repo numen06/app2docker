@@ -392,7 +392,7 @@
 
         <!-- 模式1: 从项目中选择 Dockerfile（仅Git数据源） -->
         <div v-if="buildConfig.sourceType === 'git' && buildConfig.useProjectDockerfile" class="mb-3">
-          <div class="rounded-lg border border-border bg-background shadow-sm border-blue-300">
+          <div class="panel border-blue-300">
             <div class="border-b border-border bg-muted/50 px-4 py-3">
               <h6 class="mb-0">
                 <AppIcon  name="file-code" class="text-primary" /> 从项目中选择 Dockerfile
@@ -456,7 +456,7 @@
 
         <!-- 模式2: 从模板库中选择 -->
         <div v-if="!buildConfig.useProjectDockerfile" class="mb-3">
-          <div class="rounded-lg border border-border bg-background shadow-sm border-blue-300">
+          <div class="panel border-blue-300">
             <div class="border-b border-border bg-muted/50 px-4 py-3">
               <h6 class="mb-0">
                 <AppIcon  name="layer-group" class="text-primary" /> 从模板库中选择
@@ -721,7 +721,7 @@
 
           <!-- 多服务推送模式 -->
           <div v-else class="mb-3">
-            <div class="rounded-lg border border-border bg-background shadow-sm border-sky-300">
+            <div class="panel border-sky-300">
               <div
                 class="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-3"
               >
@@ -875,7 +875,7 @@
                     class="min-w-0"
                   >
                     <div
-                      class="rounded-lg border border-border bg-background shadow-sm h-full"
+                      class="panel h-full"
                       :class="{
                         'border-green-300 bg-green-50/40': selectedServices.includes(
                           service.name
@@ -4179,7 +4179,6 @@ onUnmounted(() => {
 
 <style scoped>
 .step-build-panel {
-  animation: fadeIn 0.3s;
   max-width: 100%;
   min-width: 0;
   overflow-x: hidden;
@@ -4191,24 +4190,15 @@ onUnmounted(() => {
   width: 100%;
 }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
+
 
 .step-build-panel .step-panel {
   min-height: 400px;
   padding: 1rem;
   border: 1px solid hsl(var(--border));
-  border-radius: 0.5rem;
-  background: #fff;
-  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.04);
+  border-radius: var(--radius-xl);
+  background: hsl(var(--card));
+  box-shadow: var(--shadow-panel);
 }
 
 .step-build-panel .step-panel > h5,
@@ -4231,7 +4221,7 @@ onUnmounted(() => {
 .step-build-panel textarea {
   min-width: 0;
   border-color: hsl(var(--input));
-  background: #fff;
+  background: hsl(var(--card));
 }
 
 .step-build-panel input:not([type="checkbox"]):not([type="radio"]):focus,
@@ -4244,9 +4234,9 @@ onUnmounted(() => {
 
 .step-build-panel .build-summary-card {
   border: 1px solid hsl(var(--border));
-  border-radius: 0.5rem;
+  border-radius: var(--radius-xl);
   overflow: hidden;
-  background: #fff;
+  background: hsl(var(--card));
 }
 
 .step-build-panel .build-summary-card__header {
@@ -4291,8 +4281,8 @@ onUnmounted(() => {
   width: 100%;
   padding: 0.75rem 1rem;
   border: 1px solid hsl(var(--border));
-  border-radius: 0.5rem;
-  background: #fff;
+  border-radius: var(--radius-xl);
+  background: hsl(var(--card));
 }
 
 .step-build-panel .build-summary-block__title {
