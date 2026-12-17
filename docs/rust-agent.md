@@ -29,8 +29,8 @@
 在能访问 Docker 的 Linux 构建机上执行。默认依赖源优先使用阿里云，失败后按锁文件回退。
 
 ```sh
-docker build -f agent.Dockerfile -t local/app2docker-agent:3.3.0 .
-docker run --rm --network none local/app2docker-agent:3.3.0 --version
+docker build -f agent.Dockerfile -t local/app2docker-agent:3.3.1 .
+docker run --rm --network none local/app2docker-agent:3.3.1 --version
 ```
 
 主 Dockerfile 中的 `app2docker-agent` 目标也可单独构建。未推送仓库时，其他主机需要使用同架构的离线镜像或在目标机上构建。原生二进制可在对应操作系统和架构上用 `cargo build --manifest-path agent/Cargo.toml --locked --release` 生成。客户端以 Linux 为目标，依赖 Docker CLI，Compose 操作需要 Compose 插件。主程序默认从 PATH 寻找二进制，也可以设置 `A2D_AGENT_BIN`。设置 `A2D_LOCAL_AGENT_ENABLED=0` 可禁用内置客户端。
@@ -52,7 +52,7 @@ docker run --rm --network none local/app2docker-agent:3.3.0 --version
 ```sh
 sha256sum -c SHA256SUMS
 docker load --input agent-3.1.4-linux-amd64.tar.gz
-docker run --rm --network none local/app2docker-agent:3.3.0 --version
+docker run --rm --network none local/app2docker-agent:3.3.1 --version
 ```
 
 用受限权限的 `/etc/app2docker/agent.env` 配置服务地址、认证和开关。以下示例中的地址和密钥需替换为实际值。保留旧主机身份时，按表格填写原来的 `AGENT_TOKEN`。
@@ -71,7 +71,7 @@ chmod 600 /etc/app2docker/agent.env
 docker run -d --name app2docker-agent-rust --restart=unless-stopped \
   --env-file /etc/app2docker/agent.env \
   -v /var/run/docker.sock:/var/run/docker.sock \
-  local/app2docker-agent:3.3.0
+  local/app2docker-agent:3.3.1
 ```
 
 新主机审批后会自动重连。主机管理应显示 Rust 版本和业务发布关闭，约 30 秒后心跳时间应更新。内置客户端由主程序启动，同一主机身份无需再运行上述独立容器。
@@ -88,7 +88,7 @@ docker run -d --name app2docker-agent-rust --restart=unless-stopped \
 3.1.1 支持通过标准输入按行读取 JSON，每行是一个包含 `deploy_config` 和可选 `context` 的 Agent 请求。检查只解析参数，不连接服务器、不读取 Docker、不拉取镜像、不输出原始参数。标准输出每行给出 `valid`，解析成功时还会返回步骤数 `steps`。有任何一条不支持或输入为空，退出码非零。
 
 ```sh
-printf '%s\n' '{"deploy_config":{"deploy_mode":"docker_run","command":"-d --name demo example:v1"}}' | docker run --rm -i --network none local/app2docker-agent:3.3.0 --check-config
+printf '%s\n' '{"deploy_config":{"deploy_mode":"docker_run","command":"-d --name demo example:v1"}}' | docker run --rm -i --network none local/app2docker-agent:3.3.1 --check-config
 ```
 
 ## 能力边界

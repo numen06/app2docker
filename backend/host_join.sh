@@ -73,6 +73,17 @@ install_agent() {
         printf 'code=%s' "$code" | curl -qfsS --connect-timeout 10 --max-time 540 \
             -d @- -o "$temp/agent.tar" "$server/api/host-join/image" || fail '下载失败，请检查网络和接入命令有效期'
         docker image load -i "$temp/agent.tar" >/dev/null || fail '镜像导入失败'
+        # Docker's classic store identifies the image by its config digest.
+        # Only derive it from the exact OCI manifest signed into the ticket.
+        if ! docker image inspect "$image" >/dev/null 2>&1; then
+            manifest="blobs/sha256/${image#sha256:}"
+            actual=$(tar -xOf "$temp/agent.tar" "$manifest" | sha256sum | cut -d ' ' -f1)
+            [ "sha256:$actual" = "$image" ] || fail 'OCI 清单校验失败'
+            config=$(tar -xOf "$temp/agent.tar" "$manifest" | tr -d '[:space:]' |
+                sed -n 's/.*"config":{[^}]*"digest":"\(sha256:[0-9a-f]\{64\}\)".*/\1/p')
+            [ -n "$config" ] || fail '缺少镜像配置摘要'
+            image=$config
+        fi
     fi
     [ "$(docker image inspect -f '{{.Id}}' "$image")" = "$image" ] || fail '镜像 ID 校验失败'
     AGENT_TOKEN=$(send_registration) || fail '登记失败，请检查命令有效期和主机名是否重复'

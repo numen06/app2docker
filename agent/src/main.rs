@@ -244,6 +244,9 @@ async fn serve(cfg: Config) -> Result<()> {
 
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() -> Result<()> {
+    // WSS needs a process-wide provider before any of the agent channels connect.
+    rustls::crypto::ring::default_provider().install_default()
+        .map_err(|_| anyhow::anyhow!("TLS provider already initialized"))?;
     if env::args().nth(1).as_deref() == Some("--version") {
         println!("app2docker-agent {VERSION}");
         return Ok(());
