@@ -52,22 +52,22 @@
       </div>
 
       <div class="max-h-[300px] overflow-y-auto rounded-lg border border-border">
-        <Table>
+        <Table stacked min-width-class="table-fixed [overflow-wrap:anywhere]">
           <TableHeader class="sticky top-0 bg-muted/50">
             <TableRow>
               <TableHead class="w-8"></TableHead>
-              <TableHead>服务</TableHead>
+              <TableHead class="w-[30%]">服务</TableHead>
               <TableHead>镜像:标签</TableHead>
               <TableHead class="text-end w-20">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             <TableRow v-for="(img, index) in images" :key="index">
-              <TableCell>
+              <TableCell data-label="选择">
                 <UiCheckbox v-model="img.selected" type="checkbox" class="h-4 w-4 rounded border-input" />
               </TableCell>
-              <TableCell>{{ img.service }}</TableCell>
-              <TableCell>{{ img.image }}{{ img.tag && img.tag !=="latest" ?":" + img.tag :"" }}</TableCell>
+              <TableCell data-label="服务">{{ img.service }}</TableCell>
+              <TableCell data-label="镜像:标签">{{ img.image }}{{ img.tag && img.tag !=="latest" ?":" + img.tag :"" }}</TableCell>
               <TableCell class="text-end">
                 <Button variant="outline" size="sm" :disabled="exporting" @click="downloadImage(img)">
                   <AppIcon  name="download" />

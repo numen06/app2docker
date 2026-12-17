@@ -80,22 +80,22 @@
 
     <EmptyState v-else-if="!requests.length" message="暂无团队申请" icon="inbox" />
 
-    <div v-else class="overflow-x-auto rounded-lg border border-border">
-      <Table>
+    <div v-else>
+      <Table stacked min-width-class="table-fixed [overflow-wrap:anywhere]">
         <TableHeader>
           <TableRow>
             <TableHead>申请</TableHead>
-            <TableHead>类型</TableHead>
-            <TableHead>申请人</TableHead>
-            <TableHead>状态</TableHead>
-            <TableHead>审批人</TableHead>
-            <TableHead>时间</TableHead>
-            <TableHead class="text-end">操作</TableHead>
+            <TableHead class="w-28">类型</TableHead>
+            <TableHead class="w-24">申请人</TableHead>
+            <TableHead class="w-28">状态</TableHead>
+            <TableHead class="w-24">审批人</TableHead>
+            <TableHead class="w-40">时间</TableHead>
+            <TableHead class="w-44 text-end">操作</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           <TableRow v-for="item in requests" :key="item.request_id">
-            <TableCell>
+            <TableCell data-label="申请">
               <div class="max-w-md">
                 <div class="font-medium text-foreground">{{ item.title || "-" }}</div>
                 <div v-if="isImageRequest(item)" class="mt-1 text-xs text-muted-foreground">
@@ -103,16 +103,16 @@
                 </div>
               </div>
             </TableCell>
-            <TableCell>{{ requestTypeLabel(item.request_type) }}</TableCell>
-            <TableCell>{{ userLabel(item.requested_by_username, item.requested_by) }}</TableCell>
-            <TableCell>
+            <TableCell data-label="类型">{{ requestTypeLabel(item.request_type) }}</TableCell>
+            <TableCell data-label="申请人">{{ userLabel(item.requested_by_username, item.requested_by) }}</TableCell>
+            <TableCell data-label="状态">
               <Badge :variant="statusVariant(item.status)">{{ statusLabel(item.status) }}</Badge>
               <div v-if="item.error" class="mt-1 max-w-xs truncate text-xs text-red-600" :title="item.error">
                 {{ item.error }}
               </div>
             </TableCell>
-            <TableCell>{{ userLabel(item.reviewed_by_username, item.reviewed_by) }}</TableCell>
-            <TableCell class="text-sm text-muted-foreground">
+            <TableCell data-label="审批人">{{ userLabel(item.reviewed_by_username, item.reviewed_by) }}</TableCell>
+            <TableCell data-label="时间" class="text-sm text-muted-foreground">
               <div>{{ formatTime(item.created_at) }}</div>
               <div v-if="item.reviewed_at" class="text-xs">审核 {{ formatTime(item.reviewed_at) }}</div>
             </TableCell>

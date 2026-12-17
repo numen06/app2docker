@@ -44,9 +44,9 @@
           <span class="ms-2">正在获取 Docker 信息...</span>
         </div>
 
-        <div v-else-if="dockerInfo" class="grid grid-cols-1 gap-3 md:grid-cols-12 gap-2">
+        <div v-else-if="dockerInfo" class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2 [overflow-wrap:anywhere]">
           <!-- 第一行：基本信息 -->
-          <div class="col-span-6 md:col-span-2">
+          <div>
             <div class="info-item">
               <div class="info-label">连接状态</div>
               <div class="info-value">
@@ -59,19 +59,19 @@
               </div>
             </div>
           </div>
-          <div class="col-span-6 md:col-span-2">
+          <div>
             <div class="info-item">
               <div class="info-label">Docker 版本</div>
               <div class="info-value">{{ dockerInfo.version ||"-" }}</div>
             </div>
           </div>
-          <div class="col-span-6 md:col-span-2">
+          <div>
             <div class="info-item">
               <div class="info-label">API 版本</div>
               <div class="info-value">{{ dockerInfo.api_version ||"-" }}</div>
             </div>
           </div>
-          <div class="col-span-6 md:col-span-2">
+          <div>
             <div class="info-item">
               <div class="info-label">构建器类型</div>
               <div class="info-value">
@@ -84,7 +84,7 @@
               </div>
             </div>
           </div>
-          <div class="col-span-6 md:col-span-2">
+          <div>
             <div class="info-item">
               <div class="info-label">Buildx 支持</div>
               <div class="info-value">
@@ -103,13 +103,13 @@
               </div>
             </div>
           </div>
-          <div class="col-span-6 md:col-span-2" v-if="dockerInfo.remote_host">
+          <div v-if="dockerInfo.remote_host">
             <div class="info-item">
               <div class="info-label">远程主机</div>
               <div class="info-value text-sm">{{ dockerInfo.remote_host }}</div>
             </div>
           </div>
-          <div class="col-span-6 md:col-span-2">
+          <div>
             <div class="info-item">
               <div class="info-label">操作系统</div>
               <div class="info-value">
@@ -119,13 +119,13 @@
           </div>
 
           <!-- 第二行：资源统计 -->
-          <div class="col-span-6 md:col-span-2">
+          <div>
             <div class="info-item">
               <div class="info-label">镜像数量</div>
               <div class="info-value">{{ dockerInfo.images_count || 0 }}</div>
             </div>
           </div>
-          <div class="col-span-6 md:col-span-2">
+          <div>
             <div class="info-item">
               <div class="info-label">容器(运行/总)</div>
               <div class="info-value">
@@ -136,7 +136,7 @@
               </div>
             </div>
           </div>
-          <div class="col-span-6 md:col-span-2">
+          <div>
             <div class="info-item">
               <div class="info-label">存储驱动</div>
               <div class="info-value">
@@ -144,7 +144,7 @@
               </div>
             </div>
           </div>
-          <div class="col-span-6 md:col-span-2">
+          <div>
             <div class="info-item">
               <div class="info-label">数据根目录</div>
               <div
@@ -155,7 +155,7 @@
               </div>
             </div>
           </div>
-          <div class="col-span-6 md:col-span-2">
+          <div>
             <div class="info-item">
               <div class="info-label">已停止容器</div>
               <div class="info-value">
@@ -163,7 +163,7 @@
               </div>
             </div>
           </div>
-          <div class="col-span-6 md:col-span-2">
+          <div>
             <div class="info-item">
               <div class="info-label">已暂停容器</div>
               <div class="info-value">
@@ -173,13 +173,13 @@
           </div>
 
           <!-- 第三行：系统信息 -->
-          <div class="col-span-6 md:col-span-2">
+          <div>
             <div class="info-item">
               <div class="info-label">CPU 核心</div>
               <div class="info-value">{{ dockerInfo.ncpu ||"-" }}</div>
             </div>
           </div>
-          <div class="col-span-6 md:col-span-2">
+          <div>
             <div class="info-item">
               <div class="info-label">总内存</div>
               <div class="info-value">
@@ -187,7 +187,7 @@
               </div>
             </div>
           </div>
-          <div class="col-span-6 md:col-span-2">
+          <div>
             <div class="info-item">
               <div class="info-label">内核版本</div>
               <div class="info-value text-sm">
@@ -195,19 +195,19 @@
               </div>
             </div>
           </div>
-          <div class="col-span-6 md:col-span-2">
+          <div>
             <div class="info-item">
               <div class="info-label">运行时</div>
               <div class="info-value">{{ dockerInfo.runtime ||"-" }}</div>
             </div>
           </div>
-          <div class="col-span-6 md:col-span-2">
+          <div>
             <div class="info-item">
               <div class="info-label">数据卷数量</div>
               <div class="info-value">{{ dockerInfo.volumes_count || 0 }}</div>
             </div>
           </div>
-          <div class="col-span-6 md:col-span-2">
+          <div>
             <div class="info-item">
               <div class="info-label">网络数量</div>
               <div class="info-value">{{ dockerInfo.networks_count || 0 }}</div>
@@ -289,13 +289,13 @@
       </div>
 
       <!-- 容器 Tab -->
-      <div v-show="activeTab === 'containers'" class="p-4 p-0">
+      <div v-show="activeTab === 'containers'" class="p-2 @min-[56rem]/workspace:p-0">
         <!-- 搜索和操作栏 -->
         <div
-          class="flex flex-col gap-2 border-b border-border bg-slate-50/70 p-3 lg:flex-row lg:items-center lg:justify-between"
+          class="flex flex-col gap-2 border-b border-border bg-slate-50/70 p-3 @min-[54rem]/workspace:flex-row @min-[54rem]/workspace:items-center @min-[54rem]/workspace:justify-between"
         >
-          <div class="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-            <div class="relative w-full sm:max-w-xs">
+          <div class="flex min-w-0 flex-1 flex-col gap-2 @min-[40rem]/workspace:flex-row @min-[40rem]/workspace:items-center">
+            <div class="relative w-full @min-[40rem]/workspace:max-w-xs">
               <AppIcon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <UiInput
                 type="text"
@@ -305,7 +305,7 @@
               />
             </div>
             <UiNativeSelect
-              class="h-9 w-full rounded-md border border-border bg-background px-3 py-1 text-sm text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+              class="h-9 w-full rounded-md border border-border bg-background px-3 py-1 text-sm text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 @min-[40rem]/workspace:w-auto"
               v-model="containerStatusFilter"
             >
               <option value="">全部状态</option>
@@ -357,34 +357,34 @@
           }}
         </div>
 
-        <Table v-else min-width-class="min-w-[48rem]">
+        <Table v-else stacked min-width-class="table-fixed [overflow-wrap:anywhere]">
           <TableHeader>
             <TableRow>
               <TableHead>容器名称</TableHead>
               <TableHead>镜像</TableHead>
-              <TableHead>状态</TableHead>
-              <TableHead>端口</TableHead>
-              <TableHead>创建时间</TableHead>
-              <TableHead class="text-end">操作</TableHead>
+              <TableHead class="w-32">状态</TableHead>
+              <TableHead class="w-[13%]">端口</TableHead>
+              <TableHead class="w-40">创建时间</TableHead>
+              <TableHead class="w-48 text-end">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             <TableRow v-for="c in containers" :key="c.id">
-              <TableCell>
+              <TableCell data-label="容器名称">
                 <code class="text-sm text-foreground">{{ c.name }}</code>
               </TableCell>
-              <TableCell class="max-w-xs">
-                <div class="truncate text-sm text-muted-foreground" :title="c.image">
+              <TableCell data-label="镜像">
+                <div class="text-sm text-muted-foreground @min-[56rem]/workspace:line-clamp-2" :title="c.image">
                   {{ c.image }}
                 </div>
               </TableCell>
-              <TableCell>
+              <TableCell data-label="状态">
                 <Badge :variant="getStatusBadgeVariant(c.state)">{{ c.status }}</Badge>
               </TableCell>
-              <TableCell class="text-sm text-muted-foreground">{{ c.ports ||"-" }}</TableCell>
-              <TableCell class="whitespace-nowrap text-sm text-muted-foreground">{{ formatTime(c.created) }}</TableCell>
+              <TableCell data-label="端口" class="text-sm text-muted-foreground">{{ c.ports ||"-" }}</TableCell>
+              <TableCell data-label="创建时间" class="text-xs text-muted-foreground">{{ formatTime(c.created) }}</TableCell>
               <TableCell class="text-end">
-                <div class="flex flex-wrap justify-end gap-1">
+                <div class="flex flex-wrap justify-end gap-1 [&>button]:px-2">
                   <Button v-if="c.state !== 'running'" variant="outline" size="sm" class="text-green-700" @click="startContainer(c)" title="启动">
                     <AppIcon name="play" />
                   </Button>
@@ -418,18 +418,18 @@
       </div>
 
       <!-- 镜像 Tab -->
-      <div v-show="activeTab === 'images'" class="p-4 p-0">
+      <div v-show="activeTab === 'images'" class="p-2 @min-[56rem]/workspace:p-0">
         <!-- 搜索和操作栏 -->
         <div
-          class="flex flex-col gap-2 border-b border-border bg-slate-50/70 p-3 lg:flex-row lg:items-center lg:justify-between"
+          class="flex flex-col gap-2 border-b border-border bg-slate-50/70 p-3 @min-[54rem]/workspace:flex-row @min-[54rem]/workspace:items-center @min-[54rem]/workspace:justify-between"
         >
-          <div class="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+          <div class="flex min-w-0 flex-1 flex-col gap-2 @min-[40rem]/workspace:flex-row @min-[40rem]/workspace:items-center">
             <UiNativeSelect v-model="imageScope" aria-label="镜像范围" class="h-9 w-auto">
               <option value="running">运行中容器引用</option>
               <option value="repository">按仓库查询</option>
               <option value="all">全部镜像</option>
             </UiNativeSelect>
-            <div class="relative w-full sm:max-w-xs">
+            <div class="relative w-full @min-[40rem]/workspace:max-w-xs">
               <AppIcon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <UiInput
                 type="text"
@@ -441,7 +441,7 @@
             </div>
             <Button v-if="imageScope === 'repository'" size="sm" @click="filterImages" :disabled="!imageSearch.trim()">查询</Button>
             <UiNativeSelect
-              class="h-9 w-full rounded-md border border-border bg-background px-3 py-1 text-sm text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+              class="h-9 w-full rounded-md border border-border bg-background px-3 py-1 text-sm text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 @min-[40rem]/workspace:w-auto"
               v-model="imageTagFilter"
             >
               <option value="">全部标签</option>
@@ -494,30 +494,30 @@
           {{ imageSearch || imageTagFilter ?"未找到匹配的镜像" :"暂无镜像" }}
         </div>
 
-        <Table v-else min-width-class="min-w-[48rem]">
+        <Table v-else stacked min-width-class="table-fixed [overflow-wrap:anywhere]">
           <TableHeader>
             <TableRow>
               <TableHead>镜像名称</TableHead>
               <TableHead>标签</TableHead>
-              <TableHead>镜像 ID</TableHead>
-              <TableHead>大小</TableHead>
-              <TableHead>创建时间</TableHead>
-              <TableHead class="text-end">操作</TableHead>
+              <TableHead class="w-32">镜像 ID</TableHead>
+              <TableHead class="w-28">大小</TableHead>
+              <TableHead class="w-44">创建时间</TableHead>
+              <TableHead class="w-24 text-end">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             <TableRow v-for="img in images" :key="JSON.stringify([img.id, img.repository, img.tag])">
-              <TableCell>
+              <TableCell data-label="镜像名称">
                 <code class="text-sm text-foreground">{{ img.repository ||"&lt;none&gt;" }}</code>
               </TableCell>
-              <TableCell>
+              <TableCell data-label="标签">
                 <Badge variant="info">{{ img.tag ||"&lt;none&gt;" }}</Badge>
               </TableCell>
-              <TableCell>
+              <TableCell data-label="镜像 ID">
                 <code class="text-xs text-muted-foreground">{{ img.id ? img.id.substring(7, 19) :"-" }}</code>
               </TableCell>
-              <TableCell class="whitespace-nowrap text-sm text-muted-foreground">{{ img.size == null ? "—" : formatBytes(img.size) }}</TableCell>
-              <TableCell class="whitespace-nowrap text-sm text-muted-foreground">{{ img.created ? formatTime(img.created) : "—" }}</TableCell>
+              <TableCell data-label="大小" class="whitespace-nowrap text-sm text-muted-foreground">{{ img.size == null ? "—" : formatBytes(img.size) }}</TableCell>
+              <TableCell data-label="创建时间" class="text-xs text-muted-foreground">{{ img.created ? formatTime(img.created) : "—" }}</TableCell>
               <TableCell class="text-end">
                 <span v-if="imageScope === 'running'" class="text-xs text-muted-foreground">使用中</span>
                 <Button v-else :disabled="imageStale || loadingImages" variant="outline" size="sm" class="text-red-700" @click="deleteImage(img)" title="删除镜像">

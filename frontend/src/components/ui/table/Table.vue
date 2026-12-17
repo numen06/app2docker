@@ -1,6 +1,6 @@
 <template>
   <div
-    :class="{ 'responsive-list': responsive }"
+    :class="{ 'responsive-list': responsive || stacked, 'stacked-list': stacked }"
     class="panel w-full max-w-full overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]"
   >
     <table :class="['w-full caption-bottom text-sm tabular-nums', minWidthClass]">
@@ -12,6 +12,7 @@
 <script setup>
 defineProps({
   responsive: Boolean,
+  stacked: Boolean,
   /** Tailwind min-width class, e.g. min-w-[48rem] for wide tables */
   minWidthClass: { type: String, default:"min-w-[36rem]" },
 });
@@ -39,5 +40,28 @@ defineProps({
     background: hsl(var(--card));
   }
   .responsive-list :deep(td) { padding: 0; min-width: 0; }
+  .stacked-list :deep(tbody tr) {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: .5rem;
+  }
+  .stacked-list :deep(td[data-label]) {
+    position: relative;
+    padding-inline-start: 4.5rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .stacked-list :deep(td[data-label]::before) {
+    content: attr(data-label);
+    position: absolute;
+    inset-inline-start: 0;
+    color: hsl(var(--muted-foreground));
+    font-size: .75rem;
+    line-height: 1.25rem;
+  }
+  .stacked-list :deep(td:last-child) {
+    padding-top: .625rem;
+    border-top: 1px solid hsl(var(--border));
+  }
 }
 </style>
