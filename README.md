@@ -4,7 +4,7 @@
 
 <h1 align="center">App2Docker</h1>
 
-<p align="center"><strong>自托管 CI/CD 平台，把每一次代码提交变成可追溯的镜像或文件制品。</strong></p>
+<p align="center"><strong>自托管 CI/CD 平台，从代码提交到制品归档、应用部署，全程可追溯。</strong></p>
 
 <p align="center">
   <a href="#快速开始">快速开始</a> ·
@@ -14,7 +14,7 @@
   <a href="LICENSE">MIT License</a>
 </p>
 
-<img src="docs/delivery.svg" width="100%" alt="Git 提交进入构建任务。镜像可推送至仓库并按需部署，文件制品可下载并核验 SHA-256。">
+<img src="docs/delivery.svg" width="100%" alt="从 Git 提交触发构建。容器镜像可推送仓库、部署到目标主机并检查服务健康状态。文件制品可独立下载并校验 SHA-256。">
 
 App2Docker 运行在你自己的 Docker 主机上。团队可以在工作台配置构建，也可以在仓库里维护 YAML。排查问题时，从一次构建记录就能找到对应的提交、执行日志和产物。重试会留下独立记录。
 

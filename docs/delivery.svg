@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="320" viewBox="0 0 1120 320" role="img" aria-labelledby="title desc">
   <title id="title">App2Docker 交付流程</title>
-  <desc id="desc">通过 Git 提交追踪构建任务。容器镜像可按需推送、部署，文件制品可下载和验证摘要。</desc>
+  <desc id="desc">Git 提交触发构建。容器镜像可推送仓库并按需部署到目标主机，随后检查服务健康状态。文件制品独立归档，供下载和摘要校验。</desc>
   <defs>
     <linearGradient id="base" x2="1" y2=".32">
       <stop stop-color="#0b1531"/><stop offset=".5" stop-color="#102550"/><stop offset="1" stop-color="#091933"/>
@@ -17,47 +17,55 @@
   <use href="#canvas" fill="url(#base)"/>
   <use href="#canvas" fill="url(#grid)"/>
   <g fill="none" stroke-width="3">
-    <path d="M276 160H381M625 160h38q27 0 27-27v-21q0-26 26-26h35" stroke="#76a7ff"/>
-    <path d="M625 160h38q27 0 27 27v21q0 26 26 26h35" stroke="#52ddcf"/>
-    <use href="#arrow" x="378" y="160" stroke="#76a7ff"/>
-    <use href="#arrow" x="748" y="86" stroke="#76a7ff"/>
-    <use href="#arrow" x="748" y="234" stroke="#52ddcf"/>
+    <path d="M228 160H280M486 160h17q25 0 25-25v-24q0-25 25-25h15M780 86h55" stroke="#76a7ff"/>
+    <path d="M486 160h17q25 0 25 25v24q0 25 25 25h15" stroke="#52ddcf"/>
+    <use href="#arrow" x="279" y="160" stroke="#76a7ff"/>
+    <use href="#arrow" x="567" y="86" stroke="#76a7ff"/>
+    <use href="#arrow" x="834" y="86" stroke="#76a7ff"/>
+    <use href="#arrow" x="567" y="234" stroke="#52ddcf"/>
   </g>
-  <circle cx="327" cy="160" r="6" stroke="#12214b" stroke-width="4" fill="#abcdff"/>
   <g stroke-width="1.5">
-    <rect x="40" y="96" width="236" height="128" rx="16" fill="#13274b" stroke="#3c5d90"/>
-    <rect x="372" y="88" width="261" height="144" rx="22" fill="#397afa" fill-opacity=".16"/>
-    <rect x="380" y="96" width="245" height="128" rx="16" fill="url(#focus)" stroke="#689fff"/>
-    <rect x="753" y="27" width="327" height="118" rx="16" fill="#12274e" stroke="#3e639a"/>
-    <rect x="753" y="175" width="327" height="118" rx="16" fill="#0d2d44" stroke="#297480"/>
+    <rect x="30" y="99" width="198" height="122" rx="16" fill="#13274b" stroke="#3c5d90"/>
+    <rect x="274" y="91" width="220" height="138" rx="22" fill="#397afa" fill-opacity=".16"/>
+    <rect x="282" y="99" width="204" height="122" rx="16" fill="url(#focus)" stroke="#689fff"/>
+    <rect x="570" y="27" width="210" height="118" rx="16" fill="#12274e" stroke="#3e639a"/>
+    <rect x="837" y="27" width="253" height="118" rx="16" fill="#1b254e" stroke="#777fc7"/>
+    <rect x="570" y="175" width="520" height="118" rx="16" fill="#0d2d44" stroke="#297480"/>
   </g>
   <g fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
-    <g transform="translate(70 136)" stroke="#91baff">
+    <g transform="translate(49 140) scale(.84)" stroke="#91baff">
       <circle cx="7" cy="7" r="6"/><circle cx="7" cy="41" r="6"/><circle cx="39" cy="7" r="6"/>
       <path d="M7 13v22m32-22c0 13-14 22-26 24"/>
     </g>
-    <g transform="translate(409 139)" stroke="#fff">
+    <g transform="translate(302 142) scale(.86)" stroke="#fff">
       <rect width="47" height="42" rx="7"/><path d="m10 12 9 9-9 9m14 0h12"/>
     </g>
-    <g transform="translate(782 61)" stroke="#88b6ff">
+    <g transform="translate(591 64) scale(.9)" stroke="#88b6ff">
       <path d="m23 0 22 12v26L23 50 1 38V12Zm0 50V25L1 12m22 13 22-13M12 6l22 12"/>
     </g>
-    <g transform="translate(782 211)" stroke="#65e8d0">
+    <g transform="translate(857 66)" stroke="#b5baff">
+      <rect width="43" height="16" rx="4"/><rect y="24" width="43" height="16" rx="4"/>
+      <path d="M8 8h2M8 32h2"/>
+    </g>
+    <g transform="translate(591 214) scale(.9)" stroke="#65e8d0">
       <path d="M0 11h46v30a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4ZM0 11V1h46v10M16 21h14"/>
     </g>
+    <path d="M780 205v58" stroke="#297480" stroke-width="1.5"/>
   </g>
   <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
-    <g font-size="28" font-weight="650" fill="#fff">
-      <text x="139" y="154">Git 提交</text>
-      <text x="478" y="154">构建任务</text>
-      <text x="852" y="80">容器镜像</text>
-      <text x="852" y="228">文件制品</text>
+    <g font-size="27" font-weight="650" fill="#fff">
+      <text x="105" y="154">Git 提交</text>
+      <text x="358" y="154">构建任务</text>
+      <text x="650" y="80">容器镜像</text>
+      <text x="917" y="80">应用部署</text>
+      <text x="650" y="243">文件制品</text>
     </g>
-    <g font-size="20">
-      <text x="139" y="187" fill="#bbd2fc">分支与 SHA</text>
-      <text x="478" y="187" fill="#e1edff">步骤与日志</text>
-      <text x="852" y="113" fill="#bbd2fc">推送仓库 · 按需部署</text>
-      <text x="852" y="261" fill="#a2ecdf">下载 · SHA-256 校验</text>
+    <g font-size="19">
+      <text x="105" y="187" fill="#bbd2fc">分支与 SHA</text>
+      <text x="358" y="187" fill="#e1edff">步骤与日志</text>
+      <text x="650" y="113" fill="#bbd2fc">按需推送仓库</text>
+      <text x="917" y="113" fill="#c9ccff">主机 · 健康检查</text>
+      <text x="808" y="241" fill="#a2ecdf" font-size="21">归档下载 · SHA-256 校验</text>
     </g>
   </g>
 </svg>
