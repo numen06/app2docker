@@ -83,3 +83,18 @@ assert.equal(label('failure'),'失败');
 assert.equal(run.nodes.at(-1).data.link,'/app/tasks/deploy/job');
 assert.equal(elapsed(null),'');
 console.log('Pipeline graph · run evidence, nine jobs, mobile merge, firmware, log links and targets passed');
+const {expandOutputs} = await import('../src/utils/pipelineArtifacts.js');
+const names = ['SHA256SUMS','build.txt','linux-arm','rescue/linux-arm/feige-supervisor',
+  ...['runit-shim','runsvdir','runsv','sv'].map(n=>'rescue/linux-arm/runit/bin/'+n)];
+const files = Object.fromEntries(names.map(name=>[name,{size:2048,sha256:'a'.repeat(64)}]));
+const gateway = pipelineGraph(form,{options,run:{project:'feige-gateway',task_id:'g',artifacts:[{id:'bundle',files}]}});
+assert.equal(gateway.nodes[2].data.caption,'8 个文件');
+const expanded = expandOutputs(gateway);
+assert.equal(links(expanded,'outputs').length,7);
+assert.equal(expanded.nodes[3].data.summary,'网关主程序 · 2.0 KiB');
+assert.equal(expanded.nodes[5].data.shortTitle,'runit-shim');
+assert.equal(expanded.nodes.at(-1).data.fields.length,3);
+assert.equal(gateway.nodes.length,3);
+assert.ok(links(expandOutputs(evidence),'outputs').includes('release-0'));
+assert.equal(expandOutputs({...gateway,outputs:[...gateway.outputs,...gateway.outputs]}).nodes.length,17);
+console.log('Multi-output archives · 6 programs, 2 metadata files and independent release edges passed');

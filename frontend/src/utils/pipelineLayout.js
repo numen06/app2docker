@@ -1,7 +1,7 @@
 import { graphlib, layout } from '@dagrejs/dagre'
 
 const phases = {
-  trigger: '触发', build: '编译构建', artifact: '产物', hook: '回调',
+  trigger: '触发', build: '编译构建', artifact: '产物', entry: '产物明细', hook: '回调',
   deploy: '部署', host: '目标主机', publish: '发布', downstream: '下游',
 }
 

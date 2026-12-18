@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { onKeyStroke, useResizeObserver } from "@vueuse/core";
 import { VueFlow, Handle, MarkerType } from "@vue-flow/core";
 import { Background } from "@vue-flow/background";
+import { expandOutputs } from "@/utils/pipelineArtifacts";
 import { pipelineLayout } from "@/utils/pipelineLayout";
 import { GitBranch, Hammer, Package, UploadCloud, Webhook, Server, Layers, Workflow,
   Timer, Mail, ShieldCheck, Minus, Plus, Scan, Maximize2, Minimize2, ArrowUpRight } from "lucide-vue-next";
@@ -12,7 +13,7 @@ import { elapsed, label, tone } from "@/utils/pipelineGraph";
 
 const props = defineProps({ graph: { type: Object, required: true } });
 const icons = { trigger: GitBranch, build: Hammer, artifact: Package, publish: UploadCloud,
-  sign: ShieldCheck, notify: Mail, hook: Webhook, deploy: Layers, host: Server, downstream: Workflow };
+  entry: Package, sign: ShieldCheck, notify: Mail, hook: Webhook, deploy: Layers, host: Server, downstream: Workflow };
 const canvas = ref(null), api = shallowRef(null);
 const width = ref(0), height = ref(0);
 // The layout also controls canvas height. Never resize inside an observer delivery.
@@ -30,12 +31,17 @@ onKeyStroke("Escape", () => { isFullscreen.value = false; });
 const selected = ref("");
 const zoom = ref(null);
 const vertical = computed(() => width.value < 710);
-const active = computed(() => props.graph.nodes.find(n => n.id === selected.value)?.data);
+const showOutputs = ref(null);
+const canExpand = computed(() => props.graph.outputs?.length > 1);
+const expanded = computed(() => canExpand.value && (showOutputs.value ??
+  (props.graph.nodes.length === 3 && props.graph.outputs.length <= 10)));
+const visibleGraph = computed(() => expanded.value ? expandOutputs(props.graph) : props.graph);
+const active = computed(() => visibleGraph.value.nodes.find(n => n.id === selected.value)?.data);
 const hasPreview = computed(() => props.graph.edges.some(e => e.preview));
 const drawing = computed(() => {
-  const box = pipelineLayout(props.graph, vertical.value);
-  const states = new Map(props.graph.nodes.map(n => [n.id, n.data.status]));
-  const edges = props.graph.edges.map(({id, source, target, preview}) => {
+  const box = pipelineLayout(visibleGraph.value, vertical.value);
+  const states = new Map(visibleGraph.value.nodes.map(n => [n.id, n.data.status]));
+  const edges = visibleGraph.value.edges.map(({id, source, target, preview}) => {
     const status = states.get(target);
     const color = preview ? "#c6851e" : ["failed", "failure"].includes(status) ? "#e05454"
       : ["completed", "success"].includes(status) ? "#19a57c" : "#7393c2";
@@ -53,7 +59,7 @@ const viewport = computed(() => {
   return { x: (width.value - scale * box.width) / 2, y: (height.value - scale * box.height) / 2, zoom:scale };
 });
 
-watch(() => props.graph.nodes, nodes => {
+watch(() => visibleGraph.value.nodes, nodes => {
   if (!nodes.some(n => n.id === selected.value)) {
     selected.value = (nodes.find(n => ["failed","failure"].includes(n.data.status)) ||
       nodes.find(n => n.data.parallel) ||
@@ -77,9 +83,11 @@ watch(viewport, fit, { flush:"post" });
   <div class="pipeline-graph overflow-hidden rounded-xl border bg-card text-sm" :class="{expanded:isFullscreen}">
     <div class="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
       <div class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-        <span class="font-semibold text-foreground">{{ graph.nodes.length }} 个节点</span>
+        <span class="font-semibold text-foreground">{{ visibleGraph.nodes.length }} 个节点</span>
         <span v-if="graph.imported">导入预览<span v-if="graph.nodes.some(n=>n.data.parallel)"> · 同阶段作业并列展示</span></span>
         <span v-if="elapsed(graph.duration)" class="inline-flex items-center gap-1"><Timer class="size-3.5"/>构建任务 {{ elapsed(graph.duration) }}</span>
+        <Button v-if="canExpand" size="compact" variant="link" class="text-xs" :aria-expanded="expanded"
+          @click="showOutputs = !expanded"><Package/>{{ expanded ? '收起产物' : '展开产物' }}</Button>
         <span v-if="hasPreview" class="inline-flex items-center gap-1.5"><i class="w-6 border-t-2 border-dashed border-amber-500"/>仅预演</span>
       </div>
       <div class="flex items-center gap-1" role="group" aria-label="画布工具">
@@ -119,7 +127,7 @@ watch(viewport, fit, { flush:"post" });
               <span class="node-icon shrink-0"><component :is="icons[data.kind]"/></span>
               <span v-if="data.parallel" class="min-w-0 flex-1">
                 <strong class="block truncate text-sm font-semibold [direction:rtl]"><bdi>{{ data.shortTitle }}</bdi></strong>
-                <span class="block text-xs text-muted-foreground">{{ data.summary }}</span>
+                <span class="block truncate text-xs text-muted-foreground">{{ data.summary }}</span>
               </span>
               <template v-else>
                 <span class="min-w-0 truncate text-xs text-muted-foreground">{{ data.section }}</span>
@@ -189,7 +197,7 @@ watch(viewport, fit, { flush:"post" });
 .flow-step:hover, .flow-step[aria-pressed=true] { background:hsl(var(--card)); border-color:#548bf6; box-shadow:0 0 0 3px #2563eb1c; }
 .node-icon { display:grid; place-items:center; width:26px; height:26px; border-radius:7px; color:#2563eb; background:#dbeafe; }
 [data-kind=notify] .node-icon,[data-kind=trigger] .node-icon,[data-kind=hook] .node-icon { color:#7c3aed; background:#ede9fe; }
-[data-kind=sign] .node-icon,[data-kind=artifact] .node-icon { color:#b45309; background:#fef3c7; }
+[data-kind=entry] .node-icon,[data-kind=sign] .node-icon,[data-kind=artifact] .node-icon { color:#b45309; background:#fef3c7; }
 [data-kind=publish] .node-icon,[data-kind=deploy] .node-icon,[data-kind=host] .node-icon { color:#047857; background:#d1fae5; }
 .flow-step:is([data-status=failed],[data-status=failure]) { border-color:#e05454; }
 .graph-canvas :deep(.vue-flow__node-lane) { z-index:-1 !important; pointer-events:none !important; }

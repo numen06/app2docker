@@ -1,3 +1,4 @@
+import { outputBranches } from './pipelineArtifacts.js'
 import { fileModes, isFileCI } from './fileCI.js'
 import { groups, stages } from './pipelineFlow.js'
 
@@ -153,7 +154,7 @@ export function pipelineGraph(form, info) {
         action: run ? '查看部署日志' : '查看部署配置' })
     targets(deploy, items, false, deployLog)
   }
-  return { nodes, edges, duration: run?.duration_ms }
+  return { nodes, edges, duration: run?.duration_ms, outputs: outputBranches(run, project) }
 }
 
 // These are display categories only. Imported metadata has stage order but no job dependencies.
