@@ -56,12 +56,17 @@
           if (loading) loading.style.display = 'none';
         }, 100);
       });
-      window.addEventListener('error', (e) => {
-        console.error('页面错误:', e.error);
-        document.body.innerHTML =
-          '<div style="padding: 2rem; text-align: center;"><h3>应用加载失败</h3><p>请查看控制台获取详细错误信息</p><pre style="text-align: left; background: #f8f9fa; padding: 1rem; border-radius: 0.5rem;">' +
-          (e.error || e.message || '') +
-          '</pre></div>';
+      window.addEventListener('error', (event) => {
+        // Only report startup failures here. Runtime errors belong to the mounted app.
+        const root = document.getElementById('app');
+        if (!root || root.hasAttribute('data-v-app') || !event.error) return;
+        const loading = document.getElementById('app-loading');
+        if (loading) loading.style.display = 'none';
+        const message = document.createElement('p');
+        message.setAttribute('role', 'alert');
+        message.style.cssText = 'padding:2rem;text-align:center';
+        message.textContent = '应用加载失败，请刷新页面重试。';
+        root.replaceChildren(message);
       });
     </script>
   </body>
