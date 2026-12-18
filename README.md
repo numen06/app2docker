@@ -1,212 +1,120 @@
-# App2Docker
+<p align="center">
+  <img src="frontend/public/landing/app2docker.svg" width="80" height="80" alt="App2Docker">
+</p>
 
-**团队级 Docker 镜像构建与交付平台** — 从代码到镜像、从构建到部署，在同一工作台完成。
+<h1 align="center">App2Docker</h1>
 
-支持 Java（JAR）、Node.js、Python、Go、静态网站等多种应用类型；提供 Web 可视化操作，模板复用，无需从零手写 Dockerfile。
+<p align="center"><strong>自托管 CI/CD 平台，把每一次代码提交变成可追溯的镜像或文件制品。</strong></p>
 
-## 界面大图
+<p align="center">
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#第一个工作流">工作流示例</a> ·
+  <a href="#使用指南">使用指南</a> ·
+  <a href="release-notes/3.2.1.md">v3.2.1 发行说明</a> ·
+  <a href="LICENSE">MIT License</a>
+</p>
 
-### 工作台总览
+<img src="docs/delivery.svg" width="100%" alt="Git 提交进入构建任务。镜像可推送至仓库并按需部署，文件制品可下载并核验 SHA-256。">
 
-<img src="docs/dashboard.webp" alt="App2Docker 管理后台仪表盘" width="100%">
+App2Docker 运行在你自己的 Docker 主机上。团队可以在工作台配置构建，也可以在仓库里维护 YAML。排查问题时，从一次构建记录就能找到对应的提交、执行日志和产物。重试会留下独立记录。
 
-### 流水线与构建
+## 选择交付方式
 
-<img src="docs/pipeline.webp" alt="App2Docker 流水线与构建任务" width="100%">
+| 你想交付什么 | 从哪里开始 | 如何验收 |
+| --- | --- | --- |
+| 容器服务 | 在「镜像构建」选择内置模板或项目 Dockerfile | 查看构建日志与镜像标签。开启推送后，在目标仓库核对版本 |
+| Vue 静态站点、Java JAR、Python 程序包、Go 或 Rust 二进制 | 在「流水线」配置文件工作流，用项目工具链编译 | 在历史构建中下载制品，核对提交 SHA 和文件摘要 |
+| Android APK、ESP32 固件、BIN 或 ZIP | 使用对应预设或预装工具链的执行器，指定归档路径 | 核验签名或文件完整性。应用分发和设备 OTA 另行配置 |
+| 已构建的镜像 | 在「部署管理」选择目标主机、镜像和运行方式 | 在部署任务详情核对执行配置、容器状态和健康检查 |
 
-### 部署联动
-
-<img src="docs/deploy.webp" alt="App2Docker 部署任务列表" width="100%">
-
-### 团队协作
-
-<img src="docs/team.webp" alt="App2Docker 团队成员管理" width="100%">
-
-## 能做什么
-
-App2Docker 把镜像构建、仓库推送、流水线触发、主机部署和团队权限放在同一个 Web 工作台里。你可以从 Git 或上传文件开始，按向导选择项目类型和 Dockerfile 模板，实时查看构建日志；也可以把配置保存为流水线，通过 Webhook、分支规则或 Cron 定时任务自动触发。
-
-部署侧支持 Agent、SSH、Portainer 等目标连接方式，构建、导出、部署任务统一进入任务中心，便于追踪状态、重试失败任务和审计操作记录。团队功能支持成员邀请、角色权限和资源共享，适合多人协作维护同一批镜像与部署流程。
-
-| 场景 | 能力 |
-| --- | --- |
-| 快速构建 | Java、Node.js、Python、Go、静态网站等应用类型，模板化生成 Dockerfile |
-| 流水线 | GitHub / GitLab / Gitee Webhook、分支映射、Cron 定时构建、构建历史 |
-| 镜像交付 | 多仓库配置、登录测试、推送、导出、迁移 |
-| 部署管理 | Agent / SSH / Portainer 目标主机，docker run / docker compose 部署模式 |
-| 团队权限 | 团队、成员邀请、角色、菜单权限、资源级协作 |
+只需一次构建时，可以直接上传文件。需要重复构建时，将 Git 数据源、分支和构建参数保存为流水线，再接入 Webhook。镜像流水线也支持 Cron 定时触发。
 
 ## 快速开始
 
-### Docker 一键运行（推荐）
+准备一台装有 Git 和 Docker 的 Linux 主机。下面从固定版本源码构建，首次启动只监听本机端口。
 
-```bash
-docker run -d \
-  --name app2docker \
-  -p 8000:8000 \
-  -v $(pwd)/data:/app/data \
+> **主机权限**　挂载 Docker 套接字会让 App2Docker 获得控制宿主机容器的权限。请使用受信任的专用主机，限制管理入口，不要把套接字交给仓库脚本。
+
+### 1. 构建并启动
+
+```sh
+git clone --branch v3.2.1 --depth 1 https://gitee.com/numen06/app2docker.git
+cd app2docker
+docker build -t local/app2docker:3.2.1 .
+
+docker volume create app2docker-data
+docker run -d --name app2docker --restart unless-stopped \
+  -p 127.0.0.1:8000:8000 \
+  -v app2docker-data:/app/data \
   -v /var/run/docker.sock:/var/run/docker.sock \
-  registry.cn-shanghai.aliyuncs.com/51jbm/app2docker:latest
+  local/app2docker:3.2.1
 ```
 
-- 访问：**http://localhost:8000**
-- 默认账号：`admin` / `admin`（首次登录后请立即修改密码）
+### 2. 检查服务
 
-### 数据目录
-
-务必挂载 `data/`，否则配置、模板与导出文件会丢失：
-
-```bash
--v $(pwd)/data:/app/data
+```sh
+curl -fsS http://127.0.0.1:8000/health
+curl -fsS http://127.0.0.1:8000/api/public/version
 ```
 
-目录包含：`config.yml`、`templates/`、`uploads/`、`exports/` 等。
+健康状态应为 `healthy`，版本应为 `3.2.1`。打开 [本机工作台](http://127.0.0.1:8000/)，全新数据卷的初始账号和密码均为 `admin`。**首次登录后立即修改密码**，再配置 HTTPS 和团队访问。已有数据卷沿用原账号。
 
-## 核心能力
+### 3. 跑通第一次构建
 
-### 镜像构建
+1. 在「数据源」添加测试仓库，确认能列出目标分支。
+2. 进入「镜像构建」，选择仓库和 Dockerfile，填写镜像名与标签。首次验证保持推送关闭。
+3. 在「任务管理」打开构建详情，检查日志和输出。需要自动化时，再[创建流水线](frontend/src/help/articles/pipeline.md)。
 
-分步向导完成一次构建：
+已有实例升级前，请保留数据卷及匹配的 `secret_key.txt`。先用独立数据副本验证，避免两个版本同时写入同一数据卷。详见[安装、升级与回滚](frontend/src/help/articles/install.md)。
 
-1. 选择数据源（文件上传或 Git 数据源）
-2. 确认分支（Git 源）
-3. 选择项目类型与 Dockerfile 模板
-4. 选择服务（支持 Java 等多服务构建）
-5. 可选挂载资源包
-6. 填写镜像名称与标签，实时查看构建日志
+## 第一个工作流
 
-### 流水线（CI/CD）
+下面的示例把仓库中的 `README.md` 归档为可下载的 `docs` 制品。它不需要语言工具链，也不会推送镜像或部署服务。
 
-- Webhook 触发：GitHub、GitLab、Gitee
-- 分支策略与分支→标签映射（如 `main` → `latest`）
-- Cron 定时构建
-- 构建历史与日志追溯
-- **复制流水线**：一键复制配置生成新流水线（含新 Webhook；构建后回调需重新配置）
+先按[执行环境配置](frontend/src/help/articles/workflow.md)授权测试仓库，并将 `ubuntu-latest` 映射到本地执行器镜像。文件工作流在断网容器中执行，请预装编译工具和依赖。将以下内容保存到测试仓库的 `.github/workflows/build.yml`。
 
-详细配置见 [流水线使用指南](docs/pipeline-guide.md)。
+```yaml
+name: package-docs
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
 
-需要从终端、CI 或 AI 编码助手触发构建时，参见 [CLI 与 AI 集成指南](docs/cli-guide.md)。
-
-### 镜像导出与仓库
-
-- 单镜像 / Docker Compose 批量导出，支持 Gzip
-- 多仓库配置、登录测试、构建后自动推送
-
-### 镜像迁移
-
-- 在已配置的源/目标仓库之间同步镜像（拉取 → 打标签 → 推送）
-- 支持镜像路径、标签与镜像前缀（默认可取自仓库配置）
-- 手动执行或 Cron 定时迁移；任务可复制，便于多环境复用同一规则
-
-### 部署与主机
-
-- 统一任务管理：构建、导出、部署任务同一入口
-- 目标连接：Agent、SSH、Portainer
-- 部署模式：`docker_run`、`docker_compose`（按主机能力自动限制 Compose 模式）
-- 实时日志、状态流转、失败重试
-
-### 团队与权限
-
-- 团队、成员邀请（支持邀请链接续期与过期处理）、角色与菜单级权限
-- 模板、流水线、数据源等资源团队内共享
-- 团队所有者转让与团队删除（需满足成员与资源约束）
-
-## 典型使用流程
-
-### 快速构建镜像
-
-1. 登录 → 进入 **镜像构建**
-2. 按向导选择数据源、类型、模板与服务
-3. 填写镜像名与标签 → **开始构建**
-4. 在 **任务管理** 查看日志与结果
-
-### 配置流水线
-
-1. 进入 **流水线** → **新建流水线**（名称、Git 源、单/多服务）
-2. 在配置页完善 Dockerfile、镜像、Webhook、资源包等
-3. 复制 Webhook URL，在 Git 平台配置 Push 事件
-4. 推送代码后自动触发，在任务管理中查看构建
-
-### 部署到目标主机
-
-1. **主机管理** 中新增连接（Agent / SSH / Portainer），**测试连接**
-2. **部署管理** 中新建部署配置（镜像、`docker_run` 或 `docker_compose`）
-3. 选择目标主机执行，在任务管理跟踪状态与日志
-
-#### Rust 主机客户端
-
-内置和独立客户端共用 `agent/` 下的 Rust 程序。独立镜像包含 Docker CLI 与 Compose，不依赖 Python。目标主机须先构建或离线导入镜像，再使用主机管理页生成的参数。默认只允许状态检查，业务发布关闭。
-
-```bash
-docker build -f agent.Dockerfile -t local/app2docker-agent:3.3.1 .
-docker run -d --name app2docker-agent --restart=unless-stopped \
-  --env-file /etc/app2docker/agent.env \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  local/app2docker-agent:3.3.1
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare documentation
+        run: mkdir -p out && cp README.md out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docs
+          path: out
 ```
 
-连接配置、验收和迁移步骤见 [主机客户端](docs/rust-agent.md)。
+在「流水线」选择 **GitHub Actions · 核心语法**，指定 `main` 分支和工作流路径。预览后手动运行，在「历史构建」打开本次记录，核对提交 SHA，找到 `docs` 并点击「校验完整性」。
 
-### 部署执行链路
+### 兼容范围
 
-```mermaid
-flowchart LR
-  User[用户] --> DeployUI[部署界面]
-  DeployUI --> DeployApi["/deploy-tasks"]
-  DeployApi --> TaskMgr[统一任务管理]
-  TaskMgr --> Engine[部署编排]
+- **GitHub Actions** 支持 `push`、`workflow_dispatch`、`jobs`、`needs`、`steps`、`run`、`env` 和部分条件表达式。内置动作包括 `checkout@v4`、`upload-artifact@v4`、`download-artifact@v4`。不执行任意第三方 Action。
+- **GitHub、Gitee、GitLab、云效 Codeup** 可通过 [Git 事件与 Webhook](frontend/src/help/articles/git-ci.md) 接入。若原平台也在运行同一份工作流，切换前先确认由哪一端负责发布。
+- **云效 Flow** 支持只读导入和核对原有作业、步骤与上游依赖。导入记录保持禁用。需要执行时，先转换构建步骤、授权凭证并独立验证制品。
 
-  Engine --> Agent[Agent]
-  Engine --> SSH[SSH]
-  Engine --> Portainer[Portainer]
+## 使用指南
 
-  Agent --> Host[目标主机]
-  SSH --> Host
-  Portainer --> Host
-  Host --> Logs[状态与日志回传]
-  Logs --> TaskMgr
-```
+部署后访问 [技术支持](http://127.0.0.1:8000/support)，可按模块或关键词搜索帮助。也可以直接阅读仓库中的指南。
 
-## 配置说明
-
-右上角 **设置** → **Docker 配置**：
-
-| 项 | 说明 |
+| 主题 | 文档 |
 | --- | --- |
-| Registry 地址 | `docker.io` 或私有仓库 |
-| 镜像前缀 | 自动拼接到镜像名 |
-| 账号 / 密码 | 仓库认证 |
-| 测试登录 | 验证凭据是否有效 |
+| 构建与打包 | [模板](frontend/src/help/articles/template.md) · [各语言打包示例](frontend/src/help/articles/packaging.md) · [已验证范围](frontend/src/help/articles/validation.md) |
+| 自动化 | [工作流语法](frontend/src/help/articles/workflow.md) · [流水线凭证](frontend/src/help/articles/credentials.md) · [CLI 与 AI 助手](docs/cli-guide.md) |
+| 制品与镜像 | [校验和下载](frontend/src/help/articles/artifacts.md) · [镜像仓库](frontend/src/help/articles/registry.md) · [批量导出](frontend/src/help/articles/export.md) · [跨仓库迁移](frontend/src/help/articles/image-migration.md) |
+| 主机与部署 | [Rust Agent、SSH 与 Portainer](frontend/src/help/articles/host.md) · [独立 Agent 安装](docs/rust-agent.md) · [容器与 Compose 部署](frontend/src/help/articles/deploy.md) |
+| 团队与运维 | [团队权限](docs/team-permissions.md) · [操作日志](frontend/src/help/articles/logs.md) · [故障排查](frontend/src/help/articles/troubleshooting.md) |
 
-## 安全建议
+## 参与贡献
 
-1. 首次使用必须修改管理员密码
-2. 为 Docker 仓库配置认证，避免匿名推送/拉取失败
-3. 生产环境建议：HTTPS（Nginx 反代）、限制访问 IP、定期备份 `data/`
+欢迎通过 [Issues](https://gitee.com/numen06/app2docker/issues) 报告问题或提交改进建议。请附上 App2Docker 版本、Docker 环境、最小复现步骤和脱敏日志。提交代码时，请说明验证方式。修改工作台功能时，也请更新[对应的帮助文章](docs/public-support.md)。
 
-## 常见问题
-
-**构建失败**  
-查看任务日志。常见原因：本机 Docker 未运行、上传格式不符、模板参数错误。
-
-**推送到私有仓库**  
-添加并激活目标仓库 → 镜像名使用完整路径（如 `registry.example.com/myapp`）→ 构建时勾选推送。
-
-**Webhook 未触发**  
-核对 URL、分支策略、流水线是否启用；查看服务端是否收到请求。
-
-**部署连接失败**  
-检查网络、凭据、防火墙；确认执行账号有 Docker 权限；Compose 不可选时查看主机能力检测结果。
-
-**镜像拉取失败**  
-检查仓库地址、认证与标签是否存在。
-
-## 相关文档
-
-- [流水线功能使用指南](docs/pipeline-guide.md)
-- [CLI 与 AI 集成指南](docs/cli-guide.md)
-- [Portainer API 说明](docs/portainer-api.md)
-
-## 开源协议
-
-MIT License — 详见 [LICENSE](LICENSE)
+App2Docker 使用 [MIT 许可证](LICENSE)。
