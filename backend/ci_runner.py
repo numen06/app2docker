@@ -325,6 +325,18 @@ class Worker:
             self.transfers[name] = dest, digest(f)
 
     def download(self, name, path):
+        if name not in self.transfers and re.fullmatch(r"a2d-[0-9a-f]{32}", name):
+            from backend.artifact_library import transfer
+            row, source = transfer(self.cfg, name[4:])
+            folder = safe_path(path)
+            command(self.exec + ["mkdir", "-p", folder])
+            # Do not extract a user-supplied archive or interpolate a filename in shell code.
+            with source.open("rb") as f:
+                command(["docker", "exec", "-i", "-w", "/work", self.name,
+                         "sh", "-ec", 'set -C; cat > "$1"', "receive", folder + "/" + row["name"]],
+                        stdin=f, timeout=600)
+            self.log("已接收传递文件 SHA-256 " + row["sha256"])
+            return
         check(name in self.transfers, "本次运行没有该制品")
         dest, expected = self.transfers[name]
         with dest.open("rb") as f:

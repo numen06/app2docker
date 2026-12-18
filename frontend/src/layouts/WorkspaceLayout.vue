@@ -96,6 +96,11 @@
         <PipelineHistoryPage
           v-if="isPipelineHistoryRoute && hasPermission('menu.pipeline')"
         />
+        <template v-if="activeTab === 'artifacts' && permissionsLoaded">
+          <ArtifactLibrary v-if="hasPermission('menu.pipeline') && teamStore.activeTeamIdForApi"
+            :key="teamStore.activeTeamIdForApi" :team-id="teamStore.activeTeamIdForApi" />
+          <p v-else role="alert">请先选择有流水线访问权限的团队。</p>
+        </template>
         <template v-if="activeTab === 'credentials' && permissionsLoaded">
           <PipelineCredentials v-if="hasPermission('menu.pipeline')" :team-id="teamStore.activeTeamIdForApi" />
           <p v-else role="alert" class="text-sm text-destructive">当前团队没有查看流水线凭证的权限。</p>
@@ -324,6 +329,7 @@ const ImageMigrationPanel = defineAsyncComponent(() => import("@/components/Imag
 const OperationLogs = defineAsyncComponent(() => import("@/components/OperationLogs.vue"));
 import { useInbox } from "@/composables/useInbox";
 const MessageCenter = defineAsyncComponent(() => import("@/pages/MessageCenter.vue"));
+const ArtifactLibrary = defineAsyncComponent(() => import("@/components/ArtifactLibrary.vue"));
 const PipelineCredentials = defineAsyncComponent(() => import("@/components/pipeline/PipelineCredentials.vue"));
 const PipelinePanel = defineAsyncComponent(() => import("@/components/PipelinePanel.vue"));
 const PipelineConfigPage = defineAsyncComponent(() => import("@/pages/PipelineConfigPage.vue"));
@@ -380,6 +386,7 @@ const SIDEBAR_GROUPS = [
         label:"流水线",
         icon:"project-diagram",
       },
+      { id: "artifacts", perm: "menu.pipeline", label: "产物管理", icon: "archive" },
       { id: "credentials", perm: "menu.pipeline", label: "流水线凭证", icon: "key" },
     ],
   },
@@ -466,6 +473,7 @@ const SIDEBAR_GROUPS = [
 
 const PAGE_TITLES = {
   "user-center": "用户中心",
+  artifacts: "产物管理",
   credentials: "流水线凭证",
   messages: "消息中心",
   dashboard:"仪表盘","step-build":"镜像构建",

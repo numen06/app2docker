@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from typing import Dict, Any
 
 from backend.pipeline_credentials import router as pipeline_credentials_router
+from backend.artifact_library import router as artifact_library_router
 from backend.route_definitions import router
 from backend.routes.teams import router as teams_router
 from backend.routes.admin_teams import router as admin_teams_router
@@ -46,6 +47,7 @@ app.include_router(host_operations_router, prefix="/api")
 app.add_api_websocket_route("/api/ws/build-worker", worker_socket)
 app.include_router(router, prefix="/api")
 app.include_router(pipeline_credentials_router, prefix="/api")
+app.include_router(artifact_library_router, prefix="/api")
 app.include_router(teams_router, prefix="/api")
 app.include_router(admin_teams_router, prefix="/api")
 app.include_router(resource_permissions_router, prefix="/api")

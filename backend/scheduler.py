@@ -76,6 +76,8 @@ class PipelineScheduler:
                 if current_time - last_cache_cleanup_check >= cache_cleanup_check_interval:
                     self._check_disk_and_cleanup()
                     last_cache_cleanup_check = current_time
+                    from backend.artifact_library import cleanup
+                    cleanup()
             except Exception as e:
                 print(f"❌ 调度器执行出错: {e}")
                 import traceback
