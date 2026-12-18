@@ -39,3 +39,54 @@ jobs:
 
 ## 支持范围
 使用 `needs` 编排作业，用 `run` 执行命令。内置动作覆盖 checkout、upload-artifact 和 download-artifact 的 v4 版本。用 `env` 引用授权凭证。复杂表达式、任意第三方 Action 和完整托管运行器环境均不在支持范围内，保存前应以工作流预览结果为准。
+
+## 一次编译，多份产物
+
+同一个 job 可以在一次 run 后多次收集产物。示例假设项目已有 scripts/build.sh，编译器和依赖已在执行镜像内准备好。
+
+```yaml
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh scripts/build.sh
+      - uses: actions/upload-artifact@v4
+        with: {name: linux-arm64, path: dist/linux-arm64}
+      - uses: actions/upload-artifact@v4
+        with: {name: windows-amd64, path: dist/windows-amd64.exe}
+  verify:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: linux-arm64, path: check}
+      - run: test -s check/linux-arm64
+```
+
+在「构建与制品」点击「预检」，展开「执行计划」查看作业、依赖和步骤。upload-artifact 在 App2Docker 内收集文件，每个名称独立保存，download-artifact 按名称读取。每次上传指定一个相对路径，可指向文件或目录。构建产物不会自动对外发布。
+
+## 同一个作业需要执行多次时
+
+可在 job 下使用 strategy.matrix.include 列出变量组合，或用多个数组生成笛卡尔积。两种形式分开使用，最多 16 种组合，整个工作流展开后最多 32 个作业。工作流按依赖顺序串行执行。下游的 needs 引用原作业名，等待所有变体结束。为每个变体指定不同的制品名。
+
+```yaml
+strategy:
+  matrix:
+    include:
+      - target: linux-arm64
+      - target: windows-amd64
+steps:
+  - uses: actions/checkout@v4
+  - run: sh scripts/build.sh "${{ matrix.target }}"
+  - uses: actions/upload-artifact@v4
+    with:
+      name: app-${{ matrix.target }}
+      path: dist/${{ matrix.target }}
+```
+
+矩阵变量支持简单的文本替换。暂不支持 exclude、动态矩阵、并发参数和任意外部 Action。

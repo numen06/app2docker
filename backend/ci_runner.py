@@ -134,6 +134,28 @@ def native_script(project, cfg):
         "bash tools/build_apk.sh test", "bash tools/build_apk.sh prod")
 
 
+def native_plan(cfg, snapshot):
+    """Adapt trusted platform configuration to the same job/step IR as repository workflows."""
+    build = snapshot.get("build")
+    if build:
+        check(ci_matrix.fingerprint(build) == snapshot["config_sha256"], "构建配置摘要不匹配")
+        steps = ci_matrix.build_steps(build)
+    else:
+        check(cfg["project_type"] in (APK, GATEWAY), "缺少文件构建配置")
+        script = native_script(cfg["project_type"], cfg)
+        check(hashlib.sha256(script.encode()).hexdigest() == snapshot["config_sha256"], "构建脚本已变更，请重新运行")
+        steps = [
+            dict(name="检出源码", uses="actions/checkout@v4"),
+            dict(name="测试与打包", kind="build", run=script),
+            {"name": "收集预设产物", "uses": "actions/upload-artifact@v4",
+             "with": {"name": "package", "path": "package"}},
+        ]
+    event = "push" if snapshot.get("initial_trigger", cfg.get("trigger_source")) == "webhook" else "workflow_dispatch"
+    job = dict(image=snapshot["image"], needs=[], steps=steps)
+    return dict(jobs={"build": job}, order=["build"], env={}, literal=True, event=event,
+                ref=snapshot["ref"], sha256=snapshot["config_sha256"], parser=1)
+
+
 def prepare(cfg, preview=False):
     """Resolve a trusted ref once. Store only a source tar and non-secret metadata."""
     from backend.database import DB_FILE
@@ -211,6 +233,7 @@ def prepare(cfg, preview=False):
             else:
                 script = native_script(project, cfg)
                 snapshot.update(image=mapping[project], config_sha256=hashlib.sha256(script.encode()).hexdigest())
+            snapshot["plan"] = native_plan(cfg, snapshot)
         if not preview:
             paths = ["backend", "frontend", "Makefile", "VERSION", "scripts", "models", "template"] if project == GATEWAY else []
             if snapshot.get("build"):
@@ -237,6 +260,8 @@ def enqueue(manager, pipeline, request, retry_of=None, actor=None):
     snap = prepare(cfg)
     try:
         if previous:
+            if snap.get("plan") and "plan" not in previous and cfg["project_type"] != ACTIONS:
+                previous = dict(previous, plan=native_plan(cfg, previous))
             check(all(snap.get(k) == previous.get(k) for k in
                       ("builder", "commit", "config_sha256", "source_sha256", "plan", "image", "ref", "repository_flow")),
                   "原任务的源码、配置或执行环境已变化，无法重试")
@@ -259,6 +284,7 @@ class Worker:
     def __init__(self, task, cfg, log, directory):
         self.task, self.cfg, self.log = task, cfg, log
         self.directory, self.transfers = Path(directory), {}
+        self.groups, self.bundle_bytes = {}, 0
         self.trace = Trace(task)
         self.snapshot = cfg["ci"]
         self.base = scope(cfg["team_id"], cfg["pipeline_id"])
@@ -296,6 +322,9 @@ class Worker:
             command(["docker", "exec", "-i", self.name, "tar", "--no-same-owner", "-xf", "-", "-C", "/work"],
                     stdin=src)
 
+        if self.cfg["project_type"] != ACTIONS:
+            self.prepare_files()
+
     def shell(self, args, env=None):
         opts = [v for k, val in (env or {}).items() for v in ("-e", k + "=" + val)]
         limit = "3600" if self.cfg["project_type"] == APK else "1800"
@@ -320,6 +349,15 @@ class Worker:
             check(proc.wait() == 0, f"命令失败，退出码 {proc.returncode}")
 
     def run(self, script, env):
+        build = self.snapshot.get("build")
+        if build:
+            script = build.get("setup", "") + "\n" + script
+            if "outputs" in build:
+                env = dict(env, OUTPUT_DIR=self.folder, BUILD_VERSION=self.version)
+            elif "MATRIX_PLATFORM" in env:
+                env = dict(env, MATRIX_DIR=self.folder, MATRIX_VERSION=self.version)
+        elif self.cfg["project_type"] == APK:
+            return self.shell(["bash", "-ec", script, "qa", str(self.spec["version_code"] - 2000)])
         from backend.pipeline_credentials import secret_script
         payload = secret_script(self.cfg, self.task, script, env)
         if payload is None:
@@ -334,31 +372,87 @@ class Worker:
             proc.communicate(input=payload)
             check(proc.returncode == 0, "凭证步骤失败，已隐藏输出")
 
+    def prepare_files(self):
+        """Resolve paths inside the checked out worker. No caller controls host paths."""
+        build = self.snapshot.get("build")
+        self.spec = dict(self.meta, toolchain={"image": self.snapshot["image"]})
+        if build:
+            self.version = self.meta["commit"][:12]
+            if "version_file" in build:
+                self.version = command(self.exec + ["head", "-c", "130", build["version_file"]]).decode().strip()
+                check(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._+-]{0,126}", self.version), "版本文件无效")
+            self.folder = ci_matrix.path(build["directory"].replace("{version}", self.version))
+            rows = ci_matrix.targets(build)
+            self.spec["outputs" if "outputs" in build else "matrix"] = rows
+            self.groups = {row["platform"]: ci_matrix.filenames([row]) for row in rows}
+        else:
+            self.prepare_preset()
+        self.spec["version"] = self.version
+        self.checksums = {}
+
+    def prepare_preset(self):
+        project = self.cfg["project_type"]
+        if project == APK:
+            formal = prod.production(self.cfg)
+            self.channel = "prod" if formal else "test"
+            code = allocate_code(formal)
+            self.log(f"Android {self.channel} · 临时签名 · versionCode {code}")
+            cert = command(self.exec + ["sh", "-ec", REHEARSAL_KEY]).decode().strip()
+            self.version = command(self.exec + ["awk", '/^version:/ {split($2,v,"+");print v[1]}', "pubspec.yaml"]).decode().strip()
+            self.spec.update(version_code=code, certificate_sha256=cert)
+            self.spec["toolchain"].update(signing="isolated-validation", flutter="3.44.4")
+            self.folder = "build/releases/" + self.channel
+        else:
+            self.version = command(self.exec + ["cat", "VERSION"]).decode().strip()
+            self.spec["toolchain"].update(go=command(self.exec + ["go", "version"]).decode().strip(),
+                                          node=command(self.exec + ["node", "-v"]).decode().strip())
+            self.folder = f"dist/build/{self.version}-snapshot"
+        self.groups = {"package": expected_files(project, self.version)}
+
     def upload(self, name, path):
         check(name not in self.transfers, "制品重名")
         path = safe_path(path)
+        files = self.groups.get(name) if self.groups else None
+        if self.groups:
+            check(files and (not self.snapshot.get("build") or path == files[0]), "产物与声明不符")
+            if self.cfg["project_type"] == APK:
+                command(self.exec + ["sh", "-ec", """
+                    cp "build/symbols/$2/app.android-arm64.symbols" "build/releases/$2/"
+                    cd "build/releases/$2"
+                    "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$1" >apk-metadata.txt
+                    "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$1" >signing-certificate.txt
+                """, "metadata", files[0], self.channel])
+            for item in files:
+                raw = command(self.exec + ["sha256sum", self.folder + "/" + item])
+                self.checksums[item] = raw.decode().split()[0]
         dest = self.directory / (name + ".tar")
-        # Normalize paths and accept only regular files. Never extract a worker tar on the host.
+        # Keep only regular files. Never extract a worker tar on the host.
         with tempfile.TemporaryFile() as raw:
-            write_tar(self.exec + ["tar", "-cf", "-", "--", path], raw)
-            total = count = 0
+            args = ["-C", self.folder, "-cf", "-", "--", *files] if files else ["-cf", "-", "--", path]
+            write_tar(self.exec + ["tar", *args], raw)
+            total = 0
             seen = set()
             with tarfile.open(fileobj=raw) as src, tarfile.open(dest, "w") as out:
                 for member in src:
-                    if member.isdir():
+                    if member.isdir() and not files:
                         continue
                     check(member.isreg() and not member.issparse(), "制品包含链接或特殊文件")
                     rel = safe_path(member.name)
-                    check(rel == path or rel.startswith(path + "/"), "制品路径越界")
-                    rel = rel[len(path)+1:] if rel != path else Path(path).name
+                    if files:
+                        check(rel in files, "产物未声明")
+                    else:
+                        check(rel == path or rel.startswith(path + "/"), "制品路径越界")
+                        rel = rel[len(path)+1:] if rel != path else Path(path).name
                     total += member.size
-                    count += 1
-                    check(rel not in seen and count <= 4096 and total <= MAX_BYTES, "制品重复或超限")
+                    if files:
+                        self.bundle_bytes += member.size
+                        check(self.bundle_bytes <= MAX_BYTES, "版本归档过大")
+                    check(rel not in seen and len(seen) < 4096 and total <= MAX_BYTES, "制品重复或超限")
                     seen.add(rel)
                     info = tarfile.TarInfo(rel)
                     info.size, info.mode = member.size, member.mode & 0o755
                     out.addfile(info, src.extractfile(member))
-            check(count, "制品为空")
+            check(seen and (not files or seen == set(files)), "制品为空或文件缺失")
         with dest.open("rb") as f:
             self.transfers[name] = dest, digest(f)
 
@@ -387,15 +481,45 @@ class Worker:
                      "-xf", "-", "-C", "/work/" + safe_path(path)], stdin=f)
 
     def workflow(self, store):
-        plan = self.snapshot["plan"]
+        plan = self.snapshot.get("plan")
+        if self.cfg["project_type"] != ACTIONS:
+            expected = native_plan(self.cfg, self.snapshot)
+            check(plan is None or plan == expected, "执行计划与构建配置不符")
+            plan = expected
+        else:
+            check(plan and not plan.get("literal") and plan["sha256"] == self.meta["config_sha256"],
+                  "工作流摘要不匹配")
         results = execute(plan, self.meta["commit"], self, self.log, self.trace)
         check("failure" not in results.values(), "工作流有任务失败")
+        if self.groups:
+            with self.trace.span("制品归档"), self.trace.span("制品归档", "校验与归档"):
+                return self.archive_bundle(store)
         if self.transfers:
             with self.trace.span("制品归档"):
                 for name, (dest, sha) in self.transfers.items():
                     with self.trace.span("制品归档", name):
                         self.archive_transfer(store, name, dest, sha)
-        return results
+
+    def archive_bundle(self, store):
+        """Commit declared outputs together, after every upload and check succeeded."""
+        check(self.transfers.keys() == self.groups.keys(), "缺少构建产物")
+        if self.snapshot.get("build"):
+            self.spec["checksums"] = self.checksums
+        else:
+            self.spec["sha256"] = self.checksums[self.groups["package"][0]]
+        with tempfile.TemporaryFile() as stream:
+            with tarfile.open(fileobj=stream, mode="w") as archive:
+                for dest, sha in self.transfers.values():
+                    with dest.open("rb") as src:
+                        check(digest(src) == sha, "归档前制品校验失败")
+                        src.seek(0)
+                        with tarfile.open(fileobj=src) as part:
+                            for member in part:
+                                archive.addfile(member, part.extractfile(member))
+            stream.seek(0)
+            result = store.archive(self.spec, stream)
+            self.log(f"归档 {len(self.groups)} 份产物 " + result["id"])
+            return result
 
     def archive_transfer(self, store, name, dest, sha):
         with tempfile.TemporaryFile() as stream:
@@ -405,53 +529,6 @@ class Worker:
             spec = dict(self.meta, workflow_path=self.cfg["workflow_path"], version=self.meta["commit"][:12],
                         artifact_name=name, sha256=sha, toolchain={k: v["image"] for k, v in self.snapshot["plan"]["jobs"].items()})
             self.log("归档 " + store.archive(spec, stream)["id"])
-
-    def native(self, store):
-        project = self.meta["project"]
-        script = native_script(project, self.cfg)
-        check(hashlib.sha256(script.encode()).hexdigest() == self.meta["config_sha256"], "构建脚本已变更，请重新运行")
-        image = self.snapshot["image"]
-        with self.trace.span(project), self.job(image):
-            with self.trace.span(project, "检出源码"):
-                self.checkout()
-            with self.trace.span(project, "准备版本与工具链"):
-                spec = dict(self.meta, toolchain={"image": image})
-                if project == APK:
-                    formal = prod.production(self.cfg)
-                    channel = "prod" if formal else "test"
-                    code = allocate_code(formal)
-                    self.log(f"Android {channel} · 临时签名 · versionCode {code}")
-                    cert = command(self.exec + ["sh", "-ec", REHEARSAL_KEY]).decode().strip()
-                    version = command(self.exec + ["awk", '/^version:/ {split($2,v,"+");print v[1]}', "pubspec.yaml"]).decode().strip()
-                    spec.update(version_code=code, certificate_sha256=cert)
-                    spec["toolchain"].update(signing="isolated-validation", flutter="3.44.4")
-                    folder = "build/releases/" + channel
-                    steps = ["bash", "-ec", script, "qa", str(code - 2000)]
-                else:
-                    self.log("Gateway · linux-arm · snapshot")
-                    version = command(self.exec + ["cat", "VERSION"]).decode().strip()
-                    spec["toolchain"].update(go=command(self.exec + ["go", "version"]).decode().strip(),
-                                             node=command(self.exec + ["node", "-v"]).decode().strip())
-                    folder = f"dist/build/{version}-snapshot"
-                    steps = ["sh", "-ec", script]
-                names = expected_files(project, version)
-            with self.trace.span(project, "测试与打包"):
-                self.shell(steps)
-            with self.trace.span(project, "校验与归档"):
-                if project == APK:
-                    command(self.exec + ["sh", "-ec", """
-                        cp "build/symbols/$2/app.android-arm64.symbols" "build/releases/$2/"
-                        cd "build/releases/$2"
-                        "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$1" >apk-metadata.txt
-                        "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$1" >signing-certificate.txt
-                    """, "metadata", names[0], channel])
-                spec.update(version=version, sha256=command(self.exec + [
-                    "sha256sum", folder + "/" + names[0]]).decode().split()[0])
-                with tempfile.TemporaryFile() as stream:
-                    write_tar(self.exec + ["tar", "-C", folder, "-cf", "-", *names], stream)
-                    artifact = store.archive(spec, stream)
-                    self.log("归档 " + artifact["id"])
-                    return artifact
 
 
 def write_tar(cmd, output):
@@ -504,19 +581,14 @@ def run_task(manager, task, cfg):
             worker = Worker(task, cfg, log, tmp)
             log("检出 " + worker.meta["commit"])
             store = FileArtifacts(base / "artifacts")
-            if cfg["project_type"] == ACTIONS:
-                worker.workflow(store)
-            elif worker.snapshot.get("build"):
-                ci_matrix.execute(worker, store, command, write_tar)
-            else:
-                artifact = worker.native(store)
-                if cfg["project_type"] == APK:
-                    if prod.production(cfg):
-                        from backend.android_prod_release import release
-                    else:
-                        from backend.android_qa_release import release
-                    release(worker, store, artifact, active,
-                            lambda: prepare(dict(cfg, source_commit=None), preview=True), command)
+            artifact = worker.workflow(store)
+            if cfg["project_type"] == APK:
+                if prod.production(cfg):
+                    from backend.android_prod_release import release
+                else:
+                    from backend.android_qa_release import release
+                release(worker, store, artifact, active,
+                        lambda: prepare(dict(cfg, source_commit=None), preview=True), command)
             if active():
                 manager.update_task_status(task, "completed")
     except Exception as exc:

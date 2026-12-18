@@ -19,27 +19,48 @@ def plan(rows):
             "run": 'mkdir -p "$MATRIX_DIR"; echo "$MATRIX_PLATFORM" > "$MATRIX_DIR/$MATRIX_FILE"'}
 
 
+def local_worker(tmp_path, monkeypatch, build=None, workflow=None):
+    monkeypatch.setenv("COPYFILE_DISABLE", "1")
+    monkeypatch.chdir(tmp_path)
+    snapshot = dict(image="pinned", commit="b"*40, ref="refs/heads/main", builder="worker",
+                    source_id="a"*32)
+    if build:
+        snapshot.update(build=build, config_sha256=ci_matrix.fingerprint(build))
+        snapshot["plan"] = ci_runner.native_plan({}, snapshot)
+    else:
+        snapshot["plan"] = ci_runner.compile_workflow(workflow, "ci.yml", {"linux": "pinned"},
+                                                       "push", snapshot["ref"])
+        snapshot["config_sha256"] = snapshot["plan"]["sha256"]
+    cfg = dict(project_type="matrix" if build else "github_actions", team_id="team",
+               pipeline_id="pipeline", workflow_path="ci.yml", ci=snapshot)
+    worker = ci_runner.Worker("task", cfg, print, tmp_path)
+    worker.trace.save = lambda: None
+    worker.job = lambda image: nullcontext(worker)
+    worker.checkout = lambda: worker.prepare_files() if build else None
+    worker.exec = []
+    command = ci_runner.command
+    def local_command(args, **kwargs):
+        if args[:3] == ["docker", "exec", "-i"]:
+            assert args[4] == "tar" and args[-1].startswith("/work/")
+            args = [*args[4:-1], args[-1][6:]]
+        return command(args, **kwargs)
+    monkeypatch.setattr(ci_runner, "command", local_command)
+    worker.shell = Mock(side_effect=lambda args, env=None: subprocess.run(args, env=env, check=True))
+    return worker, FileArtifacts(tmp_path / "artifacts")
+
+
 @pytest.mark.parametrize("single", [True, False])
 def test_matrix_generic(tmp_path, monkeypatch, single):
-    monkeypatch.setenv("COPYFILE_DISABLE","1")
     rows = [dict(platform="web", file="ui.zip"), dict(platform="device", file="firmware.bin")]
     build = plan(rows)
     if single:
         build["outputs"] = build.pop("strategy")["matrix"]["include"]
         build["run"] = ('mkdir -p "$OUTPUT_DIR"; echo web > "$OUTPUT_DIR/ui.zip"; '
                         'echo device > "$OUTPUT_DIR/firmware.bin"')
-    meta = dict(project="matrix", commit="b"*40, builder="worker", config_sha256=ci_matrix.fingerprint(build))
-    worker = Mock(snapshot=dict(image="image", build=build), meta=meta, exec=[])
-    worker.trace.span.side_effect = lambda *args: nullcontext({})
-    worker.job.return_value = nullcontext()
-    worker.shell.side_effect = lambda args, env=None: subprocess.run(args, cwd=tmp_path, env=env, check=True)
-    store = FileArtifacts(tmp_path / "artifacts")
-    def cmd(args):
-        return subprocess.check_output(args, cwd=tmp_path)
-    def write(args, stream):
-        stream.write(cmd(args))
-        stream.seek(0)
-    result = ci_matrix.execute(worker, store, cmd, write)
+    worker, store = local_worker(tmp_path, monkeypatch, build)
+    result = worker.workflow(store)
+    assert [s["artifact"] for s in worker.trace.jobs[0]["steps"] if s.get("uses") == "actions/upload-artifact@v4"] == ["web", "device"]
+    assert [j["status"] for j in worker.trace.jobs] == ["success", "success"]
     assert result["outputs" if single else "matrix"] == rows and result["publishable"] is False
     assert set(store.verify(result["id"])["files"]) == {"ui.zip", "firmware.bin", "build.txt", "SHA256SUMS"}
     assert worker.shell.call_count == (2 if single else 3)
@@ -47,7 +68,43 @@ def test_matrix_generic(tmp_path, monkeypatch, single):
     assert pipeline_flow.resolve_outputs(run)["device"] == "sha256:" + hashlib.sha256(b"device\n").hexdigest()
     build["run"] = "false"
     with pytest.raises(ValueError, match="摘要"):
-        ci_matrix.execute(worker, store, cmd, write)
+        worker.workflow(store)
+
+
+def test_broken_upload_no_partial_version(tmp_path, monkeypatch):
+    build = dict(directory="out", run="mkdir out && echo ok > out/site",
+                 outputs=[dict(platform="web", file="site"), dict(platform="device", file="missing")])
+    worker, store = local_worker(tmp_path, monkeypatch, build)
+    with pytest.raises(ValueError, match="工作流有任务失败"):
+        worker.workflow(store)
+    assert not store.list()
+    assert worker.trace.jobs[0]["steps"][-1]["status"] == "failure"
+
+
+def test_actions_upload_download(tmp_path, monkeypatch):
+    worker, store = local_worker(tmp_path, monkeypatch, workflow="""on: push
+jobs:
+  build:
+    runs-on: linux
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir out && echo web > out/site && echo device > out/firmware
+      - uses: actions/upload-artifact@v4
+        with: {name: web, path: out/site}
+      - uses: actions/upload-artifact@v4
+        with: {name: device, path: out/firmware}
+  verify:
+    needs: build
+    runs-on: linux
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: device, path: copy}
+      - run: grep -q device copy/firmware
+""")
+    worker.workflow(store)
+    assert {store.verify(r["id"])["artifact_name"] for r in store.list()} == {"web", "device"}
+    assert worker.shell.call_count == 2
+    assert all(not item["publishable"] for item in store.list())
 
 
 @pytest.mark.parametrize("bad", [
@@ -124,3 +181,24 @@ def test_matrix_runner_authorization(monkeypatch):
         pipeline_flow.validate_update(pipeline, {"build": dict(build, run="other")}, "u")
     monkeypatch.setattr(pipeline_flow, "get_effective_permission", lambda *_: "admin")
     pipeline_flow.validate_update(pipeline, {"build": dict(build, run="other")}, "u")
+
+
+def test_retry_of_pre_plan_build(tmp_path, monkeypatch):
+    build = dict(directory="out", run="make", outputs=[dict(platform="web",file="app.zip")])
+    p = dict(team_id="team", pipeline_id="p", project_type="matrix", branch="main",
+             enabled=True, flow=dict(build=build))
+    previous = dict(image="pinned", build=build, config_sha256=ci_matrix.fingerprint(build),
+                    source_id="a"*32, commit="c"*40, ref="refs/heads/main", run_id="run", attempt=1,
+                    initial_trigger="manual")
+    cfg = ci_runner.config(p, "manual", "main", "branch")
+    cfg["ci"] = previous
+    plan = ci_runner.native_plan(cfg, previous)
+    monkeypatch.setattr(ci_runner, "ROOT", tmp_path)
+    monkeypatch.setattr(ci_runner, "prepare", lambda cfg: dict(previous, plan=plan))
+    manager = Mock()
+    manager.create_task.side_effect = lambda _, **kw: kw
+    retry = ci_runner.enqueue(manager, p, cfg, "old")
+    assert retry["ci"]["attempt"] == 2 and "plan" not in previous
+    retry["ci"]["plan"] = dict(plan, order=[])
+    with pytest.raises(ValueError, match="已变化"):
+        ci_runner.enqueue(manager, p, retry, "bad")

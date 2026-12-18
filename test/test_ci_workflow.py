@@ -251,3 +251,38 @@ def test_codeup_delivery_registration_and_replay(monkeypatch, project):
     with pytest.raises(HTTPException) as e:
         asyncio.run(ci_routes.webhook(p, body, headers, Deliveries()))
     assert e.value.status_code == 503 and len(jobs) == 1
+
+
+def test_actions_matrix_needs_and_failure():
+    sample = SAMPLE.replace("    env: {TARGET: test}", """    strategy:
+      matrix:
+        include: [{target: test}, {target: second}]
+    env: {TARGET: '${{ matrix.target }}'}""").replace("name: results, path: out", "name: '${{ matrix.target }}', path: out")
+
+    class MatrixWorker(FakeWorker):
+        def upload(self, name, path):
+            assert name in ("test", "second") and path == "out"
+
+    plan = compile_sample(sample)
+    assert plan["order"] == ["test__1", "test__2", "lint", "check"]
+    worker = MatrixWorker(False)
+    assert execute(plan, "a"*40, worker, print)["check"] == "success"
+    assert worker.values == ["test", "step", "second", "step", "top", "top"]
+    assert execute(plan, "a"*40, MatrixWorker(True), print)["check"] == "skipped"
+    for invalid in ("include: []", "target: [one,two,three,four,five]\n        n: [a,b,c,d]",
+                    "target: ['bad;command']", "include: [{other: missing}]"):
+        with pytest.raises(ValueError):
+            compile_sample(sample.replace("include: [{target: test}, {target: second}]", invalid))
+    axes = compile_sample(sample.replace("include: [{target: test}, {target: second}]",
+                                         "target: [test, second]\n        os: [a, b]"))
+    assert len(axes["variants"]["test"]) == 4
+
+
+def test_redacted_preview():
+    from backend.ci_workflow import describe_plan
+    plan = compile_sample()
+    preview = describe_plan(plan)
+    assert [job["name"] for job in preview] == ["test", "lint", "check"]
+    assert preview[2]["needs"] == ["test", "lint"]
+    assert preview[0]["steps"][-1]["artifact"] == "results"
+    assert "echo" not in json.dumps(preview) and "TARGET" not in json.dumps(preview)

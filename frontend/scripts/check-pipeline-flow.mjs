@@ -136,3 +136,17 @@ assert.equal(onceRun.nodes[2].data.duration,undefined);
 assert.equal(onceRun.nodes[3].data.companions[0].size,12);
 assert.throws(()=>applyPipelineYaml(pipelineYaml({...once,flow:{build:{...once.flow.build,strategy:generic.flow.build.strategy}}}),byFile));
 console.log('Single build with multiple declared outputs, archived evidence and YAML round trip passed');
+
+const archiveJob = {name:'制品归档',status:'success',duration_ms:80,steps:[{name:'校验与归档'}]};
+const ciJobs = [{name:'build',status:'success',duration_ms:101,steps:[{kind:'build',name:'package',duration_ms:95}]},archiveJob];
+const compactRun = pipelineGraph(once,{options,run:{project:'matrix',build_name:'Package',
+  outputs:matrix,jobs:ciJobs,artifacts:[{id:'bundle',outputs:matrix,files:{'site.zip':{},'app.bin':{},'boot.bin':{}}}]}});
+assert.equal(compactRun.nodes[1].data.duration,95);
+assert.equal(compactRun.nodes.at(-1).data.duration,80);
+const actionsRun = pipelineGraph(form,{options,run:{project:'github_actions',jobs:ciJobs,status:'completed',
+  artifacts:['browser','board'].map(name=>({id:'id-'+name,name,files:{[name+'.tar']:{size:40,sha256:name}}}))}});
+assert.equal(actionsRun.nodes[1].data.title,'GitHub Actions');
+assert.equal(actionsRun.nodes[2].data.fields.find(([k])=>k==='归档')[1],'id-browser');
+assert.equal(actionsRun.nodes[3].data.fields.find(([k])=>k==='归档')[1],'id-board');
+assert.equal(actionsRun.outputs.length,0);
+console.log('Shared plan · named Actions artifacts and compact bundle traced without duplicate files');

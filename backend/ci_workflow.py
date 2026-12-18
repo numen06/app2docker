@@ -173,6 +173,56 @@ def environment(obj, ctx, needs, parent=None):
     return env
 
 
+def expand_jobs(jobs):
+    """Expand supported Actions job matrices before validating runner labels and action arguments."""
+    result, variants = {}, {}
+    for name, original in jobs.items():
+        check(re.fullmatch("[a-zA-Z_][a-zA-Z0-9_-]*", name), "job ID 无效")
+        check(isinstance(original, dict), "job 须为映射")
+        if "strategy" not in original:
+            result[name] = original
+            continue
+        strategy = original["strategy"]
+        fields(strategy, "matrix")
+        matrix = strategy.get("matrix")
+        check(isinstance(matrix, dict) and matrix, "strategy.matrix 不能为空")
+        if "include" in matrix:
+            fields(matrix, "include")
+            rows = matrix["include"]
+            check(isinstance(rows, list) and 1 <= len(rows) <= 16, "矩阵需要 1 至 16 项")
+        else:
+            check("exclude" not in matrix, "不支持 matrix.exclude")
+            rows = [{}]
+            for key, axis in matrix.items():
+                check(isinstance(axis, list) and 1 <= len(axis) * len(rows) <= 16, "矩阵最多 16 种组合")
+                rows = [{**row, key: val} for row in rows for val in axis]
+        template = {k: v for k, v in original.items() if k != "strategy"}
+        check("matrix." not in str(template.get("needs", "")) and "matrix." not in str(template.get("if", "")),
+              "job 的 needs 和 if 不支持矩阵引用")
+        ids = []
+        for idx, row in enumerate(rows):
+            check(isinstance(row, dict) and 1 <= len(row) <= 16, "矩阵项须为非空映射")
+            for key, val in row.items():
+                check(re.fullmatch(r"[A-Za-z_][\w-]*", key) and isinstance(val, str)
+                      and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./-]{0,95}", val), "矩阵变量无效")
+            def render(value):
+                if isinstance(value, dict):
+                    return {k: render(v) for k, v in value.items()}
+                if isinstance(value, list):
+                    return [render(v) for v in value]
+                def replace(match):
+                    check(match[1] in row, "未定义的矩阵变量")
+                    return row[match[1]]
+                return re.sub(r"\$\{\{\s*matrix\.([\w-]+)\s*\}\}", replace, value)
+            variant = f"{name}__{idx+1}"
+            check(variant not in jobs and variant not in result, "矩阵 job 名称冲突")
+            result[variant] = render(template)
+            ids.append(variant)
+        variants[name] = ids
+    check(len(result) <= 32, "展开后最多 32 个 job")
+    return result, variants
+
+
 def compile_workflow(source, path, images, event, ref):
     location, field = 1, "workflow"
     try:
@@ -186,13 +236,15 @@ def compile_workflow(source, path, images, event, ref):
         field = "jobs"
         jobs = doc.get("jobs")
         check(isinstance(jobs, dict) and 0 < len(jobs) <= 32, "需要 1 至 32 个 job")
+        logical = set(jobs)
+        jobs, variants = expand_jobs(jobs)
         order = []
         for name, job in jobs.items():
             field, location = f"jobs.{name}", getattr(job, "line", 1)
             check(re.fullmatch("[a-zA-Z_][a-zA-Z0-9_-]*", name), "job ID 无效")
             fields(job, "name needs runs-on container if env steps")
             needs = strings(job.get("needs", []))
-            check(len(set(needs)) == len(needs) and set(needs) <= jobs.keys(), "needs 依赖重复或不存在")
+            check(len(set(needs)) == len(needs) and set(needs) <= logical, "needs 依赖重复或不存在")
             job["needs"] = needs
             label = job.get("runs-on")
             check(isinstance(label, str) and label in images, "runs-on 未映射")
@@ -231,17 +283,35 @@ def compile_workflow(source, path, images, event, ref):
             check(name not in stack, "needs 循环依赖 " + name)
             if name not in order:
                 for parent in jobs[name]["needs"]:
-                    visit(parent, stack | {name})
+                    for dep in variants.get(parent, [parent]):
+                        visit(dep, stack | {name})
                 order.append(name)
         for name in jobs:
-            field, location = "jobs." + name, jobs[name].line
+            field, location = "jobs." + name, getattr(jobs[name], "line", 1)
             visit(name, set())
     except (yaml.YAMLError, ValueError, RecursionError) as exc:
         raise ValueError(f"{path}:{location} {field} {exc}") from exc
     if not matched:
         raise NotTriggered(f"{path} 的 on 不匹配 {event} {ref}")
     return dict(jobs=jobs, order=order, env=doc.get("env", {}), event=event,
+                **({"variants": variants} if variants else {}),
                 ref=ref, sha256=hashlib.sha256(source.encode()).hexdigest(), parser=1)
+
+
+def describe_plan(plan):
+    """A preview never contains scripts, interpolated values, or environment settings."""
+    jobs = []
+    for key in plan["order"]:
+        job = plan["jobs"][key]
+        steps = []
+        for step in job["steps"]:
+            action = step.get("uses", "run")
+            item = dict(name=step.get("name") or action, action=action)
+            if step.get("with"):
+                item["artifact"] = step["with"]["name"]
+            steps.append(item)
+        jobs.append(dict(name=key, needs=job["needs"], image=job["image"], steps=steps))
+    return jobs
 
 
 def execute(plan, sha, runner, log, trace=None):
@@ -252,10 +322,15 @@ def execute(plan, sha, runner, log, trace=None):
     for name in plan["order"]:
         job = plan["jobs"][name]
         needs = job["needs"]
-        ok = all(results[p] == "success" for p in needs)
-        failed = bool(failures.intersection(needs))
+        deps = {p: plan.get("variants", {}).get(p, [p]) for p in needs}
+        def outcome(ids):
+            statuses = {results[i] for i in ids}
+            return "failure" if "failure" in statuses else "skipped" if "skipped" in statuses else "success"
+        outcomes = {p: outcome(ids) for p, ids in deps.items()}
+        ok = all(state == "success" for state in outcomes.values())
+        failed = any(failures.intersection(ids) for ids in deps.values())
         ctx = {**github, "success()": ok, "failure()": failed,
-               **{f"needs.{p}.result": results[p] for p in needs}}
+               **{f"needs.{p}.result": outcomes[p] for p in needs}}
         if failed:
             failures.add(name)
         if not enabled(job.get("if", "true"), ctx, needs):
@@ -279,10 +354,16 @@ def execute(plan, sha, runner, log, trace=None):
                             continue
                         log(f"{name} · {i+1} {label}")
                         try:
-                            with trace.span(name, label) if trace else nullcontext():
+                            with trace.span(name, label) if trace else nullcontext() as entry:
+                                if entry is not None:
+                                    entry.update({key: step[key] for key in ("kind", "platform", "uses") if key in step})
+                                    if step.get("with"):
+                                        entry["artifact"] = step["with"]["name"]
+                                    trace.save()
                                 if "run" in step:
-                                    worker.run(expand(step["run"], ctx, needs, True),
-                                               environment(step, ctx, needs, env))
+                                    # Only repository workflows opt in to expression interpolation.
+                                    script = step["run"] if plan.get("literal") else expand(step["run"], ctx, needs, True)
+                                    worker.run(script, environment(step, ctx, needs, env))
                                 elif step["uses"] == "actions/checkout@v4":
                                     worker.checkout()
                                 else:

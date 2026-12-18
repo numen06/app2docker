@@ -164,7 +164,8 @@ watch(viewport, fit, { flush:"post" });
         </div>
         <div v-for="(step,j) in job.steps" :key="j" class="flex items-center gap-2 border-b py-2 last:border-0">
           <span class="font-mono text-muted-foreground">{{ String(j+1).padStart(2,'0') }}</span>
-          <span class="flex-1">{{ step.name }}</span>
+          <span class="flex-1">{{ step.name }}<template v-if="step.artifact && step.name === step.uses"> · {{ step.artifact }}</template>
+            <code v-if="step.uses && step.name !== step.uses" class="ml-2 text-muted-foreground">{{ step.uses }}</code></span>
           <span class="tabular-nums text-muted-foreground">{{ elapsed(step.duration_ms) }}</span>
           <span :class="tone(step.status)">{{ label(step.status) }}</span>
         </div>

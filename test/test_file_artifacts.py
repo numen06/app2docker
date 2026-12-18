@@ -186,3 +186,54 @@ def test_scoped_verify_and_redacted_history(tmp_path, monkeypatch):
     assert ci_routes.history_fields({"task_config": {"ci": ci}}) == {
         "ci": {"ref": "dev", "commit": ci["commit"]}}
     assert not ci_routes.history_fields({})
+
+
+def test_builtin_presets_use_workflow_with_original_validation(tmp_path, monkeypatch):
+    """Exercise both old, plan-less snapshots without running a signer or a real application build."""
+    from contextlib import nullcontext
+    from backend import ci_runner as ci
+
+    monkeypatch.setenv("COPYFILE_DISABLE", "1")
+    monkeypatch.setattr(ci, "allocate_code", lambda formal: 8321)
+    original = ci.command
+    for project in (APK, GATEWAY):
+        folder = tmp_path / project
+        folder.mkdir()
+        monkeypatch.chdir(folder)
+        metadata, files = bundle(project)
+        cfg = dict(team_id="team", pipeline_id="preset", project_type=project)
+        script = ci.native_script(project, cfg)
+        cfg["ci"] = dict(builder="local", image="fixture", commit=metadata["commit"],
+                         ref="refs/heads/dev", source_id="a"*32,
+                         config_sha256=hashlib.sha256(script.encode()).hexdigest())
+        worker = ci.Worker("task", cfg, print, tmp_path)
+        worker.job = lambda image: nullcontext(worker)
+        worker.checkout = worker.prepare_files
+        worker.exec = []
+        worker.trace.save = lambda: None
+
+        def command(args, **kwargs):
+            if args[0] == "sha256sum":
+                return original(args, **kwargs)
+            if args[0] in ("cat", "awk"):
+                return b"1.2.3"
+            if args[-1] == ci.REHEARSAL_KEY:
+                return b"b"*64
+            return b"fixture"
+
+        def generate(args, env=None):
+            assert args[2] == script
+            if project == APK:
+                assert args[0] == "bash" and args[-1] == "6321"
+            for name, data in files:
+                path = Path(worker.folder) / name
+                path.parent.mkdir(exist_ok=True, parents=True)
+                path.write_bytes(data)
+
+        monkeypatch.setattr(ci, "command", command)
+        worker.shell = generate
+        store = FileArtifacts(folder / "archives")
+        result = worker.workflow(store)
+        assert not result["publishable"]
+        assert store.verify(result["id"])["files"][files[0][0]]["sha256"] == metadata["sha256"]
+        assert [j["name"] for j in worker.trace.jobs] == ["build", "制品归档"]

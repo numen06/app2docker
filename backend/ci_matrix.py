@@ -2,7 +2,6 @@
 import hashlib
 import json
 import re
-import tempfile
 
 from backend.ci_workflow import check, fields, safe_path
 
@@ -96,59 +95,19 @@ def verify_binary(file, fmt):
         check(ok, f"{file.name} 与目标格式 {fmt} 不符")
 
 
-def execute(worker, store, command, write_tar):
-    build = worker.snapshot["build"]
-    check(fingerprint(build) == worker.meta["config_sha256"], "构建配置摘要不匹配")
-    rows = targets(build)
+def build_steps(build):
+    """Lower compact YAML to one job. All uploads run inside the source job."""
+    validate(build)
+    steps = [dict(name="检出源码", uses="actions/checkout@v4")]
+    steps.extend(dict(step) for step in build.get("prepare", []))
     single = "outputs" in build
-    job = build.get("name", "文件构建" if single else "构建矩阵")
-    image = worker.snapshot["image"]
-
-    def run(script, env=None):
-        worker.shell(["sh", "-ec", build.get("setup", "") + "\n" + script], env)
-    with worker.trace.span(job), worker.job(image):
-        with worker.trace.span(job, "检出源码"):
-            worker.checkout()
-            version = worker.meta["commit"][:12]
-            if "version_file" in build:
-                version = command(worker.exec + ["head", "-c", "130", build["version_file"]]).decode().strip()
-                check(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._+-]{0,126}", version), "版本文件无效")
-            directory = build["directory"].replace("{version}", version)
-            path(directory)
-        for step in build.get("prepare", []):
-            with worker.trace.span(job, step["name"]):
-                worker.log(step["name"])
-                run(step["run"])
-        sums = {}
-        env = {"MATRIX_DIR": directory, "MATRIX_VERSION": version}
-
-        def collect(items):
-            for name in filenames(items):
-                raw = command(worker.exec + ["sha256sum", directory + "/" + name])
-                sums[name] = raw.decode().split()[0]
-
-        if single:
-            with worker.trace.span(job, job) as entry:
-                entry["kind"] = "build"
-                worker.trace.save()
-                worker.log(job)
-                run(build["run"], {"OUTPUT_DIR": directory, "BUILD_VERSION": version})
-        else:
-            for row in rows:
-                platform = row["platform"]
-                with worker.trace.span(job, "编译与校验 · " + platform) as entry:
-                    entry["platform"] = platform
-                    worker.trace.save()
-                    worker.log("构建目标 " + platform)
-                    run(build["run"], dict(env, MATRIX_PLATFORM=platform, MATRIX_FILE=row["file"]))
-                    collect([row])
-        with worker.trace.span(job, "校验与归档"):
-            if single:
-                collect(rows)
-            spec = dict(worker.meta, version=version, checksums=sums, toolchain={"image": image})
-            spec["outputs" if single else "matrix"] = rows
-            with tempfile.TemporaryFile() as stream:
-                write_tar(worker.exec + ["tar", "-C", directory, "-cf", "-", *filenames(rows)], stream)
-                result = store.archive(spec, stream)
-                worker.log(f"归档 {len(rows)} 份产物 " + result["id"])
-                return result
+    if single:
+        steps.append(dict(name=build.get("name", "文件构建"), run=build["run"], kind="build"))
+    for row in targets(build):
+        platform = row["platform"]
+        if not single:
+            steps.append(dict(name="编译 · " + platform, kind="build", platform=platform,
+                              run=build["run"], env=dict(MATRIX_PLATFORM=platform, MATRIX_FILE=row["file"])))
+        steps.append({"name": "收集 · " + platform, "uses": "actions/upload-artifact@v4",
+                      "with": {"name": platform, "path": row["file"]}})
+    return steps

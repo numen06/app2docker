@@ -57,7 +57,8 @@ export function pipelineGraph(form, info) {
   const log = run?.task_id && '/app/tasks/' + run.task_id
   const jobs = run?.jobs || []
   const buildJobs = jobs.filter(job => !run.publications?.some(pub => pub.name === job.name))
-  const buildJob = buildJobs.length === 1 ? buildJobs[0] : null
+  const execution = buildJobs.filter(job => job.name !== '制品归档')
+  const buildJob = execution.length === 1 ? execution[0] : null
   const config = run ? run.repository || plan.flow : form.flow.source === 'repository' ? info.repository?.flow : form.flow
   const project = run ? plan.project || run.project : form.project_type
   const files = isFileCI({ project_type: project })
@@ -165,7 +166,7 @@ export function pipelineGraph(form, info) {
   }
   // Worker spans use a monotonic clock. Don't mix them with server wall time or count nested steps twice.
   const timed = jobs.length > 0 && jobs.every(job => Number.isFinite(job.duration_ms))
-  return { nodes, edges, outputs: outputBranches(run),
+  return { nodes, edges, outputs: nodes.some(n => n.data.kind === "platform") ? [] : outputBranches(run),
     duration: timed ? jobs.reduce((total, job) => total + job.duration_ms, 0) : run?.duration_ms,
     durationLabel: timed ? '作业累计' : '构建任务' }
 }

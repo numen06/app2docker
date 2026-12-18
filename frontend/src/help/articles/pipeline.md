@@ -82,3 +82,9 @@ outputs 列出脚本生成的 1 到 16 份产物。每份包含一个标识 plat
 ### 逐项执行构建
 
 如果仓库脚本每次只接受一个目标，可将 outputs 列表移至 build.strategy.matrix.include。两种写法互斥。矩阵模式只执行一次 prepare，随后在同一工作区按列表顺序逐项执行 run，脚本读取 MATRIX_PLATFORM、MATRIX_FILE、MATRIX_DIR 和 MATRIX_VERSION。构建命令和产物声明保存在 App2Docker，仓库托管的关联不会改写它们。
+
+## 对照 GitHub Actions 工作流
+
+平台简洁配置与仓库 Actions 工作流共用执行器。简洁配置中的 prepare 和 run 转换成运行步骤，outputs 每一项转换成一个 upload-artifact 步骤，配套文件随主文件收集。所有声明的文件校验通过后整版归档。旧配置可以继续使用，无需转换或提交仓库。
+
+在「构建与制品」点击「预检」，可查看转换后的作业和步骤。使用仓库工作流时，选择「GitHub Actions · 核心语法」，在授权的仓库和镜像中执行。仓库工作流的命名产物可用 download-artifact 在作业之间传递。两种配置沿用各自的网络与凭证授权。

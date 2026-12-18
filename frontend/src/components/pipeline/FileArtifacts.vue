@@ -8,6 +8,19 @@
       <Button size="sm" :disabled="busy || !pipeline.enabled" @click="run">构建 {{ pipeline.branch }}</Button>
     </header>
     <p class="my-2 text-muted-foreground" role="status">{{ busy ? '处理中…' : message || '按提交、任务或文件名查找归档，下载前可校验全部文件。' }}</p>
+    <details v-if="plan.length" class="my-3 rounded-lg border px-3 py-2 text-xs">
+      <summary class="cursor-pointer font-medium">执行计划 · {{ plan.length }} 个作业 · {{ plan.reduce((n,j) => n + j.steps.length, 0) }} 个步骤</summary>
+      <div v-for="job in plan" :key="job.name" class="mt-3 space-y-1">
+        <strong>{{ job.name }}</strong>
+        <span v-if="job.needs.length" class="ml-2 text-muted-foreground">依赖 {{ job.needs.join('、') }}</span>
+        <ol class="ml-4 list-decimal">
+          <li v-for="(step,i) in job.steps" :key="i" class="py-0.5">
+            {{ step.name }}<span v-if="step.artifact && step.name === step.action"> · {{ step.artifact }}</span>
+            <code v-if="step.name !== step.action" class="ml-2 text-muted-foreground">{{ step.action }}</code>
+          </li>
+        </ol>
+      </div>
+    </details>
     <p v-if="error" role="alert" class="text-red-700">{{ error }}</p>
     <p v-else-if="!busy && !items.length" class="py-3 text-muted-foreground">暂无归档。构建完成后可在此下载。</p>
     <UiInput ref="searchInput" v-if="items.length" v-model="query" type="search" class="mb-2" aria-label="搜索制品" placeholder="搜索制品、版本码、渠道、提交号或任务 ID" />
@@ -62,10 +75,12 @@ const filtered = computed(() => {
   return items.value.filter(item => [item.id, item.artifact_name, item.version, item.version_code, item.channel, item.commit,
     item.run_id, item.task_id, item.origin_task_id, ...Object.keys(item.files)].join(" ").toLowerCase().includes(search));
 });
+const plan = ref([]);
 const items = ref([]), busy = ref(false), error = ref(""), message = ref("");
 const base = () => "/api/pipelines/" + props.pipeline.pipeline_id;
 
 async function request(action) {
+  plan.value = [];
   busy.value = true;
   error.value = message.value = "";
   try {
@@ -89,7 +104,10 @@ function refresh() {
 }
 function preview() {
   return request(async () => {
-    const { data } = await axios.get(base() + "/ci-preview", { timeout: 180000 });
+    const url = base();
+    const { data } = await axios.get(url + "/ci-preview", { timeout: 180000 });
+    if (url !== base()) return;
+    plan.value = data.jobs.map(job => ({...job, steps:job.steps || []}));
     message.value = ["预检通过", data.commit, ...(data.outputs || data.matrix || data.jobs).map(j => j.platform || j.name)].join(" · ");
   });
 }

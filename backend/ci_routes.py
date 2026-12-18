@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from starlette.background import BackgroundTask
 
 from backend import ci_runner, ci_trace
-from backend.ci_workflow import NotTriggered
+from backend.ci_workflow import NotTriggered, describe_plan
 from backend.file_artifacts import FileArtifacts
 from backend.pipeline_manager import PipelineManager
 
@@ -105,8 +105,7 @@ def preview(request, pipeline_id):
         snap = ci_runner.prepare(cfg, preview=True)
         plan = snap.pop("plan", {})
         snap.pop("build", None)
-        snap["jobs"] = [dict(name=n, needs=plan["jobs"][n]["needs"],
-                             image=plan["jobs"][n]["image"]) for n in plan.get("order", [])]
+        snap["jobs"] = describe_plan(plan) if plan else []
         return snap
     except (ValueError, OSError) as exc:
         raise HTTPException(422, str(exc))
