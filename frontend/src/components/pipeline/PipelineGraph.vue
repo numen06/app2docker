@@ -85,7 +85,7 @@ watch(viewport, fit, { flush:"post" });
       <div class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
         <span class="font-semibold text-foreground">{{ visibleGraph.nodes.length }} 个节点</span>
         <span v-if="graph.imported">导入预览<span v-if="graph.nodes.some(n=>n.data.parallel)"> · 同阶段作业并列展示</span></span>
-        <span v-if="elapsed(graph.duration)" class="inline-flex items-center gap-1"><Timer class="size-3.5"/>构建任务 {{ elapsed(graph.duration) }}</span>
+        <span v-if="elapsed(graph.duration)" class="inline-flex items-center gap-1"><Timer class="size-3.5"/>{{ graph.durationLabel }} {{ elapsed(graph.duration) }}</span>
         <Button v-if="canExpand" size="compact" variant="link" class="text-xs" :aria-expanded="expanded"
           @click="showOutputs = !expanded"><Package/>{{ expanded ? '收起产物' : '展开产物' }}</Button>
         <span v-if="hasPreview" class="inline-flex items-center gap-1.5"><i class="w-6 border-t-2 border-dashed border-amber-500"/>仅预演</span>

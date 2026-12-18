@@ -92,8 +92,10 @@ export function pipelineGraph(form, info) {
   ]
   const summary = outputs.join(' · ') || (run ? '没有产物摘要' : '由工作流声明')
   const archive = buildJob?.steps?.find(step => step.name === '校验与归档')
-  const count = [images.length && images.length + ' 个镜像', (outputs.length - images.length) &&
-    (outputs.length - images.length) + ' 个文件'].filter(Boolean).join(' · ')
+  const imageCount = run ? images.length : files ? 0 : outputs.length
+  const fileCount = run ? outputs.length - images.length : 0
+  const count = [imageCount && imageCount + ' 个镜像', fileCount && fileCount + ' 个文件']
+    .filter(Boolean).join(' · ')
   add('outputs', ['build'], 'artifact', '产物', files ? '文件归档' : project ? '镜像' : '构建输出', summary, fields,
     { caption: count || summary, duration: archive?.duration_ms, status: archive?.status,
       link: log, action: '查看构建日志' })
@@ -154,7 +156,11 @@ export function pipelineGraph(form, info) {
         action: run ? '查看部署日志' : '查看部署配置' })
     targets(deploy, items, false, deployLog)
   }
-  return { nodes, edges, duration: run?.duration_ms, outputs: outputBranches(run, project) }
+  // Worker spans use a monotonic clock. Don't mix them with server wall time or count nested steps twice.
+  const timed = jobs.length > 0 && jobs.every(job => Number.isFinite(job.duration_ms))
+  return { nodes, edges, outputs: outputBranches(run, project),
+    duration: timed ? jobs.reduce((total, job) => total + job.duration_ms, 0) : run?.duration_ms,
+    durationLabel: timed ? '作业累计' : '构建任务' }
 }
 
 // These are display categories only. Imported metadata has stage order but no job dependencies.

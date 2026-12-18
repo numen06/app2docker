@@ -98,3 +98,8 @@ assert.equal(gateway.nodes.length,3);
 assert.ok(links(expandOutputs(evidence),'outputs').includes('release-0'));
 assert.equal(expandOutputs({...gateway,outputs:[...gateway.outputs,...gateway.outputs]}).nodes.length,17);
 console.log('Multi-output archives · 6 programs, 2 metadata files and independent release edges passed');
+
+assert.equal(preview.nodes[2].data.caption,'1 个镜像');
+assert.equal(pipelineGraph({...form,project_type:'feige-android'},{options}).nodes[2].data.caption,'apk · symbols');
+assert.equal(evidence.duration,123412);
+assert.equal(evidence.durationLabel,'作业累计');
