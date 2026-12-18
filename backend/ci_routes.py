@@ -104,6 +104,7 @@ def preview(request, pipeline_id):
         cfg = ci_runner.config(p, "manual", p["branch"], "branch")
         snap = ci_runner.prepare(cfg, preview=True)
         plan = snap.pop("plan", {})
+        snap.pop("build", None)
         snap["jobs"] = [dict(name=n, needs=plan["jobs"][n]["needs"],
                              image=plan["jobs"][n]["image"]) for n in plan.get("order", [])]
         return snap

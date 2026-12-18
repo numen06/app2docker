@@ -53,3 +53,32 @@ deploy:
 在历史运行里点击构建、归档、发布或目标主机节点，可查看记录的状态、耗时和任务日志入口。归档耗时已包含在构建作业内。产物数量按记录的镜像和归档文件分别统计。多目标部署按实际选中的主机显示，逐台查看部署结果与健康检查。没有历史证据的耗时留空。
 
 点击「展开产物」可以按本次归档查看多个文件和镜像。点击文件查看完整路径、大小、归档 ID 和 SHA-256。构建说明与校验清单按归档归为一组。展开和收起只影响显示，同一归档内的文件仍共用一个归档 ID，原有发布、部署关联保持不变。
+
+## 一次构建生成多份产物
+
+在 NUC 为受信任的仓库授权原生文件执行器（类型 matrix）并配置固定镜像摘要。新建流水线时选择「原生文件构建」，保存后由流水线管理员打开「基本信息 → 构建产物」，填写构建命令和产物清单。也可以打开 YAML，保留 build.ref 和 build.type，在 build 下加入以下字段。示例仓库包含打包脚本 package.sh。
+
+```yaml
+  name: 打包
+  directory: out
+  prepare:
+    - name: 单元测试
+      run: make test
+  run: ./package.sh "$OUTPUT_DIR"
+  outputs:
+    - platform: browser
+      file: app.zip
+    - platform: board
+      file: app.bin
+      companions: [boot.bin]
+```
+
+流水线在同一个工作区依次运行 prepare 中的公共步骤，然后执行一次 run。脚本可以读取 OUTPUT_DIR 和 BUILD_VERSION。每个步骤启动独立的 shell，公共初始化脚本可写在 setup 中。版本默认取提交号前 12 位，可用 version_file 指向版本文件，directory 可包含 {version}。source_paths 可选，用于限定检出的源码路径。请勿在 YAML 中填写私钥或令牌。
+
+outputs 列出脚本生成的 1 到 16 份产物。每份包含一个标识 platform、一个主文件 file 和可选配套文件 companions。路径相对于产物目录，不能重复。format 默认为 file，也可选 elf-arm、elf-arm64、elf-amd64、macho-arm64、macho-amd64、pe-amd64 校验主文件格式。平台核对全部文件和摘要后，统一保存为一份版本归档。
+
+在 Flow 中点击构建节点查看准备、构建和校验耗时。点击产物节点查看主文件、配套文件和摘要。关联其他流水线时可用 platform 标识引用主文件。历史运行使用当时的产物清单。文件构建本身不推送或部署。
+
+### 逐项执行构建
+
+如果仓库脚本每次只接受一个目标，可将 outputs 列表移至 build.strategy.matrix.include。两种写法互斥。矩阵模式只执行一次 prepare，随后在同一工作区按列表顺序逐项执行 run，脚本读取 MATRIX_PLATFORM、MATRIX_FILE、MATRIX_DIR 和 MATRIX_VERSION。构建命令和产物声明保存在 App2Docker，仓库托管的关联不会改写它们。

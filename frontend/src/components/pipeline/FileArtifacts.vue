@@ -1,7 +1,7 @@
 <template>
   <Card class="mb-4 p-4 text-sm [overflow-wrap:anywhere]">
     <header class="flex flex-wrap items-center gap-2">
-      <h3 class="mr-auto font-semibold">文件制品 · {{ fileModes[pipeline.project_type] }}</h3>
+      <h3 class="mr-auto font-semibold">文件制品 · {{ pipeline.flow?.build ? (pipeline.flow.build.outputs ? "一次构建，多份产物" : "矩阵构建") : fileModes[pipeline.project_type] }}</h3>
       <Badge variant="warning">业务发布关闭</Badge>
       <Button size="sm" variant="outline" :disabled="busy" @click="refresh">刷新制品</Button>
       <Button size="sm" variant="outline" :disabled="busy" @click="preview">预检</Button>
@@ -17,7 +17,7 @@
         <AccordionHeader><AccordionTrigger class="flex w-full items-center justify-between gap-3 rounded-md px-1 py-3 text-left font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring [&[data-state=open]>svg]:rotate-180">
           <span class="break-all">
           {{ item.artifact_name || item.version }} {{ item.version_code ? '· ' + item.version_code : '' }}
-          · {{ item.channel }} · {{ item.commit.slice(0, 10) }} · {{ new Date(item.origin_time || item.created_at).toLocaleString() }}</span>
+          <span v-if="item.outputs || item.matrix"> · {{ (item.outputs || item.matrix).length }} 份产物</span> · {{ item.channel }} · {{ item.commit.slice(0, 10) }} · {{ new Date(item.origin_time || item.created_at).toLocaleString() }}</span>
           <ChevronDown class="size-4 shrink-0" />
         </AccordionTrigger></AccordionHeader>
         <AccordionContent class="pb-3">
@@ -32,11 +32,12 @@
         </div>
         <Button size="sm" variant="secondary" class="mr-2" :disabled="busy" @click="verify(item)">校验完整性</Button>
         <Button size="sm" variant="outline" :disabled="busy" @click="download(item)">下载全部 (.tar)</Button>
-        <div v-for="(info, name) in item.files" :key="name" class="my-2 break-all">
-          <UiButton variant="link" size="compact" type="button" class="max-w-full whitespace-normal break-all text-left" :disabled="busy" @click="download(item,name)">{{ name }}</UiButton>
-          · {{ info.size.toLocaleString() }} B
-          <div class="font-mono text-xs text-muted-foreground">SHA256 {{ info.sha256 }}</div>
-        </div>
+        <ArchiveFiles :item="item">
+          <template #file="{path}">
+            <Button variant="link" size="compact" class="max-w-full whitespace-normal break-all text-left"
+              :disabled="busy" @click="download(item,path)">{{ path }}</Button>
+          </template>
+        </ArchiveFiles>
       </AccordionContent>
       </AccordionItem>
     </AccordionRoot>
@@ -44,6 +45,7 @@
 </template>
 
 <script setup>
+import ArchiveFiles from "./ArchiveFiles.vue";
 import { ChevronDown } from "lucide-vue-next";
 import { AccordionRoot, AccordionItem, AccordionHeader, AccordionTrigger, AccordionContent } from "radix-vue";
 import { Card } from "@/components/ui/card";
@@ -88,7 +90,7 @@ function refresh() {
 function preview() {
   return request(async () => {
     const { data } = await axios.get(base() + "/ci-preview", { timeout: 180000 });
-    message.value = ["预检通过", data.commit, ...data.jobs.map(j => j.name)].join(" · ");
+    message.value = ["预检通过", data.commit, ...(data.outputs || data.matrix || data.jobs).map(j => j.platform || j.name)].join(" · ");
   });
 }
 function run() {
@@ -119,7 +121,7 @@ function download(item, file) {
       { params: { file }, responseType: "blob", timeout: 300000 });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(data);
-    a.download = file || item.project + "-" + item.id.slice(0,12) + ".tar";
+    a.download = file?.split("/").at(-1) || item.project + "-" + item.id.slice(0,12) + ".tar";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   });

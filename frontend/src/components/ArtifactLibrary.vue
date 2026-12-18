@@ -1,4 +1,5 @@
 <script setup>
+import ArchiveFiles from "./pipeline/ArchiveFiles.vue";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import axios from "axios";
 import { Badge } from "@/components/ui/badge";
@@ -214,11 +215,12 @@ onUnmounted(() => lifetime.abort());
       <details class="text-xs text-muted-foreground">
         <summary class="cursor-pointer">{{ row.pipeline_id ? '文件清单与摘要' : 'SHA-256 与上传时间' }}</summary>
         <div v-if="row.pipeline_id" class="mt-2 space-y-2">
-          <div v-for="(file, name) in row.files" :key="name" class="break-all">
-            <a class="text-primary hover:underline" :href="download(row, name)">{{ name }}</a> · {{ size(file.size) }}
-            <Button v-if="row.can_send" size="sm" variant="link" :disabled="!!busy" @click="selectArchive(row, name)">用于传递</Button>
-            <p class="font-mono">{{ file.sha256 }}</p>
-          </div>
+          <ArchiveFiles :item="row">
+            <template #file="{path}">
+              <a class="text-primary hover:underline" :href="download(row, path)">{{ path }}</a>
+              <Button v-if="row.can_send" size="sm" variant="link" :disabled="!!busy" @click="selectArchive(row, path)">用于传递</Button>
+            </template>
+          </ArchiveFiles>
         </div>
         <p v-else class="mt-2 break-all font-mono">{{ row.sha256 }} · {{ date(row.created) }}</p>
       </details>

@@ -151,7 +151,8 @@ def archives(access):
                 results.append(dict(id=row["id"], pipeline_id=key, pipeline=name, can_send=can_send,
                                     name=row.get("artifact_name") or row["version"],
                                     commit=row["commit"], created_at=row["created_at"],
-                                    files=row["files"], task_id=row.get("task_id")))
+                                    files=row["files"], outputs=row.get("outputs"), matrix=row.get("matrix"), platform=row.get("platform"),
+                                    task_id=row.get("task_id")))
         except (OSError, ValueError, KeyError):
             unavailable += 1
     return sorted(results, key=lambda r: r["created_at"], reverse=True), unavailable

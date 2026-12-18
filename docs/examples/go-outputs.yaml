@@ -1,0 +1,38 @@
+# 将以下字段合并到现有流水线的 build 中，保留原有 ref 和 type。
+# 示例仓库包含 go.mod 和 cmd/app，执行镜像提供 Go、sh、tar、sha256sum。
+build:
+  directory: dist/{version}
+  setup: export CGO_ENABLED=0
+  prepare:
+    - name: 单元测试
+      run: go test ./...
+  name: Go 交叉编译
+  run: |
+    for platform in linux-arm linux-arm64 linux-amd64 darwin-arm64 darwin-amd64 windows-amd64; do
+      mkdir -p "$OUTPUT_DIR/$platform"
+      export GOOS="${platform%-*}" GOARCH="${platform#*-}"
+      suffix=""
+      if [ "$GOOS" = windows ]; then suffix=".exe"; fi
+      go build -trimpath -o "$OUTPUT_DIR/$platform/app$suffix" ./cmd/app
+    done
+    echo "$BUILD_VERSION" > "$OUTPUT_DIR/linux-arm/version.txt"
+  outputs:
+    - platform: linux-arm
+      file: linux-arm/app
+      format: elf-arm
+      companions: [linux-arm/version.txt]
+    - platform: linux-arm64
+      file: linux-arm64/app
+      format: elf-arm64
+    - platform: linux-amd64
+      file: linux-amd64/app
+      format: elf-amd64
+    - platform: darwin-arm64
+      file: darwin-arm64/app
+      format: macho-arm64
+    - platform: darwin-amd64
+      file: darwin-amd64/app
+      format: macho-amd64
+    - platform: windows-amd64
+      file: windows-amd64/app.exe
+      format: pe-amd64

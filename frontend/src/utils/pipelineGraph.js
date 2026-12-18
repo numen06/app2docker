@@ -1,17 +1,18 @@
+import { matrixGraph } from './matrixGraph.js'
 import { outputBranches } from './pipelineArtifacts.js'
 import { fileModes, isFileCI } from './fileCI.js'
 import { groups, stages } from './pipelineFlow.js'
 
 const strategies = { select_branches: '分支白名单', filter_match: '匹配配置分支', use_push: '推送分支', use_configured: '配置分支', all: '全部分支' }
 const labels = {
-  manual: '手动', cli: 'CLI', webhook: 'Webhook', cron: '定时', scheduled: '定时', retry: '重试',
+  archived: '已归档', unarchived: '未归档', manual: '手动', cli: 'CLI', webhook: 'Webhook', cron: '定时', scheduled: '定时', retry: '重试',
   completed: '成功', success: '成功', failed: '失败', failure: '失败', cancelled: '已取消', running: '运行中', pending: '等待中', stopped: '已停止',
   skipped: '跳过', notified: '已接受', ignored: '未命中', disabled: '已禁用', started: '已创建',
   restricted: '受限', unknown: '未记录', healthy: '健康', unverified: '未确认', preview: '仅预演',
 }
 export const label = key => labels[key] || key || '未记录'
 export function tone(status) {
-  if (['success', 'healthy', 'completed'].includes(status)) return 'text-emerald-700 dark:text-emerald-400'
+  if (['success', 'healthy', 'completed', 'archived'].includes(status)) return 'text-emerald-700 dark:text-emerald-400'
   if (['failed', 'failure'].includes(status)) return 'text-destructive'
   if (['pending', 'running', 'started'].includes(status)) return 'text-blue-600 dark:text-blue-400'
   if (['preview', 'unverified'].includes(status)) return 'text-amber-700 dark:text-amber-400'
@@ -27,6 +28,9 @@ export function elapsed(ms) {
 }
 
 export function outputsOf(form) {
+  const matrix = form.flow?.build?.outputs || form.flow?.build?.strategy?.matrix?.include
+  if (matrix) return matrix.map(row => row.platform)
+  if (form.project_type === 'matrix') return []
   if (form.project_type === 'feige-android') return ['apk', 'symbols']
   if (form.project_type === 'feige-gateway') return ['linux-arm']
   if (form.project_type === 'github_actions') return []
@@ -69,36 +73,39 @@ export function pipelineGraph(form, info) {
       ['分支映射', mapping || form.webhook_allowed_branches?.join('、')],
       ['定时', form.trigger_schedule && form.cron_expression],
     ])
-  const workflow = run ? plan.workflow : form.workflow_path
-  const dockerfile = !files && (run ? plan.dockerfile : form.dockerfile_name)
-  const stepCount = buildJobs.flatMap(job => job.steps || []).length
-  const build = fileModes[project] || project || '历史配置未记录'
-  add('build', ['trigger'], 'build', '编译构建', build, workflow || dockerfile || (stepCount ? stepCount + ' 个步骤' : '项目构建配置'),
-    [['构建主机', run?.builder], ['Profile', run ? plan.profile : form.profile], ['任务', run?.task_id]],
-    { status: buildJob?.status || run?.status, link: log, action: '查看构建日志', jobs: buildJobs,
-      duration: buildJob?.duration_ms ?? (!run?.publications?.length ? run?.duration_ms : undefined) })
+  if (!matrixGraph(add, form, run, buildJob, log)) {
+    const workflow = run ? plan.workflow : form.workflow_path
+    const dockerfile = !files && (run ? plan.dockerfile : form.dockerfile_name)
+    const stepCount = buildJobs.flatMap(job => job.steps || []).length
+    const build = fileModes[project] || project || '历史配置未记录'
+    add('build', ['trigger'], 'build', '编译构建', build, workflow || dockerfile || (stepCount ? stepCount + ' 个步骤' : '项目构建配置'),
+      [['构建主机', run?.builder], ['Profile', run ? plan.profile : form.profile], ['任务', run?.task_id]],
+      { status: buildJob?.status || run?.status, link: log, action: '查看构建日志', jobs: buildJobs,
+        duration: buildJob?.duration_ms ?? (!run?.publications?.length ? run?.duration_ms : undefined) })
 
-  const images = run?.images || [], bundles = run?.artifacts || []
-  const outputs = run ? [...images.map(i => i.name), ...bundles.flatMap(b => Object.keys(b.files))] : outputsOf(form)
-  const tag = run ? run.tag : form.tag
-  const image = run ? run.image : form.image_name
-  const fields = [
-    ['镜像', !files && image && [image, tag].filter(Boolean).join(':')],
-    ['仓库', !files && !run && (form.push ? '构建后推送' : '仅构建')],
-    ...images.map(i => [i.name, i.repository + '@' + i.digest]),
-    ...bundles.flatMap(b => [['归档', b.id], ...Object.entries(b.files).map(([name, meta]) => [name, meta.sha256])]),
-    ...(run?.received || []).map(f => ['已接收', f.name + ' · ' + f.sha256]),
-    ['归档', run?.artifacts_unavailable && '索引不可用'],
-  ]
-  const summary = outputs.join(' · ') || (run ? '没有产物摘要' : '由工作流声明')
-  const archive = buildJob?.steps?.find(step => step.name === '校验与归档')
-  const imageCount = run ? images.length : files ? 0 : outputs.length
-  const fileCount = run ? outputs.length - images.length : 0
-  const count = [imageCount && imageCount + ' 个镜像', fileCount && fileCount + ' 个文件']
-    .filter(Boolean).join(' · ')
-  add('outputs', ['build'], 'artifact', '产物', files ? '文件归档' : project ? '镜像' : '构建输出', summary, fields,
-    { caption: count || summary, duration: archive?.duration_ms, status: archive?.status,
-      link: log, action: '查看构建日志' })
+    const images = run?.images || [], bundles = run?.artifacts || []
+    const outputs = run ? [...images.map(i => i.name), ...bundles.flatMap(b => Object.keys(b.files))] : outputsOf(form)
+    const tag = run ? run.tag : form.tag
+    const image = run ? run.image : form.image_name
+    const fields = [
+      ['镜像', !files && image && [image, tag].filter(Boolean).join(':')],
+      ['仓库', !files && !run && (form.push ? '构建后推送' : '仅构建')],
+      ...images.map(i => [i.name, i.repository + '@' + i.digest]),
+      ...bundles.flatMap(b => [['归档', b.id], ...Object.entries(b.files).map(([name, meta]) => [name, meta.sha256])]),
+      ...(run?.received || []).map(f => ['已接收', f.name + ' · ' + f.sha256]),
+      ['归档', run?.artifacts_unavailable && '索引不可用'],
+    ]
+    const summary = outputs.join(' · ') || (run ? '没有产物摘要' : '由工作流声明')
+    const archive = buildJob?.steps?.find(step => step.name === '校验与归档')
+    const imageCount = run ? images.length : files ? 0 : outputs.length
+    const fileCount = run ? outputs.length - images.length : 0
+    const count = [imageCount && imageCount + ' 个镜像', fileCount && fileCount + ' 个文件']
+      .filter(Boolean).join(' · ')
+    add('outputs', ['build'], 'artifact', '产物', files ? '文件归档' : project ? '镜像' : '构建输出', summary, fields,
+      { caption: count || summary, duration: archive?.duration_ms, status: archive?.status,
+        link: log, action: '查看构建日志' })
+
+  }
 
   if (!run && channel) {
     add('channel', ['outputs'], 'publish', '已有发布规则', options.publish[channel.ref]?.name,
@@ -158,7 +165,7 @@ export function pipelineGraph(form, info) {
   }
   // Worker spans use a monotonic clock. Don't mix them with server wall time or count nested steps twice.
   const timed = jobs.length > 0 && jobs.every(job => Number.isFinite(job.duration_ms))
-  return { nodes, edges, outputs: outputBranches(run, project),
+  return { nodes, edges, outputs: outputBranches(run),
     duration: timed ? jobs.reduce((total, job) => total + job.duration_ms, 0) : run?.duration_ms,
     durationLabel: timed ? '作业累计' : '构建任务' }
 }

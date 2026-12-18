@@ -1,7 +1,7 @@
 import { graphlib, layout } from '@dagrejs/dagre'
 
 const phases = {
-  trigger: '触发', build: '编译构建', artifact: '产物', entry: '产物明细', hook: '回调',
+  platform: '产物', trigger: '触发', build: '编译构建', artifact: '产物', entry: '产物明细', hook: '回调',
   deploy: '部署', host: '目标主机', publish: '发布', downstream: '下游',
 }
 
@@ -12,7 +12,7 @@ export function pipelineLayout({nodes, edges, imported}, mobile) {
   const g = new graphlib.Graph()
   g.setGraph({ rankdir: 'LR', ranksep: 46, nodesep: 14 })
   for (const {id, data} of nodes) {
-    g.setNode(id, {width, height: data.parallel ? 54 : mobile ? 84 : 108})
+    g.setNode(id, {width, height: data.parallel ? 54 : data.compact ? 82 : mobile ? 84 : 108})
   }
   for (const e of [...edges].reverse()) g.setEdge(e.source, e.target, {})
   layout(g)
@@ -28,7 +28,7 @@ export function pipelineLayout({nodes, edges, imported}, mobile) {
   const join = id => g.inEdges(id).length > 1
   let top = 0
   for (const [x, column] of [...columns].sort(([a],[b]) => a - b)) {
-    const names = new Set(column.map(({data}) => imported ? data.section : phases[data.kind]))
+    const names = new Set(column.map(({data}) => imported || (data.kind === 'artifact' && data.section === '版本归档') ? data.section : phases[data.kind]))
     const title = [...names].join(' / ')
     if (!mobile) headers.push({ id: 'lane-' + x, type: 'lane', position: {x, y:0},
       data: { title, count: column.length, index: headers.length + 1, width, height:g.graph().height + 56 } })

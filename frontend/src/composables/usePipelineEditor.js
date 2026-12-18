@@ -1066,6 +1066,19 @@ async function savePipeline() {
 
   saving.value = true;
   try {
+    const flow = formData.value.flow;
+    const changedFlow = editingPipeline.value && flow &&
+      JSON.stringify(flow) !== JSON.stringify({source:"platform", ...editingPipeline.value.flow});
+    const savedFlow = flow?.source === "repository" ? {source:"repository",build:flow.build} : flow;
+    // A change scoped to Flow must not validate or rewrite Docker and Webhook fields.
+    if (changedFlow && fieldsWithoutFlow() === originalFields) {
+      const pipelineId = editingPipeline.value.pipeline_id;
+      await axios.put(`/api/pipelines/${pipelineId}`, {flow:savedFlow});
+      await loadPipelineForEdit(pipelineId, {force:true});
+      toastSuccess("流水线更新成功");
+      if (onSaved) onSaved(pipelineId);
+      return pipelineId;
+    }
     const mappingBuild = buildBranchTagMappingObject(
       formData.value.branch_tag_mapping
     );
@@ -1088,7 +1101,7 @@ async function savePipeline() {
       webhook_branch_filter = false;
       webhook_use_push_branch = true;
     } else if (webhookStrategy === "select_branches") {
-      if (Object.keys(mappingObj).length === 0) {
+      if (!isFileCI(formData.value) && Object.keys(mappingObj).length === 0) {
         toastError("白名单模式请至少添加一个分支标签映射");
         saving.value = false;
         return false;
@@ -1102,7 +1115,8 @@ async function savePipeline() {
     }
 
     const webhook_allowed_branches =
-      webhookStrategy === "select_branches" ? Object.keys(mappingObj) : [];
+      webhookStrategy === "select_branches"
+        ? (isFileCI(formData.value) ? formData.value.webhook_allowed_branches : Object.keys(mappingObj)) : [];
 
     // 确保 template 和 use_project_dockerfile 的一致性
     // 如果使用项目 Dockerfile，则清空 template
@@ -1371,12 +1385,8 @@ async function savePipeline() {
 
     if (editingPipeline.value) {
       const pipelineId = editingPipeline.value.pipeline_id;
-      const flow = formData.value.flow;
-      if (flow && JSON.stringify(flow) !== JSON.stringify({source:"platform", ...editingPipeline.value.flow})) {
-        payload.flow = flow.source === "repository" ? {source:"repository"} : flow;
-      }
-      const changes = payload.flow && fieldsWithoutFlow() === originalFields ? {flow:payload.flow} : payload;
-      await axios.put(`/api/pipelines/${pipelineId}`, changes);
+      if (changedFlow) payload.flow = savedFlow;
+      await axios.put(`/api/pipelines/${pipelineId}`, payload);
       await loadPipelineForEdit(pipelineId, { force: true });
       toastSuccess("流水线更新成功");
       if (onSaved) onSaved(pipelineId);

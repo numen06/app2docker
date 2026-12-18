@@ -78,7 +78,7 @@ def check_outputs(folder, spec, names):
                 certificate_sha256=fingerprint, version_code=code)
 
 
-def receive(stream, folder, names):
+def receive(stream, folder, names, executable=None):
     remaining = set(names)
     total = 0
     with tarfile.open(mode="r|*", fileobj=stream) as archive:
@@ -93,6 +93,8 @@ def receive(stream, folder, names):
             path.parent.mkdir(exist_ok=True, parents=True)
             with archive.extractfile(entry) as src, path.open("xb") as dst:
                 shutil.copyfileobj(src, dst)
+            if executable is not None and entry.mode & 0o111:
+                executable.append(entry.name)
             remaining.remove(entry.name)
     require(not remaining, "缺少制品 " + ", ".join(sorted(remaining)))
 
@@ -103,7 +105,13 @@ class FileArtifacts:
 
     def archive(self, spec, stream):
         generic = spec["project"] == "github_actions"
-        if generic:
+        output_key = "outputs" if "outputs" in spec else "matrix"
+        outputs = spec.get(output_key)
+        if outputs is not None:
+            from backend.ci_matrix import filenames, validate_targets
+            validate_targets(outputs)
+            names = filenames(outputs)
+        elif generic:
             name = spec["artifact_name"]
             require(re.fullmatch(r"[\w-][\w.-]{0,79}", name), "制品名称无效")
             names = [name + ".tar"]
@@ -113,9 +121,16 @@ class FileArtifacts:
         self.root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".pending-", dir=self.root) as tmp:
             folder = Path(tmp)
-            receive(stream, folder, names)
-            details = (dict(channel="workflow", platform="linux", artifact_name=name)
-                       if generic else check_outputs(folder, spec, names))
+            executable = []
+            receive(stream, folder, names, executable)
+            if outputs is not None:
+                from backend.ci_matrix import verify_binary
+                for row in outputs:
+                    verify_binary(folder / row["file"], row.get("format", "file"))
+                details = {output_key: outputs, "executable": executable, "channel": "snapshot", "signed": False}
+            else:
+                details = (dict(channel="workflow", platform="linux", artifact_name=name)
+                           if generic else check_outputs(folder, spec, names))
             meta = {key: spec[key] for key in ("project", "commit", "version", "builder", "toolchain")}
             for key in ("run_id", "attempt", "parent_task_id", "source_sha256", "task_id", "team_id", "pipeline_id", "config_sha256", "workflow_path", "origin_id", "origin_task_id", "origin_time"):
                 if key in spec:
@@ -130,7 +145,11 @@ class FileArtifacts:
                         f"{v['sha256']}  {k}\n" for k, v in files.items()))
                 with (folder / name).open("rb") as src:
                     files[name] = dict(size=os.fstat(src.fileno()).st_size, sha256=digest(src))
-            require(files[names[0]]["sha256"] == spec["sha256"], "构建输出与传输内容不一致")
+            if outputs is not None:
+                require({name: files[name]["sha256"] for name in names} == spec["checksums"],
+                        "声明产物与传输内容不一致")
+            else:
+                require(files[names[0]]["sha256"] == spec["sha256"], "构建输出与传输内容不一致")
             record = dict(meta, files=files)
             raw = json.dumps(record, sort_keys=True, ensure_ascii=False).encode()
             key = hashlib.sha256(raw).hexdigest()
@@ -176,8 +195,11 @@ class FileArtifacts:
 
     def export(self, key, output):
         record = self.verify(key)
-        executables = (set(expected_files(GATEWAY, record["version"]))
-                       if record["project"] == GATEWAY else set())
+        if record.get("outputs") or record.get("matrix"):
+            executables = set(record["executable"])
+        else:
+            executables = (set(expected_files(GATEWAY, record["version"]))
+                           if record["project"] == GATEWAY else set())
         with tarfile.open(fileobj=output, mode="w|") as archive:
             for name, meta in record["files"].items():
                 entry = tarfile.TarInfo(name)

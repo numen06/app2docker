@@ -30,7 +30,10 @@ def identifier(value):
 
 
 def validate(flow):
-    require(isinstance(flow, dict) and set(flow) <= {*KINDS, "source"}, "关联配置包含未知字段")
+    require(isinstance(flow, dict) and set(flow) <= {*KINDS, "source", "build"}, "关联配置包含未知字段")
+    if "build" in flow:
+        from backend.ci_matrix import validate as validate_matrix
+        validate_matrix(flow["build"])
     source = flow.get("source", "platform")
     require(source in ("platform", "repository"), "关联配置来源无效")
     for kind in KINDS:
@@ -138,6 +141,13 @@ def catalog(db, pipeline, user):
 def validate_update(pipeline, flow, user):
     validate(flow)
     require(pipeline and pipeline.get("team_id"), "流水线必须属于团队")
+    if "build" in flow:
+        from backend.ci_runner import GATEWAY, MATRIX
+        require(pipeline["project_type"] in (GATEWAY, MATRIX), "请选择原生文件构建执行器")
+    if flow.get("build") != (pipeline.get("flow") or {}).get("build"):
+        with get_db_session() as db:
+            require(get_effective_permission(db, user, "pipeline", pipeline["pipeline_id"]) == "admin",
+                    "修改构建命令需要流水线管理权限")
     if not any(flow.get(kind) for kind in KINDS):
         return
     with get_db_session() as db:
@@ -192,7 +202,7 @@ def snapshot(db, task):
         cfg = db.query(DeployConfig).filter_by(team_id=task.team_id, config_id=link["ref"]).first()
         if cfg:
             targets[cfg.config_id] = target_snapshot(cfg)
-    plan = dict(flow=flow, targets=targets, project=pipeline.project_type, trigger=task.trigger_source,
+    plan = dict(flow={k:v for k,v in flow.items() if k != "build"}, targets=targets, project=pipeline.project_type, trigger=task.trigger_source,
                 branch=task.branch, profile=pipeline.profile, workflow=pipeline.workflow_path,
                 services=pipeline.selected_services or [], dockerfile=pipeline.dockerfile_name,
                 hooks=[hook_plan(db, task.team_id, h) for h in pipeline.post_build_webhooks or []
@@ -362,7 +372,8 @@ def read_flow(request, pipeline_id, task_id=None):
                 plan["targets"] = {k:v for k,v in targets.items() if k in options["deploy"]}
             ci = trace.evidence if trace else {}
             response["run"] = dict(task_id=task_id, plan=plan, jobs=ci.get("jobs", []),
-                duration_ms=task_duration_ms(task),
+                duration_ms=task_duration_ms(task), matrix=ci.get("matrix"), prepare=ci.get("prepare"),
+                outputs=ci.get("outputs"), build_name=ci.get("build_name"),
                 trigger=(task.trigger_source if task else trace.trigger_source if trace else
                          history.trigger_source if history else plan.get("trigger")),
                 branch=(task.branch if task else None) or ci.get("ref") or plan.get("branch"),
@@ -378,7 +389,8 @@ def read_flow(request, pipeline_id, task_id=None):
                 hooks = [dict(h, status="unknown") for h in plan.get("hooks", [])]
             if trace:
                 try:
-                    response["run"]["artifacts"] = [dict(id=r["id"], files=r["files"], name=r.get("artifact_name"))
+                    response["run"]["artifacts"] = [dict(id=r["id"], files=r["files"], name=r.get("artifact_name"),
+                         version=r.get("version"), platform=r.get("platform"), matrix=r.get("matrix"), outputs=r.get("outputs"))
                         for r in access(p).list() if owned(p, r) and r.get("task_id") == task_id]
                 except (OSError, ValueError):
                     response["run"]["artifacts_unavailable"] = True
@@ -408,8 +420,11 @@ def resolve_outputs(run):
     for image in run.get("images", []):
         possible.setdefault(image["name"], set()).add(image["repository"] + "@" + image["digest"])
     for bundle in run.get("artifacts", []):
+        platforms = {r["file"]:r["platform"] for r in bundle.get("outputs") or bundle.get("matrix") or []}
         for name, meta in bundle["files"].items():
             aliases = {name}
+            if name in platforms:
+                aliases.add(platforms[name])
             if name.endswith(".apk"):
                 aliases.add("apk")
             if name == SYMBOLS:

@@ -4,7 +4,7 @@ export const stages = { publish: "发布渠道", deploy: "部署任务", downstr
 export const groups = Object.keys(stages);
 
 export function pipelineYaml(form, flow = form.flow) {
-  const build = { ref: form.pipeline_id, type: form.project_type };
+  const build = { ...form.flow?.build, ref: form.pipeline_id, type: form.project_type };
   if (form.workflow_path) build.workflow = form.workflow_path;
   if (form.profile) build.profile = form.profile;
   const push = {
@@ -31,7 +31,7 @@ export function applyPipelineYaml(text, form) {
   if (text.length > 65536) throw Error("YAML 过大");
   const doc = load(text, { schema: JSON_SCHEMA, maxAliasCount: 0 });
   fields(doc, ["name", "trigger", "build", ...groups], "流水线");
-  fields(doc.build, ["ref", "type", "profile", "workflow"], "build");
+  fields(doc.build, ["ref", "type", "profile", "workflow", "outputs", "name", "strategy", "prepare", "setup", "run", "version_file", "directory", "source_paths"], "build");
   fields(doc.trigger, ["branch", "cron", "push"], "trigger");
   const push = doc.trigger.push;
   if (push) {
@@ -49,6 +49,27 @@ export function applyPipelineYaml(text, form) {
   if (![doc.name, doc.trigger.branch, doc.trigger.cron ?? "", doc.build.profile ?? ""]
     .every(v => typeof v === "string") || !doc.name.trim()) throw Error("请检查名称、分支、定时和 profile");
   const next = { source: "platform" };
+  const {ref, type, profile, workflow, ...build} = doc.build;
+  if (Object.keys(build).length) {
+    if (!["matrix", "feige-gateway"].includes(type)) throw Error("请选择原生文件构建执行器");
+    if (("outputs" in build) === ("strategy" in build)) throw Error("请选择 outputs 或 strategy 其中一种");
+    if ("strategy" in build) {
+      fields(build.strategy, ["matrix"], "build.strategy");
+      fields(build.strategy.matrix, ["include"], "build.strategy.matrix");
+    }
+    const rows = build.outputs || build.strategy?.matrix.include;
+    if (!Array.isArray(rows) || !rows.length || rows.length > 16 ||
+        !build.directory || typeof build.run !== "string" || !build.run.trim())
+      throw Error("请配置产物目录、构建命令和 1 至 16 份产物");
+    const seen = new Set();
+    for (const row of rows) {
+      fields(row, ["platform","file","format","companions"], "构建产物");
+      if (!row.platform || !row.file || seen.has(row.platform) ||
+          (row.companions && !Array.isArray(row.companions))) throw Error("缺少平台、产物路径或存在重复目标");
+      seen.add(row.platform);
+    }
+    next.build = build;
+  }
   for (const kind of groups) {
     if (!(kind in doc)) continue;
     const rows = doc[kind];

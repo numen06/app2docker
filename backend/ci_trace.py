@@ -11,7 +11,10 @@ from backend.models import CIRun
 def queued(task, cfg):
     snap = cfg["ci"]
     data = {key: snap[key] for key in ("ref", "commit", "builder", "config_sha256",
-            "source_sha256", "project", "parent_task_id", "actor", "delivery") if key in snap}
+            "source_sha256", "project", "outputs", "matrix", "parent_task_id", "actor", "delivery") if key in snap}
+    if snap.get("build"):
+        data["build_name"] = snap["build"].get("name")
+        data["prepare"] = [s["name"] for s in snap["build"].get("prepare", [])]
     data["jobs"] = []
     return CIRun(task_id=task, team_id=cfg["team_id"], pipeline_id=cfg["pipeline_id"],
                  trigger_source=cfg["trigger_source"], run_id=snap["run_id"],

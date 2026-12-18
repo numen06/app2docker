@@ -81,6 +81,7 @@ const short = value => value?.slice(0,12);
     <p v-if="!task && repo" class="rounded-lg bg-muted p-3">从本次提交的 .app2docker.yaml 读取关联。{{ info?.repository ? "下方展示最近一次读取结果 · " + short(info.repository.task_id) : "尚未读取仓库关联。" }}</p>
     <template v-if="section==='yaml'">
       <p class="text-muted-foreground">与配置表单共用一次保存。build.ref 指向当前流水线，分支使用 Git 配置，trigger.push 与 Webhook 规则同步。凭证由目标管理。</p>
+      <p v-if="form.flow?.build || form.project_type === 'matrix'" class="text-muted-foreground">一次构建生成多份产物时，用 build.outputs 声明文件。需要逐项执行时才用 strategy.matrix.include。<RouterLink class="text-primary" to="/support/pipeline">查看配置说明</RouterLink></p>
       <Textarea v-model="draft" :readonly="repo" spellcheck="false" class="min-h-96 font-mono text-sm" aria-label="流水线 YAML"/>
       <p v-if="yamlError" role="alert" class="text-destructive">{{ yamlError }}</p>
       <Button v-if="!repo" size="sm" variant="outline" @click="apply">校验并同步到表单</Button>
@@ -123,7 +124,7 @@ const short = value => value?.slice(0,12);
         <RouterLink class="text-primary" :to="taskLocation(task)">构建详情</RouterLink>
       </div>
       <PipelineGraph :key="task || form.pipeline_id" :graph="graph"/>
-      <p v-if="graph.nodes.length === 3" class="text-muted-foreground">{{ task ? "无已关联的下游记录" : "尚未关联发布、部署或下游流水线" }}</p>
+      <p v-if="!graph.nodes.some(n => ['deploy','downstream','publish','hook'].includes(n.data.kind))" class="text-muted-foreground">{{ task ? "无已关联的下游记录" : "尚未关联发布、部署或下游流水线" }}</p>
     </template>
   </section>
 </template>

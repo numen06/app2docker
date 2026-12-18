@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { onKeyStroke, useResizeObserver } from "@vueuse/core";
 import { VueFlow, Handle, MarkerType } from "@vue-flow/core";
 import { Background } from "@vue-flow/background";
-import { expandOutputs } from "@/utils/pipelineArtifacts";
+import { expandOutputs, fileSize } from "@/utils/pipelineArtifacts";
 import { pipelineLayout } from "@/utils/pipelineLayout";
 import { GitBranch, Hammer, Package, UploadCloud, Webhook, Server, Layers, Workflow,
   Timer, Mail, ShieldCheck, Minus, Plus, Scan, Maximize2, Minimize2, ArrowUpRight } from "lucide-vue-next";
@@ -13,7 +13,7 @@ import { elapsed, label, tone } from "@/utils/pipelineGraph";
 
 const props = defineProps({ graph: { type: Object, required: true } });
 const icons = { trigger: GitBranch, build: Hammer, artifact: Package, publish: UploadCloud,
-  entry: Package, sign: ShieldCheck, notify: Mail, hook: Webhook, deploy: Layers, host: Server, downstream: Workflow };
+  platform: Package, entry: Package, sign: ShieldCheck, notify: Mail, hook: Webhook, deploy: Layers, host: Server, downstream: Workflow };
 const canvas = ref(null), api = shallowRef(null);
 const width = ref(0), height = ref(0);
 // The layout also controls canvas height. Never resize inside an observer delivery.
@@ -44,7 +44,7 @@ const drawing = computed(() => {
   const edges = visibleGraph.value.edges.map(({id, source, target, preview}) => {
     const status = states.get(target);
     const color = preview ? "#c6851e" : ["failed", "failure"].includes(status) ? "#e05454"
-      : ["completed", "success"].includes(status) ? "#19a57c" : "#7393c2";
+      : ["completed", "success", "archived"].includes(status) ? "#19a57c" : "#7393c2";
     return { id, source, target, type:vertical.value ? "smoothstep" : "default",
       style: { stroke:color, strokeWidth:2, strokeDasharray:preview ? "5 5" : undefined },
       markerEnd: { type:MarkerType.ArrowClosed, color, width:14, height:14 } };
@@ -62,7 +62,7 @@ const viewport = computed(() => {
 watch(() => visibleGraph.value.nodes, nodes => {
   if (!nodes.some(n => n.id === selected.value)) {
     selected.value = (nodes.find(n => ["failed","failure"].includes(n.data.status)) ||
-      nodes.find(n => n.data.parallel) ||
+      nodes.find(n => n.data.parallel || n.data.kind === "platform") ||
       nodes.find(n => n.data.kind === "deploy" && n.data.link) || nodes.at(-1))?.id;
   }
 }, { immediate: true });
@@ -120,7 +120,7 @@ watch(viewport, fit, { flush:"post" });
         </template>
         <template #node-stage="{ id, data }">
           <Handle v-if="data.input" type="target" :position="data.input" />
-          <Button variant="ghost" size="compact" class="flow-step nodrag nopan" :class="{compact:vertical,parallel:data.parallel}"
+          <Button variant="ghost" size="compact" class="flow-step nodrag nopan" :class="{compact:vertical || data.compact,parallel:data.parallel}"
             :data-kind="data.kind" :data-status="data.status" :title="data.title"
             :style="{width:data.width+'px',height:data.height+'px'}" :aria-pressed="selected === id" @click="selected = id">
             <span class="flex w-full items-center gap-2">
@@ -169,6 +169,13 @@ watch(viewport, fit, { flush:"post" });
           <span :class="tone(step.status)">{{ label(step.status) }}</span>
         </div>
       </div>
+      <details v-if="active.companions?.length" class="rounded-lg border px-3 py-2 text-xs">
+        <summary class="cursor-pointer font-medium">配套文件 · {{ active.companions.length }}</summary>
+        <div v-for="item in active.companions" :key="item.name" class="mt-2 space-y-1">
+          <p>{{ item.name }} {{ fileSize(item.size) }}</p>
+          <p class="font-mono text-muted-foreground">{{ item.sha256 }}</p>
+        </div>
+      </details>
       <dl v-if="active.fields.length" class="grid grid-cols-[minmax(4rem,auto)_1fr] gap-x-4 gap-y-1.5 text-xs leading-5">
         <template v-for="([name,value],index) in active.fields" :key="index">
           <dt class="max-w-28 sm:max-w-44 text-muted-foreground">{{ name }}</dt><dd class="min-w-0">{{ value }}</dd>
@@ -197,7 +204,7 @@ watch(viewport, fit, { flush:"post" });
 .flow-step:hover, .flow-step[aria-pressed=true] { background:hsl(var(--card)); border-color:#548bf6; box-shadow:0 0 0 3px #2563eb1c; }
 .node-icon { display:grid; place-items:center; width:26px; height:26px; border-radius:7px; color:#2563eb; background:#dbeafe; }
 [data-kind=notify] .node-icon,[data-kind=trigger] .node-icon,[data-kind=hook] .node-icon { color:#7c3aed; background:#ede9fe; }
-[data-kind=entry] .node-icon,[data-kind=sign] .node-icon,[data-kind=artifact] .node-icon { color:#b45309; background:#fef3c7; }
+[data-kind=platform] .node-icon,[data-kind=entry] .node-icon,[data-kind=sign] .node-icon,[data-kind=artifact] .node-icon { color:#b45309; background:#fef3c7; }
 [data-kind=publish] .node-icon,[data-kind=deploy] .node-icon,[data-kind=host] .node-icon { color:#047857; background:#d1fae5; }
 .flow-step:is([data-status=failed],[data-status=failure]) { border-color:#e05454; }
 .graph-canvas :deep(.vue-flow__node-lane) { z-index:-1 !important; pointer-events:none !important; }

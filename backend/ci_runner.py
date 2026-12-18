@@ -13,6 +13,7 @@ import threading
 import uuid
 from urllib.parse import urlsplit
 
+from backend import ci_matrix
 from backend.ci_trace import Trace
 from backend import android_prod_release as prod
 from backend.ci_presets import ANDROID_BUILD, GATEWAY_BUILD, REHEARSAL_KEY
@@ -20,7 +21,8 @@ from backend.ci_workflow import compile_workflow, execute, check, safe_path, Not
 from backend.file_artifacts import APK, GATEWAY, FileArtifacts, digest, expected_files, MAX_BYTES
 
 ACTIONS = "github_actions"
-TYPES = (APK, GATEWAY, ACTIONS)
+MATRIX = "matrix"
+TYPES = (APK, GATEWAY, ACTIONS, MATRIX)
 LOCK = threading.Lock()
 ROOT = Path("data/file_ci")
 
@@ -77,7 +79,13 @@ def config(p, trigger, branch, ref_type, commit=None):
     check(trigger in ("manual", "cli", "webhook"), "文件构建仅支持手动或 Push")
     check(not p.get("push") and not p.get("post_build_webhooks") and not p.get("branch_tag_mapping")
           and not p.get("selected_services"), "文件构建不能绑定镜像推送、多服务或构建后回调")
-    if prod.production(p):
+    build = (p.get("flow") or {}).get("build")
+    if build is not None:
+        check(project in (MATRIX, GATEWAY), "此执行器不支持原生文件构建")
+        ci_matrix.validate(build)
+    if project == MATRIX:
+        check(build and ref_type == "branch" and branch == p.get("branch"), "需要文件构建配置和已授权的配置分支")
+    elif prod.production(p):
         if not prod.permitted(p, trigger, branch, ref_type) or commit:
             raise NotTriggered("正式版仅允许手动构建 master 最新提交")
     elif project != ACTIONS:
@@ -87,6 +95,7 @@ def config(p, trigger, branch, ref_type, commit=None):
         check(re.fullmatch("[a-f0-9]{40}", commit or ""), "Push 缺少完整提交 SHA")
     return {**{k: p.get(k) for k in ("pipeline_id", "team_id", "git_url", "source_id",
             "created_by", "project_type", "workflow_path", "config_source")},
+            "build": build,
             "flow_source": (p.get("flow") or {}).get("source", "platform"),
             "branch": branch, "git_ref_type": ref_type, "trigger_source": trigger,
             "source_commit": commit, "image_name": project, "tag": "ci", "should_push": False}
@@ -194,10 +203,18 @@ def prepare(cfg, preview=False):
             snapshot.update(plan=plan, config_sha256=plan["sha256"])
         else:
             check(project in mapping, "缺少 NUC 构建镜像")
-            script = native_script(project, cfg)
-            snapshot.update(image=mapping[project], config_sha256=hashlib.sha256(script.encode()).hexdigest())
+            if cfg.get("build"):
+                build = cfg["build"]
+                snapshot.update(image=mapping[project], config_sha256=ci_matrix.fingerprint(build),
+                                build=build)
+                snapshot["outputs" if "outputs" in build else "matrix"] = ci_matrix.targets(build)
+            else:
+                script = native_script(project, cfg)
+                snapshot.update(image=mapping[project], config_sha256=hashlib.sha256(script.encode()).hexdigest())
         if not preview:
             paths = ["backend", "frontend", "Makefile", "VERSION", "scripts", "models", "template"] if project == GATEWAY else []
+            if snapshot.get("build"):
+                paths = snapshot["build"].get("source_paths", [])
             git("archive", "--format=tar", "--output=checkout.tar", sha, *paths)
             archive = root / "checkout.tar"
             with archive.open("rb") as f:
@@ -230,6 +247,7 @@ def enqueue(manager, pipeline, request, retry_of=None, actor=None):
         snap.update(initial_trigger=trigger, actor=actor or trigger)
         if trigger == "webhook" and (previous or request).get("delivery"):
             snap["delivery"] = (previous or request)["delivery"]
+        cfg.pop("build", None)
         cfg.update(ci=snap, source_commit=snap["commit"])
         return manager.create_task("build_from_source", **cfg)
     except Exception:
@@ -264,7 +282,8 @@ class Worker:
         command(["docker", "run", "-d", "--rm", "--pull=never", "--name", self.name,
                  "--label", "app2docker.file-ci=" + self.task, "--init", "--pids-limit=1200",
                  "--memory=10g", "--cpus=4", "--security-opt=no-new-privileges", "-w", "/work",
-                 *flags, "--entrypoint", "sleep", image, "3900" if self.cfg["project_type"] == APK else "2100"])
+                 *flags, "--entrypoint", "sleep", image,
+                 "5400" if self.snapshot.get("build") else "3900" if self.cfg["project_type"] == APK else "2100"])
         try:
             yield self
         finally:
@@ -487,6 +506,8 @@ def run_task(manager, task, cfg):
             store = FileArtifacts(base / "artifacts")
             if cfg["project_type"] == ACTIONS:
                 worker.workflow(store)
+            elif worker.snapshot.get("build"):
+                ci_matrix.execute(worker, store, command, write_tar)
             else:
                 artifact = worker.native(store)
                 if cfg["project_type"] == APK:

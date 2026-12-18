@@ -87,19 +87,52 @@ const {expandOutputs} = await import('../src/utils/pipelineArtifacts.js');
 const names = ['SHA256SUMS','build.txt','linux-arm','rescue/linux-arm/feige-supervisor',
   ...['runit-shim','runsvdir','runsv','sv'].map(n=>'rescue/linux-arm/runit/bin/'+n)];
 const files = Object.fromEntries(names.map(name=>[name,{size:2048,sha256:'a'.repeat(64)}]));
-const gateway = pipelineGraph(form,{options,run:{project:'feige-gateway',task_id:'g',artifacts:[{id:'bundle',files}]}});
-assert.equal(gateway.nodes[2].data.caption,'8 个文件');
-const expanded = expandOutputs(gateway);
-assert.equal(links(expanded,'outputs').length,7);
-assert.equal(expanded.nodes[3].data.summary,'网关主程序 · 2.0 KiB');
-assert.equal(expanded.nodes[5].data.shortTitle,'runit-shim');
-assert.equal(expanded.nodes.at(-1).data.fields.length,3);
-assert.equal(gateway.nodes.length,3);
+const gateway = pipelineGraph(form,{options,run:{project:'feige-gateway',task_id:'g',artifacts:[{id:'bundle',platform:'linux-arm',files}]}});
+assert.equal(gateway.nodes[2].data.title,'Linux ARM');
+assert.equal(gateway.nodes[2].data.companions.length,5);
+assert.equal(gateway.outputs.length,0);
 assert.ok(links(expandOutputs(evidence),'outputs').includes('release-0'));
-assert.equal(expandOutputs({...gateway,outputs:[...gateway.outputs,...gateway.outputs]}).nodes.length,17);
-console.log('Multi-output archives · 6 programs, 2 metadata files and independent release edges passed');
+const matrix = [{platform:'browser',file:'site.zip'}, {platform:'board',file:'app.bin',companions:['boot.bin']}];
+const generic = {...form,project_type:'matrix',flow:{source:'platform',build:{
+  directory:'out',run:'make "$MATRIX_PLATFORM"',strategy:{matrix:{include:matrix}}}}};
+const y = pipelineYaml(generic);
+const edited = {...generic,flow:{}};
+applyPipelineYaml(y,edited);
+assert.deepEqual(edited.flow,generic.flow);
+const graph = pipelineGraph(generic,{options});
+assert.deepEqual(links(graph,'build'),['platform-0','platform-1']);
+assert.deepEqual(links(graph,'platform-1'),['outputs']);
+const past = pipelineGraph(generic,{options,run:{project:'matrix',matrix:[matrix[0]],status:'failed',
+  jobs:[{steps:[{platform:'browser',status:'failure',duration_ms:99}]}]}});
+assert.equal(past.nodes[2].data.status,'failure');
+assert.equal(past.nodes.at(-1).data.status,'skipped');
+assert.equal(past.nodes.filter(n=>n.data.kind==='platform').length,1);
+const {fileGroups} = await import('../src/utils/pipelineArtifacts.js');
+assert.deepEqual(fileGroups({matrix,files:{'site.zip':{},'app.bin':{},'boot.bin':{},'build.txt':{}}})
+  .map(g=>g.names.length),[1,2,1]);
+console.log('Matrix graph · historical isolation, YAML round trip, companion grouping and failures passed');
 
 assert.equal(preview.nodes[2].data.caption,'1 个镜像');
 assert.equal(pipelineGraph({...form,project_type:'feige-android'},{options}).nodes[2].data.caption,'apk · symbols');
 assert.equal(evidence.duration,123412);
 assert.equal(evidence.durationLabel,'作业累计');
+
+const once = {...generic, flow: {source:'platform',build: {
+  directory:'out',name:'Package',run:'./package.sh',outputs:matrix,
+  prepare:[{name:'Check',run:'make test'}]}}};
+const byFile = {...once,flow:{}};
+applyPipelineYaml(pipelineYaml(once),byFile);
+assert.deepEqual(byFile.flow,once.flow);
+const onceGraph = pipelineGraph(once,{options});
+assert.deepEqual(links(onceGraph,'build'),['platform-0','platform-1']);
+assert.equal(onceGraph.nodes.filter(n=>n.data.kind==='build').length,1);
+assert.equal(onceGraph.nodes[1].data.title,'Package');
+const onceRun = pipelineGraph(generic,{options,run:{project:'matrix',build_name:'Package',outputs:matrix,
+  status:'completed',jobs:[{steps:[{kind:'build',status:'success',duration_ms:17}]}],
+  artifacts:[{id:'x',outputs:matrix,files:{'site.zip':{size:123},'app.bin':{size:456},'boot.bin':{size:12}}}]}});
+assert.equal(onceRun.nodes[1].data.duration,17);
+assert.equal(onceRun.nodes[2].data.status,'archived');
+assert.equal(onceRun.nodes[2].data.duration,undefined);
+assert.equal(onceRun.nodes[3].data.companions[0].size,12);
+assert.throws(()=>applyPipelineYaml(pipelineYaml({...once,flow:{build:{...once.flow.build,strategy:generic.flow.build.strategy}}}),byFile));
+console.log('Single build with multiple declared outputs, archived evidence and YAML round trip passed');
