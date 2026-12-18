@@ -5,6 +5,7 @@
 """
 import os
 import uuid
+from time import monotonic
 import yaml
 import json
 import logging
@@ -131,10 +132,16 @@ class DeployTaskManager:
 
         # 执行每个目标
         results = {}
-        from backend.pipeline_flow import target_result
+        from backend.pipeline_flow import observe, target_result
+        attempt = uuid.uuid4().hex
+        observe(task_id, "targets", dict(attempt=attempt, items=[
+            dict(name=t.get("name"), type=t.get("host_type")) for t in targets if isinstance(t, dict)
+        ]))
         for index, target in enumerate(targets):
             target_name = target.get("name")
 
+            observe(task_id, f"target:{index}", dict(attempt=attempt, status="running"))
+            start = monotonic()
             # 添加日志
             task_manager.add_log(task_id, f"📦 开始部署目标: {target_name}\n")
 
@@ -185,7 +192,7 @@ class DeployTaskManager:
                     f"message={result.get('message', '')[:100]}, result_keys={list(result.keys())}"
                 )
 
-                target_result(task_id, index, target, result)
+                target_result(task_id, index, target, result, attempt, round((monotonic() - start) * 1000))
                 # 添加日志
                 if result.get("success"):
                     task_manager.add_log(
@@ -209,7 +216,7 @@ class DeployTaskManager:
                     "error": str(e),
                 }
                 results[target_name] = error_result
-                target_result(task_id, index, target, error_result)
+                target_result(task_id, index, target, error_result, attempt, round((monotonic() - start) * 1000))
                 task_manager.add_log(
                     task_id, f"❌ 目标 {target_name} 执行异常: {str(e)}\n"
                 )

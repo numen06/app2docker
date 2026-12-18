@@ -268,10 +268,11 @@ def observe_hook(task_id, index, hook, outcome, result=None):
         log.warning("无法核对流程回调 %s / %s", task_id, index)
 
 
-def target_result(task_id, index, target, result):
+def target_result(task_id, index, target, result, attempt, duration_ms):
     state = result.get("health") or result.get("health_check") or result
     checked = isinstance(state, dict) and state.get("checked") is True
-    observe(task_id, f"target:{index}", dict(name=target.get("name"), type=target.get("host_type"),
+    observe(task_id, f"target:{index}", dict(attempt=attempt, duration_ms=duration_ms,
+            name=target.get("name"), type=target.get("host_type"),
             status="completed" if result.get("success") is True else "failed",
             health=("healthy" if state.get("success") else "failed") if checked else "unknown"))
 
@@ -281,6 +282,28 @@ def events(db, team, task_id, pipeline_id=None):
     if pipeline_id:
         query = query.filter_by(pipeline_id=pipeline_id)
     return {e.stage: e.evidence for e in query.order_by(PipelineFlowEvent.stage)}
+
+
+def task_duration_ms(task):
+    if task and task.started_at and task.completed_at and task.completed_at >= task.started_at:
+        return round((task.completed_at - task.started_at).total_seconds() * 1000)
+
+
+def target_results(history, status):
+    # Use the actual selected subset. Never fill historical runs with today's hosts.
+    plan = history.get("targets")
+    if not plan:
+        keys = [k for k in history if k.startswith("target:") and k[7:].isdigit()]
+        return [history[k] for k in sorted(keys, key=lambda k: int(k[7:])) if not history[k].get("attempt")]
+    results = []
+    for i, target in enumerate(plan["items"]):
+        record = history.get(f"target:{i}", {})
+        if record.get("attempt") != plan["attempt"]:
+            record = {"status": "pending"}
+        if status not in ("running", "pending", "deploying") and record["status"] in ("pending", "running"):
+            record = {"status": "unknown"}
+        results.append({**target, **{k: record[k] for k in ("status", "health", "duration_ms") if k in record}})
+    return results
 
 
 def describe_hook(db, team, options, hook, user):
@@ -301,7 +324,8 @@ def describe_hook(db, team, options, hook, user):
             return {"status": "restricted"}
         history = events(db, team, key)
         item["deployment_status"] = task.status if task else history.get("result", {}).get("status", "unknown")
-        item["results"] = [v for k, v in history.items() if k.startswith("target:")]
+        item["duration_ms"] = task_duration_ms(task)
+        item["results"] = target_results(history, item["deployment_status"])
     return item
 
 
@@ -338,6 +362,7 @@ def read_flow(request, pipeline_id, task_id=None):
                 plan["targets"] = {k:v for k,v in targets.items() if k in options["deploy"]}
             ci = trace.evidence if trace else {}
             response["run"] = dict(task_id=task_id, plan=plan, jobs=ci.get("jobs", []),
+                duration_ms=task_duration_ms(task),
                 trigger=(task.trigger_source if task else trace.trigger_source if trace else
                          history.trigger_source if history else plan.get("trigger")),
                 branch=(task.branch if task else None) or ci.get("ref") or plan.get("branch"),

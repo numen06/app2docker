@@ -1,18 +1,18 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { onKeyStroke, useResizeObserver } from "@vueuse/core";
-import { VueFlow, Handle, Position, MarkerType } from "@vue-flow/core";
+import { VueFlow, Handle, MarkerType } from "@vue-flow/core";
 import { Background } from "@vue-flow/background";
-import { graphlib, layout } from "@dagrejs/dagre";
+import { pipelineLayout } from "@/utils/pipelineLayout";
 import { GitBranch, Hammer, Package, UploadCloud, Webhook, Server, Layers, Workflow,
-  Minus, Plus, Scan, Maximize2, Minimize2, ArrowUpRight } from "lucide-vue-next";
+  Timer, Mail, ShieldCheck, Minus, Plus, Scan, Maximize2, Minimize2, ArrowUpRight } from "lucide-vue-next";
 import "@vue-flow/core/dist/style.css";
 import Button from "@/components/ui/button/Button.vue";
-import { label, tone } from "@/utils/pipelineGraph";
+import { elapsed, label, tone } from "@/utils/pipelineGraph";
 
 const props = defineProps({ graph: { type: Object, required: true } });
 const icons = { trigger: GitBranch, build: Hammer, artifact: Package, publish: UploadCloud,
-  hook: Webhook, deploy: Layers, host: Server, downstream: Workflow };
+  sign: ShieldCheck, notify: Mail, hook: Webhook, deploy: Layers, host: Server, downstream: Workflow };
 const canvas = ref(null), api = shallowRef(null);
 const width = ref(0), height = ref(0);
 // The layout also controls canvas height. Never resize inside an observer delivery.
@@ -33,49 +33,19 @@ const vertical = computed(() => width.value < 710);
 const active = computed(() => props.graph.nodes.find(n => n.id === selected.value)?.data);
 const hasPreview = computed(() => props.graph.edges.some(e => e.preview));
 const drawing = computed(() => {
-  const { nodes, edges } = props.graph;
-  const compact = vertical.value;
-  const size = {width: compact ? 208 : 196, height: compact ? 66 : 104};
-  const g = new graphlib.Graph();
-  g.setGraph({ rankdir: "LR", ranksep: 52, nodesep: 26 });
-  for (const node of nodes) g.setNode(node.id, { ...size });
-  for (const edge of [...edges].reverse()) g.setEdge(edge.source, edge.target, {});
-  // On a narrow screen stack siblings along a shared branch instead of shrinking the text.
-  const branch = id => compact && g.outEdges(id).length > 1;
-  if (compact) {
-    let row = 0, maxX = 0;
-    function place(id, x) {
-      const node = g.node(id);
-      node.x = x + size.width / 2;
-      node.y = row * (size.height + 24) + size.height / 2;
-      maxX = Math.max(x, maxX);
-      row++;
-      for (const child of g.successors(id).reverse()) place(child, x + (branch(id) ? 20 : 0));
-    }
-    for (const root of g.sources()) place(root, 0);
-    g.setGraph({width:maxX + size.width, height:row * (size.height + 24) - 24});
-  } else {
-    layout(g);
-  }
-  return {
-    height: g.graph().height, width: g.graph().width,
-    nodeStyle: { width: size.width + "px", height:size.height + "px" },
-    nodes: nodes.map(({ id, data }) => {
-      const { x, y } = g.node(id);
-      const parent = g.predecessors(id)[0];
-      const input = parent && (compact && !branch(parent) ? Position.Top : Position.Left);
-      const output = g.outEdges(id).length && (compact ? branch(id) ? Position.Left : Position.Bottom : Position.Right);
-      return { id, type: "stage", position: { x: x - size.width / 2, y: y - size.height / 2 },
-        data: { ...data, input, output } };
-    }),
-    edges: edges.map(({id, source, target, preview}) => {
-      const color = preview ? "#c6851e" : "#7094cb";
-      return { id, source, target, type:branch(source) ? "smoothstep" : "default",
-        style: { stroke:color, strokeWidth:2, strokeDasharray:preview ? "5 5" : undefined },
-        markerEnd: { type:MarkerType.ArrowClosed, color, width:14, height:14 } };
-    }),
-  };
+  const box = pipelineLayout(props.graph, vertical.value);
+  const states = new Map(props.graph.nodes.map(n => [n.id, n.data.status]));
+  const edges = props.graph.edges.map(({id, source, target, preview}) => {
+    const status = states.get(target);
+    const color = preview ? "#c6851e" : ["failed", "failure"].includes(status) ? "#e05454"
+      : ["completed", "success"].includes(status) ? "#19a57c" : "#7393c2";
+    return { id, source, target, type:vertical.value ? "smoothstep" : "default",
+      style: { stroke:color, strokeWidth:2, strokeDasharray:preview ? "5 5" : undefined },
+      markerEnd: { type:MarkerType.ArrowClosed, color, width:14, height:14 } };
+  });
+  return {...box, edges};
 });
+const canvasHeight = computed(() => Math.max(238, Math.min(vertical.value ? 1450 : 742, drawing.value.height + 56)));
 const viewport = computed(() => {
   const box = drawing.value;
   const scale = Math.max(0.08, Math.min(1.1, (width.value - (vertical.value ? 64 : 40)) / box.width,
@@ -85,8 +55,9 @@ const viewport = computed(() => {
 
 watch(() => props.graph.nodes, nodes => {
   if (!nodes.some(n => n.id === selected.value)) {
-    selected.value = (nodes.find(n => n.data.status === "failed") ||
-      nodes.find(n => n.data.link && n.id !== "build") || nodes.at(-1))?.id;
+    selected.value = (nodes.find(n => ["failed","failure"].includes(n.data.status)) ||
+      nodes.find(n => n.data.parallel) ||
+      nodes.find(n => n.data.kind === "deploy" && n.data.link) || nodes.at(-1))?.id;
   }
 }, { immediate: true });
 
@@ -106,7 +77,9 @@ watch(viewport, fit, { flush:"post" });
   <div class="pipeline-graph overflow-hidden rounded-xl border bg-card text-sm" :class="{expanded:isFullscreen}">
     <div class="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
       <div class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-        <span>{{ graph.nodes.length }} 个节点</span>
+        <span class="font-semibold text-foreground">{{ graph.nodes.length }} 个节点</span>
+        <span v-if="graph.imported">导入预览<span v-if="graph.nodes.some(n=>n.data.parallel)"> · 同阶段作业并列展示</span></span>
+        <span v-if="elapsed(graph.duration)" class="inline-flex items-center gap-1"><Timer class="size-3.5"/>构建任务 {{ elapsed(graph.duration) }}</span>
         <span v-if="hasPreview" class="inline-flex items-center gap-1.5"><i class="w-6 border-t-2 border-dashed border-amber-500"/>仅预演</span>
       </div>
       <div class="flex items-center gap-1" role="group" aria-label="画布工具">
@@ -120,25 +93,46 @@ watch(viewport, fit, { flush:"post" });
         </Button>
       </div>
     </div>
-    <div ref="canvas" class="graph-canvas bg-muted/35" :style="{height:Math.max(260, Math.min(560, drawing.height + 76)) + 'px'}">
+    <div ref="canvas" class="graph-canvas bg-muted/35" :style="{height:canvasHeight + 'px'}">
       <VueFlow v-if="width && height" :default-viewport="viewport" :key="vertical ? 'vertical' : 'horizontal'"
-        :nodes="drawing.nodes" :edges="drawing.edges" :nodes-draggable="false" :nodes-connectable="false"
+        :nodes="drawing.nodes" :edges="drawing.edges" :pan-on-drag="!vertical || isFullscreen || zoom > viewport.zoom + 0.01" :nodes-draggable="false" :nodes-connectable="false"
         :elements-selectable="false" :edges-updatable="false" :nodes-focusable="false" :edges-focusable="false"
         :delete-key-code="null" :selection-key-code="null" :zoom-on-scroll="false" :prevent-scrolling="false"
         :zoom-on-double-click="false" :min-zoom="0.08" :max-zoom="2"
         @init="initialize" @nodes-initialized="fit" @viewport-change="zoom = $event.zoom">
         <Background :gap="18" :size="1.2" color="#9aacc25e"/>
+        <template #node-lane="{ data }">
+          <div class="flow-lane" :style="{width:data.width+'px',height:data.height+'px'}">
+            <div class="flex items-center gap-2 px-2 py-1.5 text-xs font-semibold">
+              <span class="font-mono text-primary">{{ String(data.index).padStart(2,'0') }}</span>
+              <span class="truncate" :title="data.title">{{ data.title }}</span>
+              <span v-if="data.count>1" class="ml-auto rounded bg-primary/10 px-1.5 text-primary">{{ data.count }}</span>
+            </div>
+          </div>
+        </template>
         <template #node-stage="{ id, data }">
           <Handle v-if="data.input" type="target" :position="data.input" />
-          <Button variant="ghost" size="compact" class="flow-step nodrag nopan" :class="{compact:vertical}" :data-kind="data.kind"
-            :style="drawing.nodeStyle" :aria-pressed="selected === id" @click="selected = id">
+          <Button variant="ghost" size="compact" class="flow-step nodrag nopan" :class="{compact:vertical,parallel:data.parallel}"
+            :data-kind="data.kind" :data-status="data.status" :title="data.title"
+            :style="{width:data.width+'px',height:data.height+'px'}" :aria-pressed="selected === id" @click="selected = id">
             <span class="flex w-full items-center gap-2">
-              <span class="node-icon"><component :is="icons[data.kind]"/></span>
-              <span class="min-w-0 truncate text-xs text-muted-foreground">{{ data.section }}</span>
-              <span v-if="data.status" class="ml-auto text-xs" :class="tone(data.status)">{{ label(data.status) }}</span>
+              <span class="node-icon shrink-0"><component :is="icons[data.kind]"/></span>
+              <span v-if="data.parallel" class="min-w-0 flex-1">
+                <strong class="block truncate text-sm font-semibold [direction:rtl]"><bdi>{{ data.shortTitle }}</bdi></strong>
+                <span class="block text-xs text-muted-foreground">{{ data.summary }}</span>
+              </span>
+              <template v-else>
+                <span class="min-w-0 truncate text-xs text-muted-foreground">{{ data.section }}</span>
+                <span v-if="data.status" class="ml-auto shrink-0 text-xs font-semibold" :class="tone(data.status)">{{ label(data.status) }}</span>
+              </template>
             </span>
-            <strong class="block w-full truncate font-semibold">{{ data.title }}</strong>
-            <span v-if="!vertical" class="block w-full truncate text-xs text-muted-foreground">{{ data.summary }}</span>
+            <template v-if="!data.parallel">
+              <strong class="w-full shrink-0 font-semibold" :class="vertical ? 'truncate' : 'line-clamp-2 whitespace-normal leading-tight'">{{ data.title }}</strong>
+              <span class="flex w-full items-center gap-1 text-xs text-muted-foreground">
+                <span class="min-w-0 truncate">{{ data.caption || data.summary }}</span>
+                <span v-if="elapsed(data.duration)" class="ml-auto shrink-0 font-medium tabular-nums text-foreground">{{ elapsed(data.duration) }}</span>
+              </span>
+            </template>
           </Button>
           <Handle v-if="data.output" type="source" :position="data.output" />
         </template>
@@ -149,15 +143,27 @@ watch(viewport, fit, { flush:"post" });
         <component :is="icons[active.kind]" class="size-4 text-primary"/>
         <span class="text-muted-foreground">{{ active.section }}</span>
         <strong>{{ active.title }}</strong>
+        <span v-if="elapsed(active.duration)" class="text-xs tabular-nums">{{ elapsed(active.duration) }}</span>
         <span v-if="active.status" :class="tone(active.status)">{{ label(active.status) }}</span>
-        <Button v-if="active.link" as="RouterLink" :to="active.link" class="ml-auto" variant="link" size="compact">
+        <Button v-if="active.link" as="RouterLink" :to="active.link" @click="isFullscreen = false" class="ml-auto" variant="link" size="compact">
           {{ active.action || "查看配置" }}<ArrowUpRight/>
         </Button>
       </div>
       <p v-if="active.summary" class="text-muted-foreground">{{ active.summary }}</p>
+      <div v-for="(job,i) in active.jobs" :key="i" class="rounded-lg border px-3 text-xs">
+        <div v-if="active.jobs.length > 1" class="flex gap-2 py-2 font-semibold">
+          {{ job.name }}<span :class="tone(job.status)">{{ label(job.status) }}</span>{{ elapsed(job.duration_ms) }}
+        </div>
+        <div v-for="(step,j) in job.steps" :key="j" class="flex items-center gap-2 border-b py-2 last:border-0">
+          <span class="font-mono text-muted-foreground">{{ String(j+1).padStart(2,'0') }}</span>
+          <span class="flex-1">{{ step.name }}</span>
+          <span class="tabular-nums text-muted-foreground">{{ elapsed(step.duration_ms) }}</span>
+          <span :class="tone(step.status)">{{ label(step.status) }}</span>
+        </div>
+      </div>
       <dl v-if="active.fields.length" class="grid grid-cols-[minmax(4rem,auto)_1fr] gap-x-4 gap-y-1.5 text-xs leading-5">
         <template v-for="([name,value],index) in active.fields" :key="index">
-          <dt class="max-w-44 text-muted-foreground">{{ name }}</dt><dd class="min-w-0">{{ value }}</dd>
+          <dt class="max-w-28 sm:max-w-44 text-muted-foreground">{{ name }}</dt><dd class="min-w-0">{{ value }}</dd>
         </template>
       </dl>
     </section>
@@ -174,13 +180,18 @@ watch(viewport, fit, { flush:"post" });
 .flow-step {
   pointer-events:auto; cursor:pointer; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:5px;
   text-align:left; border:1px solid hsl(var(--border)); background:hsl(var(--card));
-  border-radius:12px; box-shadow:0 2px 5px #1725540a; padding:12px 14px;
+  border-radius:12px; box-shadow:0 2px 5px #1725540a; padding:8px 14px;
 }
+.flow-lane { pointer-events:none; border-top:2px solid hsl(var(--primary) / .45); border-radius:6px;
+  background:linear-gradient(hsl(var(--primary) / .07), hsl(var(--primary) / .025)); }
+.flow-step.parallel { padding:5px 12px; }
 .flow-step.compact { padding-block:6px; gap:2px; }
 .flow-step:hover, .flow-step[aria-pressed=true] { background:hsl(var(--card)); border-color:#548bf6; box-shadow:0 0 0 3px #2563eb1c; }
 .node-icon { display:grid; place-items:center; width:26px; height:26px; border-radius:7px; color:#2563eb; background:#dbeafe; }
-[data-kind=trigger] .node-icon,[data-kind=hook] .node-icon { color:#7c3aed; background:#ede9fe; }
-[data-kind=artifact] .node-icon { color:#b45309; background:#fef3c7; }
+[data-kind=notify] .node-icon,[data-kind=trigger] .node-icon,[data-kind=hook] .node-icon { color:#7c3aed; background:#ede9fe; }
+[data-kind=sign] .node-icon,[data-kind=artifact] .node-icon { color:#b45309; background:#fef3c7; }
 [data-kind=publish] .node-icon,[data-kind=deploy] .node-icon,[data-kind=host] .node-icon { color:#047857; background:#d1fae5; }
+.flow-step:is([data-status=failed],[data-status=failure]) { border-color:#e05454; }
+.graph-canvas :deep(.vue-flow__node-lane) { z-index:-1 !important; pointer-events:none !important; }
 .graph-canvas :deep(.vue-flow__handle) { pointer-events:none; width:7px; height:7px; border-radius:50%; background:#7094cb; }
 </style>

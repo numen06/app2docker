@@ -49,8 +49,37 @@ assert.equal(run.nodes.at(-2).data.link,'/app/tasks/deploy/job');
 const android = pipelineGraph(form,{options,run:{plan:{},project:'feige-android',
   publications:[{name:'DEBUG', status:'success'}]}});
 assert.deepEqual(links(android,'outputs'),['release-0']);
-const imported = importedGraph({jobs:['build','build','deploy'].map((stage,i)=>({stage,name:'Job '+i,steps:[{name:'checkout'}]}))});
-assert.equal(imported.nodes.length,3);
-assert.equal(imported.nodes[1].data.fields.length,2);
-assert.equal(imported.edges.length,2);
-console.log('Pipeline graph · preview, fan-out, callback evidence, Android and imported stages passed');
+const {pipelineLayout} = await import('../src/utils/pipelineLayout.js');
+const {elapsed, label} = await import('../src/utils/pipelineGraph.js');
+const job = (stage, name) => ({stage, name, steps:[{name,kind:'JavaBuild'}]});
+const imported = importedGraph({jobs:[job('build','java'),
+  ...Array.from({length:9},(_,i)=>job('docker','container-' + i)), job('notify','done')]});
+assert.equal(imported.nodes.length,12);
+assert.equal(links(imported,imported.nodes[1].id).length,9);
+assert.equal(imported.edges.filter(e=>e.target===imported.nodes.at(-1).id).length,9);
+for (const mobile of [true,false]) {
+  const positions = pipelineLayout(imported,mobile).nodes.filter(n=>n.type==='stage');
+  assert.equal(positions.length,12);
+  assert.equal(new Set(positions.map(n=>JSON.stringify(n.position))).size,12);
+  if (mobile) assert.ok(positions.slice(1).every((n,i)=>n.position.y>positions[i].position.y));
+  else assert.equal(new Set(positions.filter(n=>n.data.parallel).map(n=>n.position.x)).size,1);
+}
+const firmware = importedGraph({jobs:[{stage:'esp32',name:'esp',steps:[
+  {kind:'Command',name:'编译并归档 OTA 镜像'}, {kind:'Command',name:'签名并验签'},
+  {kind:'ArtifactUpload',name:'上传制品'}, {kind:'Command',name:'登记 OTA 并回读'},
+]}]});
+assert.deepEqual(firmware.nodes.map(n=>n.data.kind),['trigger','build','sign','artifact','publish']);
+assert.equal(firmware.edges.length,4);
+const evidence = pipelineGraph(form,{options,run:{task_id:'t',plan:{},project:'feige-android',
+  status:'failed',jobs:[{name:'build',status:'success',duration_ms:120000,steps:[{name:'校验与归档',duration_ms:0}]},
+  {name:'QA',duration_ms:3412}],artifacts:[{files:{'a.apk':{},'b.txt':{}}}],
+  publications:[{name:'QA',status:'failure'}]}});
+assert.equal(evidence.nodes[1].data.status,'success');
+assert.equal(evidence.nodes[2].data.caption,'2 个文件');
+assert.equal(elapsed(evidence.nodes[2].data.duration),'0 ms');
+assert.equal(elapsed(evidence.nodes.at(-1).data.duration),'3.4 秒');
+assert.equal(evidence.nodes.at(-1).data.link,'/app/tasks/t');
+assert.equal(label('failure'),'失败');
+assert.equal(run.nodes.at(-1).data.link,'/app/tasks/deploy/job');
+assert.equal(elapsed(null),'');
+console.log('Pipeline graph · run evidence, nine jobs, mobile merge, firmware, log links and targets passed');

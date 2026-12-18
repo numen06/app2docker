@@ -79,6 +79,7 @@ def test_deploy_response_and_one_to_many(sessions, monkeypatch):
         assert info["deploy_task_id"] == "deploy"
         assert flow.describe_hook(db,"t",{"deploy":{"stack":{}}},events["hook:1"],"viewer") == {"status":"restricted"}
         assert [x["health"] for x in info["results"]] == ["healthy","failed"]
+        assert all(x["duration_ms"] >= 0 for x in info["results"])
         assert flow.describe_hook(db,"t",{"deploy":{}},events["hook:1"],"owner") == {"status":"restricted"}
 
 
@@ -148,3 +149,14 @@ def test_backlink_access(sessions):
         cfg=db.get(DeployConfig,"stack")
         assert not flow.sources_for_config(db,cfg,"viewer")
         assert flow.sources_for_config(db,cfg,"owner")[0]["pipeline_id"]=="a"
+
+
+def test_target_history_and_retry():
+    old = {"target:10": {"name": "z"}, "target:2": {"name": "b"}}
+    assert [r["name"] for r in flow.target_results(old, "completed")] == ["b", "z"]
+    retry = {"targets": dict(attempt="new", items=[dict(name=n) for n in "abc"]),
+             "target:0": dict(attempt="new", status="completed", duration_ms=0),
+             "target:1": dict(attempt="new", status="running"),
+             "target:2": dict(attempt="old", status="completed")}
+    assert [r["status"] for r in flow.target_results(retry, "running")] == ["completed", "running", "pending"]
+    assert [r["status"] for r in flow.target_results(retry, "failed")] == ["completed", "unknown", "unknown"]

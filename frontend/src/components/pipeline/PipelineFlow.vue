@@ -124,10 +124,6 @@ const short = value => value?.slice(0,12);
       </div>
       <PipelineGraph :key="task || form.pipeline_id" :graph="graph"/>
       <p v-if="graph.nodes.length === 3" class="text-muted-foreground">{{ task ? "无已关联的下游记录" : "尚未关联发布、部署或下游流水线" }}</p>
-      <details v-for="job in detail?.jobs" :key="job.name" class="rounded-lg border p-3">
-        <summary class="cursor-pointer font-medium">{{ job.name }} · <span :class="tone(job.status)">{{ label(job.status) }}</span></summary>
-        <p v-for="(step,i) in job.steps" :key="i" class="mt-2" :class="tone(step.status)">{{ step.name }} · {{ label(step.status) }} {{ step.duration_ms != null ? step.duration_ms+' ms' : '' }}</p>
-      </details>
     </template>
   </section>
 </template>
