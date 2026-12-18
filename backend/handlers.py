@@ -2964,6 +2964,8 @@ class BuildManager:
                 if not os.path.exists(actual_clone_dir):
                     raise RuntimeError("无法找到克隆的仓库目录")
 
+            from backend.pipeline_flow import observe_checkout
+            observe_checkout(task_id, actual_clone_dir)
             # 解析 .app2docker.yaml 配置文件（profile）
             from backend.app2docker_config import (
                 resolve_profile,
@@ -3823,6 +3825,8 @@ logs/
                                     )
 
                                     for chunk in push_stream:
+                                        from backend.pipeline_flow import observe_image
+                                        observe_image(task_id, service_name, push_repository, push_tag, chunk)
                                         if isinstance(chunk, dict):
                                             if "status" in chunk:
                                                 log(
@@ -3876,6 +3880,8 @@ logs/
                                                             )
                                                         )
                                                         for retry_chunk in push_stream:
+                                                            from backend.pipeline_flow import observe_image
+                                                            observe_image(task_id, service_name, push_repository, push_tag, retry_chunk)
                                                             if isinstance(
                                                                 retry_chunk, dict
                                                             ):
@@ -3952,6 +3958,8 @@ logs/
                                                     auth_config=auth_config,
                                                 )
                                                 for retry_chunk in push_stream:
+                                                    from backend.pipeline_flow import observe_image
+                                                    observe_image(task_id, service_name, push_repository, push_tag, retry_chunk)
                                                     if isinstance(retry_chunk, dict):
                                                         if "status" in retry_chunk:
                                                             log(
@@ -4243,6 +4251,8 @@ logs/
                         global_push_repository, global_push_tag, auth_config=auth_config
                     )
                     for chunk in push_stream:
+                        from backend.pipeline_flow import observe_image
+                        observe_image(task_id, "image", global_push_repository, global_push_tag, chunk)
                         if isinstance(chunk, dict):
                             if "status" in chunk:
                                 log(chunk["status"] + "\n")
@@ -4283,6 +4293,8 @@ logs/
                                             auth_config=auth_config,
                                         )
                                         for retry_chunk in push_stream:
+                                            from backend.pipeline_flow import observe_image
+                                            observe_image(task_id, "image", global_push_repository, global_push_tag, retry_chunk)
                                             if isinstance(retry_chunk, dict):
                                                 if "status" in retry_chunk:
                                                     log(retry_chunk["status"] + "\n")
@@ -4356,6 +4368,8 @@ logs/
                                         auth_config=auth_config,
                                     )
                                     for retry_chunk in push_stream:
+                                        from backend.pipeline_flow import observe_image
+                                        observe_image(task_id, "image", global_push_repository, global_push_tag, retry_chunk)
                                         if isinstance(retry_chunk, dict):
                                             if "status" in retry_chunk:
                                                 log(retry_chunk["status"] + "\n")
@@ -5540,6 +5554,9 @@ class BuildTaskManager:
                 if serializable_kwargs.get("ci"):
                     from backend.ci_trace import queued
                     db.add(queued(task_id, task_config))
+                if task_obj.pipeline_id and task_obj.team_id:
+                    from backend.pipeline_flow import snapshot
+                    snapshot(db, task_obj)
                 db.add(task_obj)
                 db.commit()
                 print(f"✅ 任务创建成功: task_id={task_id}, type={task_type}")
@@ -5795,6 +5812,10 @@ class BuildTaskManager:
             if old_status != status:
                 db.refresh(task)
                 logger.debug(f"任务 {task_id[:8]} 状态已更新: {task.status}")
+
+            if status in ("completed", "failed", "stopped") and (task.pipeline_id or task.deploy_config_id):
+                from backend.pipeline_flow import observe
+                observe(task_id, "result", {"status": status})
 
             # 任务完成、失败或停止时，解绑流水线并处理队列
             if status in ("completed", "failed", "stopped"):
@@ -8100,20 +8121,22 @@ async def _trigger_post_build_webhooks(
 
         task_branch = task_obj.branch or ""
 
+        from backend.pipeline_flow import observe_hook
         for idx, webhook_config in enumerate(post_build_webhooks):
             if not webhook_config.get("enabled", True):
-                print(f"⏭️ Webhook {idx + 1} 已禁用，跳过")
+                observe_hook(task_id, idx, webhook_config, "disabled")
                 continue
 
             url = webhook_config.get("url")
             if not url:
-                print(f"⚠️ Webhook {idx + 1} 配置缺少URL，跳过")
+                observe_hook(task_id, idx, webhook_config, "failed")
                 continue
 
             # 分支策略过滤
             branch_strategy = webhook_config.get("branch_strategy", "all")
             branches = webhook_config.get("branches", [])
             if not match_branch(task_branch, branch_strategy, branches):
+                observe_hook(task_id, idx, webhook_config, "ignored")
                 print(
                     f"⏭️ Webhook {idx + 1} 分支不匹配，跳过: branch={task_branch}, strategy={branch_strategy}, allowed={branches}"
                 )
@@ -8126,7 +8149,6 @@ async def _trigger_post_build_webhooks(
             # 渲染请求体模板
             try:
                 body = render_template(body_template, context)
-                print(f"🔍 Webhook {idx + 1} 模板渲染成功: url={url}")
             except Exception as e:
                 print(f"⚠️ Webhook {idx + 1} 渲染模板失败: {e}")
                 import traceback
@@ -8136,27 +8158,17 @@ async def _trigger_post_build_webhooks(
 
             # 发送webhook请求
             print(
-                f"🔔 触发构建后webhook {idx + 1}: pipeline={pipeline.get('name')}, url={url}, method={method}"
+                f"🔔 触发构建后webhook {idx + 1}: pipeline={pipeline.get('name')}, method={method}"
             )
             try:
                 result = await trigger_webhook(url, method, headers, body)
+                observe_hook(task_id, idx, webhook_config, "notified" if result.get("success") else "failed", result)
 
-                if result.get("success"):
-                    print(
-                        f"✅ Webhook {idx + 1} 触发成功: url={url}, status_code={result.get('status_code')}"
-                    )
-                else:
-                    error_msg = result.get("error", "unknown")
-                    status_code = result.get("status_code")
-                    response_text = result.get("response_text", "")[:200]
-                    print(
-                        f"❌ Webhook {idx + 1} 触发失败: url={url}, error={error_msg}, status_code={status_code}, response={response_text}"
-                    )
-            except Exception as e:
-                print(f"❌ Webhook {idx + 1} 触发异常: url={url}, error={str(e)}")
-                import traceback
+                print(f"Webhook {idx + 1}: status_code={result.get('status_code')}")
+            except Exception:
+                observe_hook(task_id, idx, webhook_config, "failed")
+                print(f"Webhook {idx + 1} 触发异常")
 
-                traceback.print_exc()
     except Exception as e:
         print(f"⚠️ 触发构建后webhook异常: {e}")
         import traceback

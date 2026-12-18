@@ -146,6 +146,9 @@
                   运行中
                 </span>
               </Button>
+              <Button variant="outline" size="sm" as="RouterLink"
+                :to="{name:'pipeline-detail', params:{pipelineId:pipeline.pipeline_id}, query:{tab:'flow'}}"
+                title="查看流水线流程">Flow</Button>
               <Button
                 variant="outline" size="sm"
                 @click="showHistory(pipeline)"

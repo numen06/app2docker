@@ -131,7 +131,8 @@ class DeployTaskManager:
 
         # 执行每个目标
         results = {}
-        for target in targets:
+        from backend.pipeline_flow import target_result
+        for index, target in enumerate(targets):
             target_name = target.get("name")
 
             # 添加日志
@@ -184,6 +185,7 @@ class DeployTaskManager:
                     f"message={result.get('message', '')[:100]}, result_keys={list(result.keys())}"
                 )
 
+                target_result(task_id, index, target, result)
                 # 添加日志
                 if result.get("success"):
                     task_manager.add_log(
@@ -207,6 +209,7 @@ class DeployTaskManager:
                     "error": str(e),
                 }
                 results[target_name] = error_result
+                target_result(task_id, index, target, error_result)
                 task_manager.add_log(
                     task_id, f"❌ 目标 {target_name} 执行异常: {str(e)}\n"
                 )

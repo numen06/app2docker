@@ -86,11 +86,18 @@ def get_db_session():
 def init_db():
     """初始化数据库（创建所有表）"""
     global _init_db_done
+    # Template migration may import a manager that calls init_db on this thread.
+    if getattr(_local, "initializing", False):
+        return
     with _init_db_lock:
         if _init_db_done:
             return
-        _run_init_db_migrations()
-        _init_db_done = True
+        _local.initializing = True
+        try:
+            _run_init_db_migrations()
+            _init_db_done = True
+        finally:
+            _local.initializing = False
 
 
 def _run_init_db_migrations():
@@ -139,6 +146,10 @@ def _run_init_db_migrations():
     # 迁移：流水线可固定使用仓库内的 .app2docker profile
     migrate_add_pipeline_profile()
     migrate_pipeline_config_source()
+    with engine.begin() as connection:
+        columns = connection.exec_driver_sql("PRAGMA table_info(pipelines)").fetchall()
+        if not any(col[1] == "flow" for col in columns):
+            connection.exec_driver_sql("ALTER TABLE pipelines ADD COLUMN flow JSON")
 
     # 迁移：添加Portainer相关字段到agent_hosts表（如果不存在）
     migrate_add_portainer_fields()

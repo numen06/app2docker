@@ -87,6 +87,7 @@ def config(p, trigger, branch, ref_type, commit=None):
         check(re.fullmatch("[a-f0-9]{40}", commit or ""), "Push 缺少完整提交 SHA")
     return {**{k: p.get(k) for k in ("pipeline_id", "team_id", "git_url", "source_id",
             "created_by", "project_type", "workflow_path", "config_source")},
+            "flow_source": (p.get("flow") or {}).get("source", "platform"),
             "branch": branch, "git_ref_type": ref_type, "trigger_source": trigger,
             "source_commit": commit, "image_name": project, "tag": "ci", "should_push": False}
 
@@ -177,6 +178,10 @@ def prepare(cfg, preview=False):
         mapping = images()
         project = cfg["project_type"]
         snapshot = dict(builder=builder, commit=sha, ref=ref, project=project)
+        if cfg.get("flow_source") == "repository":
+            from backend.pipeline_flow import repository_flow
+            check(git("ls-tree", sha, "--", ".app2docker.yaml"), "缺少 .app2docker.yaml")
+            snapshot["repository_flow"] = repository_flow(parse_config(read(sha, ".app2docker.yaml")))
         if project == ACTIONS:
             path = cfg["workflow_path"]
             if event == "workflow_dispatch":
@@ -216,7 +221,7 @@ def enqueue(manager, pipeline, request, retry_of=None, actor=None):
     try:
         if previous:
             check(all(snap.get(k) == previous.get(k) for k in
-                      ("builder", "commit", "config_sha256", "source_sha256", "plan", "image", "ref")),
+                      ("builder", "commit", "config_sha256", "source_sha256", "plan", "image", "ref", "repository_flow")),
                   "原任务的源码、配置或执行环境已变化，无法重试")
             snap.update(run_id=previous["run_id"], attempt=previous["attempt"] + 1, parent_task_id=retry_of)
             cfg["trigger_source"] = "retry"
@@ -349,6 +354,8 @@ class Worker:
                 command(["docker", "exec", "-i", "-w", "/work", self.name,
                          "sh", "-ec", 'set -C; cat > "$1"', "receive", folder + "/" + row["name"]],
                         stdin=f, timeout=600)
+            from backend.pipeline_flow import observe
+            observe(self.task, "received:" + row["id"], dict(name=row["name"], sha256=row["sha256"]))
             self.log("已接收传递文件 SHA-256 " + row["sha256"])
             return
         check(name in self.transfers, "本次运行没有该制品")

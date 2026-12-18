@@ -43,6 +43,8 @@ const registries = ref([]);
 const gitSources = ref([]);
 const deployTaskList = ref([]);
 const editingPipeline = ref(null);
+let originalFields = "";
+const fieldsWithoutFlow = () => JSON.stringify({...formData.value,flow:undefined});
 const saving = ref(false); // 正在保存流水线
 // 是否正在验证服务列表（编辑模式下防止重复验证）
 // 临时存储多服务模式下的服务数据（用于单服务/多服务切换时恢复）
@@ -819,6 +821,7 @@ function applyPipelineToForm(pipeline, options = {}) {
   );
 
   formData.value = {
+    flow: {source:"platform", ...JSON.parse(JSON.stringify(pipeline.flow || {}))},
     pipeline_id: pipeline.pipeline_id,
     name: pipeline.name,
     description: pipeline.description ||"",
@@ -1368,7 +1371,12 @@ async function savePipeline() {
 
     if (editingPipeline.value) {
       const pipelineId = editingPipeline.value.pipeline_id;
-      await axios.put(`/api/pipelines/${pipelineId}`, payload);
+      const flow = formData.value.flow;
+      if (flow && JSON.stringify(flow) !== JSON.stringify({source:"platform", ...editingPipeline.value.flow})) {
+        payload.flow = flow.source === "repository" ? {source:"repository"} : flow;
+      }
+      const changes = payload.flow && fieldsWithoutFlow() === originalFields ? {flow:payload.flow} : payload;
+      await axios.put(`/api/pipelines/${pipelineId}`, changes);
       await loadPipelineForEdit(pipelineId, { force: true });
       toastSuccess("流水线更新成功");
       if (onSaved) onSaved(pipelineId);
@@ -2848,6 +2856,7 @@ function generateUUID() {
         resetActiveTab: false,
         preserveBranchTagMapping: !force,
       });
+      originalFields = fieldsWithoutFlow();
       loadedPipelineId.value = pipelineId;
       return true;
     } catch (error) {

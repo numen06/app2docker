@@ -83,6 +83,8 @@
             <UiTableCell data-label="触发时间" class="text-xs text-muted-foreground">{{ formatDateTime(task.triggered_at) }}</UiTableCell>
             <UiTableCell>
               <div class="flex flex-wrap gap-1">
+              <Button v-if="task.task_id" as="RouterLink" size="sm" variant="outline"
+                :to="{name:'pipeline-detail',params:{pipelineId:route.params.pipelineId},query:{tab:'flow',task_id:task.task_id}}">Flow</Button>
               <Button v-if="task.ci?.run_id && task.task_id && task.status !== 'deleted'"
                 as="RouterLink" :to="taskLocation(task.task_id, 'trace')" variant="outline" size="sm">追踪</Button>
               <Button v-else-if="task.ci?.run_id" variant="outline" size="sm"

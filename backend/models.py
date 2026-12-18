@@ -81,6 +81,7 @@ class Pipeline(Base):
     next_run_time = Column(DateTime)
 
     # 构建后Webhook配置
+    flow = Column(JSON, nullable=True)
     post_build_webhooks = Column(JSON, default=list)  # 构建完成后触发的webhook列表
 
     # 任务绑定
@@ -522,6 +523,17 @@ class CIRun(Base):
         Index("idx_ci_attempt", "run_id", "attempt", unique=True),
         Index("idx_ci_scope", "team_id", "pipeline_id", "triggered_at"),
     )
+
+
+class PipelineFlowEvent(Base):
+    """Sanitized execution evidence, retained independently of task logs."""
+    __tablename__ = "pipeline_flow_events"
+    task_id = Column(String(36), primary_key=True)
+    stage = Column(String(80), primary_key=True)
+    team_id = Column(String(36), nullable=False)
+    pipeline_id = Column(String(36), nullable=True)
+    evidence = Column(JSON, nullable=False)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
 
 
 class PipelineTaskHistory(Base):

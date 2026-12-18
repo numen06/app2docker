@@ -1,6 +1,6 @@
 /** 流水线配置页 Tab（列表页仅浏览/运行，配置在独立页完成） */
 
-export const PIPELINE_CONFIG_TAB_KEYS = ["basic","git","services","build","dockerfile","resource","webhook","post_webhook","other",
+export const PIPELINE_CONFIG_TAB_KEYS = ["basic","git","services","build","dockerfile","resource","webhook","post_webhook","other","links","yaml","flow",
 ];
 
 export const PIPELINE_DETAIL_TAB_ALIASES = {
@@ -12,6 +12,9 @@ export const PIPELINE_DETAIL_TAB_ALIASES = {
 };
 
 const TAB_META = {
+  links: { label:"关联", icon:"link" },
+  yaml: { label:"YAML", icon:"code" },
+  flow: { label:"Flow", icon:"code-branch" },
   basic: { label:"基本信息", icon:"info-circle" },
   git: { label:"Git 配置", icon:"code-branch" },
   services: { label:"多服务配置", icon:"layer-group" },

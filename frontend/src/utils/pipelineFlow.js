@@ -1,0 +1,75 @@
+import { dump, load, JSON_SCHEMA } from "js-yaml";
+
+export const stages = { publish: "发布渠道", deploy: "部署任务", downstream: "下游流水线" };
+export const groups = Object.keys(stages);
+
+export function pipelineYaml(form, flow = form.flow) {
+  const build = { ref: form.pipeline_id, type: form.project_type };
+  if (form.workflow_path) build.workflow = form.workflow_path;
+  if (form.profile) build.profile = form.profile;
+  const push = {
+    strategy: form.webhook_branch_strategy || "use_push",
+    mapping: (form.branch_tag_mapping || []).filter(r => r.branch).map(({branch,tag}) => ({branch,tag})),
+  };
+  const doc = {
+    name: form.name,
+    trigger: { branch: form.branch, push, ...(form.trigger_schedule ? { cron: form.cron_expression } : {}) },
+    build,
+  };
+  for (const kind of groups) if (flow?.[kind]?.length) doc[kind] = flow[kind];
+  return dump(doc, { noRefs: true, lineWidth: -1, schema: JSON_SCHEMA });
+}
+
+function fields(value, names, path) {
+  if (!value || Array.isArray(value) || typeof value !== "object") throw Error(path + " 应为对象");
+  for (const name of Object.keys(value)) {
+    if (!names.includes(name)) throw Error(path + " 不支持字段 " + name);
+  }
+}
+
+export function applyPipelineYaml(text, form) {
+  if (text.length > 65536) throw Error("YAML 过大");
+  const doc = load(text, { schema: JSON_SCHEMA, maxAliasCount: 0 });
+  fields(doc, ["name", "trigger", "build", ...groups], "流水线");
+  fields(doc.build, ["ref", "type", "profile", "workflow"], "build");
+  fields(doc.trigger, ["branch", "cron", "push"], "trigger");
+  const push = doc.trigger.push;
+  if (push) {
+    fields(push, ["strategy","mapping"], "trigger.push");
+    if (!["select_branches","filter_match","use_configured","use_push"].includes(push.strategy) ||
+        !Array.isArray(push.mapping) || push.mapping.some(row => {
+          fields(row, ["branch","tag"], "trigger.push.mapping");
+          return typeof row.branch !== "string" || !row.branch || typeof row.tag !== "string";
+        })) throw Error("请检查 Webhook 策略和分支映射");
+  }
+  if (doc.build.ref !== form.pipeline_id || doc.build.type !== form.project_type ||
+      (doc.build.workflow || "") !== (form.workflow_path || "")) {
+    throw Error("构建引用、类型与工作流须与本流水线一致，请在基本信息中选择");
+  }
+  if (![doc.name, doc.trigger.branch, doc.trigger.cron ?? "", doc.build.profile ?? ""]
+    .every(v => typeof v === "string") || !doc.name.trim()) throw Error("请检查名称、分支、定时和 profile");
+  const next = { source: "platform" };
+  for (const kind of groups) {
+    if (!(kind in doc)) continue;
+    const rows = doc[kind];
+    if (!Array.isArray(rows) || rows.length > 32) throw Error(kind + " 应为最多 32 项的列表");
+    next[kind] = rows.map((row, i) => {
+      fields(row, ["artifact", "artifacts", "ref", "mode"], kind + "[" + i + "]");
+      if (typeof row.ref !== "string" || !row.ref || !["manual", "auto"].includes(row.mode ?? "manual"))
+        throw Error(kind + " 请检查目标和执行方式");
+      if ("artifacts" in row) {
+        if (kind !== "deploy" || "artifact" in row || !row.artifacts || Array.isArray(row.artifacts) ||
+          typeof row.artifacts !== "object" || !Object.values(row.artifacts).length ||
+          Object.values(row.artifacts).some(v => typeof v !== "string" || !v)) throw Error("请检查服务与产物映射");
+      } else if (typeof row.artifact !== "string" || !row.artifact) throw Error(kind + " 缺少来源产物");
+      return { ...row, mode: row.mode ?? "manual" };
+    });
+  }
+  if (push) {
+    form.webhook_branch_strategy = push.strategy;
+    const current = (form.branch_tag_mapping || []).filter(r => r.branch).map(({branch,tag}) => ({branch,tag}));
+    if (JSON.stringify(current) !== JSON.stringify(push.mapping)) form.branch_tag_mapping = push.mapping;
+  }
+  Object.assign(form, { name: doc.name, branch: doc.trigger.branch, profile: doc.build.profile || "",
+    trigger_schedule: Boolean(doc.trigger.cron), cron_expression: doc.trigger.cron || "", flow: next });
+}

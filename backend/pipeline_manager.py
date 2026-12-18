@@ -111,6 +111,7 @@ class PipelineManager:
                     if pipeline.next_run_time
                     else None
                 ),
+                "flow": pipeline.flow or {},
                 "post_build_webhooks": self._safe_get_json_field(
                     pipeline, "post_build_webhooks", []
                 ),
@@ -364,6 +365,7 @@ class PipelineManager:
                 ),
                 "cron_expression": row["cron_expression"],
                 "next_run_time": row["next_run_time"],
+                "flow": self._safe_parse_json(row["flow"], {}) if "flow" in row.keys() and row["flow"] else {},
                 "post_build_webhooks": self._safe_parse_json(
                     (
                         row["post_build_webhooks"]
@@ -492,6 +494,7 @@ class PipelineManager:
             ),
             "cron_expression": row["cron_expression"],
             "next_run_time": row["next_run_time"],
+            "flow": self._safe_parse_json(row["flow"], {}) if "flow" in row.keys() and row["flow"] else {},
             "post_build_webhooks": self._safe_parse_json(
                 (
                     row["post_build_webhooks"]
@@ -647,6 +650,8 @@ class PipelineManager:
         post_build_webhooks: list = None,
         config_source: str = None,
         workflow_path: str = None,
+        flow: dict = None,
+        flow_only: bool = False,
     ) -> bool:
         """更新流水线配置"""
         db = get_db_session()
@@ -664,6 +669,12 @@ class PipelineManager:
             db.refresh(pipeline)
             if pipeline.config_source == "flow_import":
                 raise ValueError("云效导入版本仅供核验，不能直接启用或修改")
+
+            if flow_only:
+                pipeline.flow = flow
+                pipeline.updated_at = datetime.now()
+                db.commit()
+                return True
 
             from backend.ci_runner import validate
             if config_source is not None:
@@ -750,6 +761,8 @@ class PipelineManager:
                 pipeline.push_mode = push_mode
             if resource_package_configs is not None:
                 pipeline.resource_package_configs = resource_package_configs
+            if flow is not None:
+                pipeline.flow = flow
             if post_build_webhooks is not None:
                 pipeline.post_build_webhooks = post_build_webhooks
 
@@ -824,6 +837,8 @@ class PipelineManager:
                                 updates["image_name"] = image_name
                             if tag is not None:
                                 updates["tag"] = tag
+                            if flow is not None:
+                                updates["flow"] = flow
                             if push is not None:
                                 updates["push"] = push
                             if push_registry is not None:

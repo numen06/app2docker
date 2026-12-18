@@ -142,6 +142,13 @@ onBeforeUnmount(() => {
           <span>配置 ID <code>{{ configId }}</code></span>
           <span>创建时间 {{ formatDateTime(item.status?.created_at) }}</span>
         </div>
+        <div v-if="item.flow_sources?.length" class="flex flex-wrap items-center gap-2 text-sm">
+          关联流水线
+          <Button v-for="source in item.flow_sources" :key="source.pipeline_id" as="RouterLink"
+            :to="{name:'pipeline-detail',params:{pipelineId:source.pipeline_id},query:{tab:'flow'}}" size="sm" variant="outline">
+            <Link2 /> {{ source.name }} · {{ source.webhook ? "构建后回调" : "仅预演" }}
+          </Button>
+        </div>
         <div v-if="targets.length" class="flex flex-wrap items-center gap-2 text-sm">
           目标主机
           <DeployTargetHost v-for="(target,i) in targets" :key="i" :target="target" />

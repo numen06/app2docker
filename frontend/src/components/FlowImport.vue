@@ -45,7 +45,13 @@ const triggers = { CODE_WEBHOOK: "代码事件", PIPELINE_WEBHOOK: "流水线回
         </ul>
       </section>
       <section class="space-y-3">
-        <h3 class="font-semibold">原流水线作业</h3>
+        <h3 class="font-semibold">Flow · 原流水线作业</h3>
+        <div class="flex flex-wrap items-center gap-2 text-sm">
+          <Badge>{{ flow.upstream ? '上游 Flow #' + flow.upstream : 'Git · ' + flow.branch }}</Badge>
+          <template v-for="(job,index) in flow.jobs" :key="index">
+            <span aria-hidden="true">→</span><Badge>{{ job.stage }} · {{ job.name }}</Badge>
+          </template>
+        </div>
         <article v-for="(job, j) in flow.jobs" :key="j" class="panel space-y-3 p-4 text-sm">
           <h4 class="font-medium">{{ j + 1 }}. {{ job.stage }} / {{ job.name }}</h4>
           <ol class="divide-y">

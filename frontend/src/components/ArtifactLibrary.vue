@@ -173,6 +173,8 @@ onUnmounted(() => lifetime.abort());
           </div>
           <p v-if="row.pipeline_id" class="mt-1 break-all text-xs leading-5 text-muted-foreground">
             <RouterLink class="text-primary hover:underline" :to="'/app/pipeline/' + row.pipeline_id + '/history'">{{ row.pipeline }}</RouterLink>
+            <RouterLink v-if="row.task_id" class="ml-2 text-primary hover:underline"
+              :to="{name:'pipeline-detail',params:{pipelineId:row.pipeline_id},query:{tab:'flow',task_id:row.task_id}}">查看本次 Flow</RouterLink>
             · {{ row.commit.slice(0, 12) }} · {{ date(row.created_at) }}
           </p>
           <p v-else class="mt-1 break-all text-xs leading-5 text-muted-foreground">

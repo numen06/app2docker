@@ -7965,6 +7965,7 @@ class RunPipelineRequest(BaseModel):
 
 
 class UpdatePipelineRequest(BaseModel):
+    flow: Optional[dict] = None
     config_source: Optional[str] = None
     workflow_path: Optional[str] = None
     name: Optional[str] = None
@@ -8438,6 +8439,12 @@ async def get_pipeline(pipeline_id: str, http_request: Request):
         raise HTTPException(status_code=500, detail=f"获取流水线详情失败: {str(e)}")
 
 
+@router.get("/pipelines/{pipeline_id}/flow")
+def pipeline_flow(pipeline_id: str, http_request: Request, task_id: Optional[str] = None):
+    from backend.pipeline_flow import read_flow
+    return JSONResponse(read_flow(http_request, pipeline_id, task_id), headers={"Cache-Control": "no-store"})
+
+
 @router.get("/pipelines/{pipeline_id}/artifacts")
 def list_ci_artifacts(pipeline_id: str, http_request: Request):
     return ci_routes.artifacts(http_request, pipeline_id)
@@ -8669,8 +8676,14 @@ async def update_pipeline(
             db.close()
         manager = PipelineManager()
 
+        if request.flow is not None:
+            from backend.pipeline_flow import validate_update
+            validate_update(manager.get_pipeline(pipeline_id), request.flow, user_id)
+
         success = manager.update_pipeline(
             pipeline_id=pipeline_id,
+            flow=request.flow,
+            flow_only=request.flow is not None and request.model_fields_set == {"flow"},
             name=request.name,
             git_url=request.git_url,
             branch=request.branch,
@@ -13009,7 +13022,7 @@ async def get_deploy_task(request: Request, config_id: str):
                 require_resource_permission(
                     db, user_id, "deploy_config", config_id, "view"
                 )
-                # 这是配置任务
+                from backend.pipeline_flow import sources_for_config
                 # 先读取所有需要的属性值（避免延迟加载导致的会话分离问题）
                 config_json = deploy_config.config_json or {}
                 config_content = deploy_config.config_content or ""
@@ -13031,6 +13044,7 @@ async def get_deploy_task(request: Request, config_id: str):
                         "success": True,
                         "task": {
                             "task_id": deploy_config.config_id,
+                            "flow_sources": sources_for_config(db, deploy_config, user_id),
                             "status": {
                                 "task_id": deploy_config.config_id,
                                 "status": "pending",  # 配置本身没有状态

@@ -62,10 +62,10 @@
 
 /* Keep the same navigation geometry for every pane, including the editors. */
 .config-tabs > [role="tablist"] {
-  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   width: 100%;
 }
-.config-tabs--file > [role="tablist"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.config-tabs--file > [role="tablist"] { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .config-tabs > [role="tablist"] > [role="tab"] {
   padding: .5rem .25rem;
   gap: .375rem;
@@ -82,7 +82,7 @@
   .config-tabs:not(.config-tabs--file) > [role="tablist"] > [role="tab"] svg { display: none; }
 }
 @container workspace (width < 54rem) {
-  .config-tabs:not(.config-tabs--file) > [role="tablist"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .config-tabs > [role="tablist"], .config-tabs--file > [role="tablist"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @container workspace (width < 32rem) {
   .config-tabs--file > [role="tablist"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }

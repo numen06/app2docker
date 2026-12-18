@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node scripts/run-vite-dev.mjs",
     "build": "vite build",
-    "test": "node scripts/check-ui.mjs && node scripts/check-help.mjs && node scripts/check-auth.mjs",
+    "test": "node scripts/check-ui.mjs && node scripts/check-help.mjs && node scripts/check-auth.mjs && node scripts/check-pipeline-flow.mjs",
     "preview": "vite preview",
     "install-deps": "npm install",
     "setup:fonts": "node scripts/copy-misans-fonts.mjs",

@@ -8,7 +8,7 @@
         </Button>
         <div class="pipeline-config-toolbar__meta min-w-0">
           <p class="pipeline-config-toolbar__name">{{ pageTitle }}</p>
-          <p class="pipeline-config-toolbar__hint">编辑配置 · 修改后请点击保存</p>
+          <p class="pipeline-config-toolbar__hint">{{ activeSection === "flow" ? "流程与运行追踪" : "编辑配置 · 修改后请点击保存" }}</p>
         </div>
         <div v-if="pipeline" class="flex shrink-0 flex-wrap gap-1">
           <span v-if="pipeline.enabled" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-emerald-50 text-emerald-800">已启用</span>
@@ -27,7 +27,7 @@
         <Button type="button" variant="outline" size="sm" :disabled="saving" @click="goBack">
           取消
         </Button>
-        <Button type="button" size="sm" :disabled="saving" @click="onSave">
+        <Button v-if="activeSection !== 'flow'" type="button" size="sm" :disabled="saving" @click="onSave">
           <AppIcon v-if="saving"  name="spinner" class="mr-1" spin />
           <AppIcon v-else  name="save" class="mr-1" />
           {{ saving ?"保存中…" :"保存" }}
@@ -69,13 +69,16 @@
     <div v-else class="pipeline-config-body">
       <Tabs v-model="activeSection" fitted class="config-tabs" :class="{ 'config-tabs--file': isFileCI(editor.formData.value) }"
         :items="visibleTabs.map(t => ({ ...t, value: t.key }))">
-        <PipelineFormEditor :section="activeSection" />
+        <PipelineFlow v-if="['links','yaml','flow'].includes(activeSection)" ref="flowPanel"
+          :form="editor.formData.value" :section="activeSection" :task="activeSection==='flow' ? String(route.query.task_id || '') : ''"/>
+        <PipelineFormEditor v-else :section="activeSection" />
       </Tabs>
     </div>
   </div>
 </template>
 
 <script setup>
+import PipelineFlow from "@/components/pipeline/PipelineFlow.vue";
 import FlowImport from "@/components/FlowImport.vue";
 import Tabs from "@/components/ui/tabs/Tabs.vue";
 import { isFileCI } from "@/utils/fileCI";
@@ -95,6 +98,7 @@ const router = useRouter();
 
 const pipelineId = computed(() => String(route.params.pipelineId ||""));
 
+const flowPanel = ref(null);
 const pageState = ref("loading");
 const errorMessage = ref("");
 const createdBannerDismissed = ref(false);
@@ -111,6 +115,7 @@ const activeSection = computed({
     return visibleTabs.value.some(t => t.key === tab) ? tab : "basic";
   },
   set(tab) {
+    if (flowPanel.value?.apply() === false) return;
     const query = { tab: normalizePipelineConfigTab(tab) };
     if (route.query.created ==="1") {
       query.created ="1";
@@ -144,7 +149,7 @@ provide("pipelineEditor", editor);
 const { saving, loadPipelineForEdit, editingPipeline } = editor;
 
 const visibleTabs = computed(() => isFileCI(editor.formData.value)
-  ? PIPELINE_CONFIG_TABS.filter(t => ["basic", "git", "webhook", "other"].includes(t.key))
+  ? PIPELINE_CONFIG_TABS.filter(t => ["basic", "git", "webhook", "other", "links", "yaml", "flow"].includes(t.key))
   : PIPELINE_CONFIG_TABS);
 const pipeline = computed(() => editingPipeline.value);
 
@@ -173,6 +178,7 @@ function dismissCreatedBanner() {
 }
 
 async function onSave() {
+  if (flowPanel.value?.apply() === false) return;
   await editor.savePipeline();
 }
 
