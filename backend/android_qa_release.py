@@ -41,12 +41,18 @@ def release(worker, store, artifact, active, preview, command):
     cfg = worker.cfg
     if not image or not eligible(cfg):
         return
-    check(re.fullmatch(r"sha256:[a-f0-9]{64}", image), "签名镜像需要固定摘要")
     from backend.pipeline_signing import authorize
+    run_signer(worker, store, artifact, active, preview, command, image,
+               validate, authorize, "DEBUG", "dev")
+
+
+def run_signer(worker, store, artifact, active, preview, command, image, validate, authorize, channel, branch):
+    cfg = worker.cfg
+    check(re.fullmatch(r"sha256:[a-f0-9]{64}", image), "签名镜像需要固定摘要")
     name = "a2d-sign-" + str(uuid.UUID(worker.task))
-    job = "Android QA · DEBUG"
+    job = "Android QA · DEBUG" if channel == "DEBUG" else "Android · 正式版"
     with worker.trace.span(job):
-        with worker.trace.span(job, "校验 dev 提交和归档"):
+        with worker.trace.span(job, f"校验 {branch} 提交和归档"):
             check(active(), "任务已取消")
             record = store.verify(artifact["id"])
             validate(cfg, record, worker.task, preview())
@@ -56,7 +62,7 @@ def release(worker, store, artifact, active, preview, command):
                 stream.seek(0)
                 payload = json.dumps(record).encode() + b"\n" + stream.read()
         try:
-            with worker.trace.span(job, "固定测试证书签名") as step:
+            with worker.trace.span(job, f"固定{channel}证书签名") as step:
                 check(active(), "任务已取消")
                 command(["docker", "run", "-d", "--rm", "--pull=never", "--name", name,
                          "--network", "bridge", "--memory", "1g", "--cpus", "2", "--pids-limit", "180",
@@ -68,11 +74,11 @@ def release(worker, store, artifact, active, preview, command):
                 signed = json.loads(command(cmd + ["stage"], input=payload, timeout=150))
                 if signed.get("status") == "unchanged":
                     step["status"] = "skipped"
-                    worker.log("版本未递增，保留当前 DEBUG 清单")
+                    worker.log(f"版本未递增，保留当前 {channel} 清单")
                     return
-                check(signed.get("status") == "signed", "测试签名失败")
-                worker.log(f"测试签名完成 · {record['version']} ({record['version_code']}) · SHA256 {signed['sha256']}")
-            with worker.trace.span(job, "发布 DEBUG 并回读清单"):
+                check(signed.get("status") == "signed", f"{channel}签名失败")
+                worker.log(f"{channel}签名完成 · {record['version']} ({record['version_code']}) · SHA256 {signed['sha256']}")
+            with worker.trace.span(job, f"发布 {channel} 并回读清单"):
                 for attempt in range(2):
                     validate(cfg, record, worker.task, preview())
                     check(active(), "任务已取消")
@@ -83,12 +89,12 @@ def release(worker, store, artifact, active, preview, command):
                     except ValueError as exc:
                         if attempt or "超时" in str(exc):
                             raise
-                        worker.log("发布未确认，重查 dev 和签名清单后重试同一文件")
+                        worker.log(f"发布未确认，重查 {branch} 和签名清单后重试同一文件")
                         time.sleep(3)
                 check(result.get("status") == "published" and result["sha256"] == signed["sha256"]
                       and result["code"] == int(record["version_code"]) and result["version"] == record["version"],
-                      "DEBUG 发布回读不匹配")
-                worker.log(f"DEBUG 更新中心已核验 · {result['version']} ({result['code']}) · 修订 {result['revision']}")
+                      f"{channel} 发布回读不匹配")
+                worker.log(f"{channel} 更新中心已核验 · {result['version']} ({result['code']}) · 修订 {result['revision']}")
         finally:
             subprocess.run(["docker", "rm", "-f", name], timeout=30,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

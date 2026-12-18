@@ -8844,6 +8844,10 @@ async def run_pipeline(
         db = get_db_session()
         try:
             require_resource_permission(db, user_id, "pipeline", pipeline_id, "run")
+            from backend import android_prod_release
+            if pipeline_id == android_prod_release.PIPELINE:
+                from backend.team_permissions import require_team_admin
+                require_team_admin(db, android_prod_release.TEAM, user_id)
         finally:
             db.close()
         manager = PipelineManager()

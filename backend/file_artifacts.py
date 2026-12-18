@@ -57,7 +57,8 @@ def check_outputs(folder, spec, names):
                         "网关版本或嵌入资源错误")
         return dict(platform="linux-arm", channel="snapshot", signed=False)
 
-    package = "com.example.feige_app.test"
+    formal = spec.get("ref") == "refs/heads/master"
+    package = "com.example.feige_app" if formal else "com.example.feige_app.test"
     code = spec["version_code"]
     require(type(code) is int and 0 < code <= 2100000000, "versionCode 无效")
     metadata = (folder / "apk-metadata.txt").read_text().splitlines()
@@ -73,7 +74,7 @@ def check_outputs(folder, spec, names):
     with zipfile.ZipFile(folder / names[0]) as apk:
         for lib in ("libapp.so", "libflutter.so"):
             require(apk.getinfo("lib/arm64-v8a/" + lib).file_size > 0, "缺少 ARM64 库")
-    return dict(platform="arm64-v8a", package=package, channel="test",
+    return dict(platform="arm64-v8a", package=package, channel="prod" if formal else "test",
                 certificate_sha256=fingerprint, version_code=code)
 
 

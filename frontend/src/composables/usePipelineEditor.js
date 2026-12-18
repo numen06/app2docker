@@ -819,6 +819,7 @@ function applyPipelineToForm(pipeline, options = {}) {
   );
 
   formData.value = {
+    pipeline_id: pipeline.pipeline_id,
     name: pipeline.name,
     description: pipeline.description ||"",
     git_url: pipeline.git_url,

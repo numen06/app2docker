@@ -1,5 +1,5 @@
 export const fileModes = {
-  "feige-android": "Android · QA 临时签名",
+  "feige-android": "Android · ARM64",
   "feige-gateway": "Gateway · Linux ARM 快照",
   github_actions: "GitHub Actions · 核心语法",
 };
@@ -10,7 +10,7 @@ export function filePayload(form) {
   return {
     config_source: actions ? "github_actions" : "native",
     workflow_path: actions ? form.workflow_path?.trim() : null,
-    branch: actions ? form.branch : "dev",
+    branch: actions || (form.project_type === "feige-android" && form.branch === "master" && form.pipeline_id) ? form.branch : "dev",
     push_mode: "single", push: false, push_registry: null, selected_services: [],
     service_push_config: {}, service_template_params: {}, resource_package_configs: [],
     post_build_webhooks: [], cron_expression: null, branch_tag_mapping: {},

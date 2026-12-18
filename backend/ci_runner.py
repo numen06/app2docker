@@ -14,6 +14,7 @@ import uuid
 from urllib.parse import urlsplit
 
 from backend.ci_trace import Trace
+from backend import android_prod_release as prod
 from backend.ci_presets import ANDROID_BUILD, GATEWAY_BUILD, REHEARSAL_KEY
 from backend.ci_workflow import compile_workflow, execute, check, safe_path, NotTriggered
 from backend.file_artifacts import APK, GATEWAY, FileArtifacts, digest, expected_files, MAX_BYTES
@@ -76,7 +77,10 @@ def config(p, trigger, branch, ref_type, commit=None):
     check(trigger in ("manual", "cli", "webhook"), "文件构建仅支持手动或 Push")
     check(not p.get("push") and not p.get("post_build_webhooks") and not p.get("branch_tag_mapping")
           and not p.get("selected_services"), "文件构建不能绑定镜像推送、多服务或构建后回调")
-    if project != ACTIONS:
+    if prod.production(p):
+        if not prod.permitted(p, trigger, branch, ref_type) or commit:
+            raise NotTriggered("正式版仅允许手动构建 master 最新提交")
+    elif project != ACTIONS:
         if ref_type != "branch" or branch != "dev":
             raise NotTriggered("首批文件构建只接受 dev")
     if trigger == "webhook":
@@ -108,6 +112,16 @@ def git_access(cfg):
     elif cfg.get("created_by") and parsed.hostname == "codeup.aliyun.com":
         auth = manager.get_personal_credentials_by_prefix(cfg["created_by"], url) or {}
     return auth
+
+
+def native_script(project, cfg):
+    if project != APK:
+        return GATEWAY_BUILD
+    if not prod.production(cfg):
+        return ANDROID_BUILD
+    # The build always uses an ephemeral key. The release key only exists in the signer.
+    return ANDROID_BUILD.replace("FEIGE_ANDROID_TEST_", "FEIGE_ANDROID_PROD_").replace(
+        "bash tools/build_apk.sh test", "bash tools/build_apk.sh prod")
 
 
 def prepare(cfg, preview=False):
@@ -175,7 +189,7 @@ def prepare(cfg, preview=False):
             snapshot.update(plan=plan, config_sha256=plan["sha256"])
         else:
             check(project in mapping, "缺少 NUC 构建镜像")
-            script = ANDROID_BUILD if project == APK else GATEWAY_BUILD
+            script = native_script(project, cfg)
             snapshot.update(image=mapping[project], config_sha256=hashlib.sha256(script.encode()).hexdigest())
         if not preview:
             paths = ["backend", "frontend", "Makefile", "VERSION", "scripts", "models", "template"] if project == GATEWAY else []
@@ -368,7 +382,7 @@ class Worker:
 
     def native(self, store):
         project = self.meta["project"]
-        script = ANDROID_BUILD if project == APK else GATEWAY_BUILD
+        script = native_script(project, self.cfg)
         check(hashlib.sha256(script.encode()).hexdigest() == self.meta["config_sha256"], "构建脚本已变更，请重新运行")
         image = self.snapshot["image"]
         with self.trace.span(project), self.job(image):
@@ -377,13 +391,15 @@ class Worker:
             with self.trace.span(project, "准备版本与工具链"):
                 spec = dict(self.meta, toolchain={"image": image})
                 if project == APK:
-                    code = allocate_code()
-                    self.log(f"Android QA · 临时签名 · versionCode {code}")
+                    formal = prod.production(self.cfg)
+                    channel = "prod" if formal else "test"
+                    code = allocate_code(formal)
+                    self.log(f"Android {channel} · 临时签名 · versionCode {code}")
                     cert = command(self.exec + ["sh", "-ec", REHEARSAL_KEY]).decode().strip()
                     version = command(self.exec + ["awk", '/^version:/ {split($2,v,"+");print v[1]}', "pubspec.yaml"]).decode().strip()
                     spec.update(version_code=code, certificate_sha256=cert)
                     spec["toolchain"].update(signing="isolated-validation", flutter="3.44.4")
-                    folder = "build/releases/test"
+                    folder = "build/releases/" + channel
                     steps = ["bash", "-ec", script, "qa", str(code - 2000)]
                 else:
                     self.log("Gateway · linux-arm · snapshot")
@@ -398,11 +414,11 @@ class Worker:
             with self.trace.span(project, "校验与归档"):
                 if project == APK:
                     command(self.exec + ["sh", "-ec", """
-                        cp build/symbols/test/app.android-arm64.symbols build/releases/test/
-                        cd build/releases/test
+                        cp "build/symbols/$2/app.android-arm64.symbols" "build/releases/$2/"
+                        cd "build/releases/$2"
                         "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$1" >apk-metadata.txt
                         "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$1" >signing-certificate.txt
-                    """, "qa", names[0]])
+                    """, "metadata", names[0], channel])
                 spec.update(version=version, sha256=command(self.exec + [
                     "sha256sum", folder + "/" + names[0]]).decode().split()[0])
                 with tempfile.TemporaryFile() as stream:
@@ -425,15 +441,15 @@ def write_tar(cmd, output):
     output.seek(0)
 
 
-def allocate_code():
+def allocate_code(formal=False):
     import fcntl
     ROOT.mkdir(exist_ok=True, parents=True)
     with (ROOT / "android.lock").open("a") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX)
-        path = ROOT / "android-code"
-        floor = int(os.environ["A2D_CI_QA_FLOOR"])
+        path = ROOT / ("android-prod-code" if formal else "android-code")
+        floor = int(os.getenv("A2D_CI_PROD_FLOOR", "4326") if formal else os.environ["A2D_CI_QA_FLOOR"])
         code = max(int(path.read_text()) if path.exists() else 0, floor) + 1
-        check(2000 < code <= 2100000000, "测试版本号无效")
+        check(2000 < code <= 2100000000, "Android 版本号无效")
         tmp = path.with_suffix(".tmp")
         tmp.write_text(str(code))
         tmp.replace(path)
@@ -467,7 +483,10 @@ def run_task(manager, task, cfg):
             else:
                 artifact = worker.native(store)
                 if cfg["project_type"] == APK:
-                    from backend.android_qa_release import release
+                    if prod.production(cfg):
+                        from backend.android_prod_release import release
+                    else:
+                        from backend.android_qa_release import release
                     release(worker, store, artifact, active,
                             lambda: prepare(dict(cfg, source_commit=None), preview=True), command)
             if active():

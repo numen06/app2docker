@@ -231,7 +231,7 @@ def update(db, user, team, payload, key=None):
             raise HTTPException(409, "凭证已更新，请刷新")
     else:
         name, kind = payload.get("name"), payload.get("kind")
-        require(isinstance(name, str) and NAME.fullmatch(name) and name not in ANDROID, "名称无效或已保留")
+        require(isinstance(name, str) and NAME.fullmatch(name) and name not in ANDROID and name not in {"android-prod-sign", "android-prod-publish"}, "名称无效或已保留")
         require(isinstance(kind, str) and kind in FIELDS, "凭证类型无效")
         row = Credential(id=str(uuid.uuid4()), team_id=team, name=name, kind=kind,
                          provider="encrypted", enabled=True, shared=False)

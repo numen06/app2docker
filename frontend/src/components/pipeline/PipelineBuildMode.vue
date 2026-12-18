@@ -25,7 +25,10 @@ function selectMode(mode) {
       <UiInput v-model.trim="formData.workflow_path" class="h-9 rounded-md border px-3 text-sm"
         placeholder=".github/workflows/build.yml" />
     </UiLabel>
-    <p v-if="isFileCI(formData)" class="pipeline-field--full text-sm text-muted-foreground">
+    <p v-if="formData.project_type === 'feige-android' && formData.branch === 'master' && formData.pipeline_id" class="pipeline-field--full text-sm text-muted-foreground">
+      正式版固定从 master 手动构建。构建制品使用临时签名，正式包请从更新中心下载。
+    </p>
+    <p v-else-if="isFileCI(formData)" class="pipeline-field--full text-sm text-muted-foreground">
       仅限 NUC 授权仓库，构建后归档文件，不推送或部署。{{ formData.project_type === 'github_actions'
         ? '工作流在断网容器中执行。' : '固定使用 dev 分支。' }}
     </p>
