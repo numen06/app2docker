@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="320" viewBox="0 0 1120 320" role="img" aria-labelledby="title desc">
   <title id="title">App2Docker 交付流程</title>
-  <desc id="desc">Git 提交触发构建。容器镜像可推送仓库并按需部署到目标主机，随后检查服务健康状态。文件制品独立归档，供下载和摘要校验。</desc>
+  <desc id="desc">Git 事件可以触发构建，AI 编码助手也能调用 CLI 发起构建。容器镜像可推送仓库并按需通过 Rust Agent 部署到目标主机，随后检查服务健康状态。文件制品独立归档，供下载和摘要校验。</desc>
   <defs>
     <linearGradient id="base" x2="1" y2=".32">
       <stop stop-color="#0b1531"/><stop offset=".5" stop-color="#102550"/><stop offset="1" stop-color="#091933"/>
@@ -54,18 +54,18 @@
   </g>
   <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
     <g font-size="27" font-weight="650" fill="#fff">
-      <text x="105" y="154">Git 提交</text>
+      <text x="105" y="154">Git / CLI</text>
       <text x="358" y="154">构建任务</text>
       <text x="650" y="80">容器镜像</text>
       <text x="917" y="80">应用部署</text>
       <text x="650" y="243">文件制品</text>
     </g>
     <g font-size="19">
-      <text x="105" y="187" fill="#bbd2fc">分支与 SHA</text>
+      <text x="105" y="187" fill="#bbd2fc">AI 编码助手</text>
       <text x="358" y="187" fill="#e1edff">步骤与日志</text>
       <text x="650" y="113" fill="#bbd2fc">按需推送仓库</text>
-      <text x="917" y="113" fill="#c9ccff">主机 · 健康检查</text>
-      <text x="808" y="241" fill="#a2ecdf" font-size="21">归档下载 · SHA-256 校验</text>
+      <text x="917" y="113" fill="#c9ccff" font-size="16">Rust Agent · 健康检查</text>
+      <text x="808" y="241" fill="#a2ecdf" font-size="21">平台归档 · SHA-256 校验</text>
     </g>
   </g>
 </svg>

@@ -4,19 +4,49 @@
 
 <h1 align="center">App2Docker</h1>
 
-<p align="center"><strong>自托管 CI/CD 平台，从代码提交到制品归档、应用部署，全程可追溯。</strong></p>
+<p align="center"><strong>自托管 CI/CD 平台 · AI 助手通过 CLI 发起构建，Rust Agent 接入你的主机。</strong></p>
 
 <p align="center">
   <a href="#快速开始">快速开始</a> ·
+  <a href="#ai-与-cli">AI 与 CLI</a> ·
+  <a href="#rust-agent">Rust Agent</a> ·
   <a href="#第一个工作流">工作流示例</a> ·
   <a href="#使用指南">使用指南</a> ·
   <a href="release-notes/3.2.1.md">v3.2.1 发行说明</a> ·
   <a href="LICENSE">MIT License</a>
 </p>
 
-<img src="docs/delivery.svg" width="100%" alt="从 Git 提交触发构建。容器镜像可推送仓库、部署到目标主机并检查服务健康状态。文件制品可独立下载并校验 SHA-256。">
+<img src="docs/delivery.svg" width="100%" alt="从 Git 或 AI 助手调用 CLI 发起构建。镜像可推送仓库，通过 Rust Agent 部署并检查健康状态。各平台的文件独立归档和校验。">
 
-App2Docker 运行在你自己的 Docker 主机上。团队可以在工作台配置构建，也可以在仓库里维护 YAML。排查问题时，从一次构建记录就能找到对应的提交、执行日志和产物。重试会留下独立记录。
+App2Docker 运行在自己的 Docker 主机上。团队可以在网页配置流水线，在终端或 AI 编码助手里发起构建，再从 Flow 查看每一步的日志、耗时和制品。构建、推送和部署分别受配置与权限控制。
+
+## AI 与 CLI
+
+仓库提供 [App2Docker CLI](docs/cli-guide.md) 和 [app2docker-build Skill](skills/app2docker-build/SKILL.md)。把 Skill 加载到支持它的 AI 编码助手中，就可以这样交代任务。
+
+> 构建当前已推送的提交，不要推送镜像或部署。跟踪到结束，给我任务 ID 和结果。如果失败，指出出错的步骤和相关日志。
+
+在仓库根目录的 Python 虚拟环境中执行 `python -m pip install -e ./cli`。按[连接指南](docs/cli-guide.md#配置连接)配置服务地址、团队和认证。用公钥认证时，私钥留在本机。切换到已配置构建规则的项目，确保工作区干净，当前分支已推送并与上游同步。
+
+```sh
+app2docker doctor
+app2docker pipeline list --json
+app2docker build --source git --no-push --json
+```
+
+最后一条命令会实际提交构建。跟踪时实时日志写入标准错误，最终 JSON 写入标准输出，方便脚本和 AI 助手读取。要接着看已有任务的日志，用 `app2docker task logs TASK_ID --follow`，将 `TASK_ID` 换成实际任务 ID。
+
+## Rust Agent
+
+主程序内置 Rust Agent。要接入另一台 Linux 主机，在 **主机管理 → 一键接入 → Agent** 选择用途，在目标机执行页面生成的命令。独立 Agent 空闲时，团队管理员可以在主机卡片上切换构建或部署用途，保留主机身份和代理关系。
+
+| 用途 | 可以做什么 |
+| --- | --- |
+| 分担构建 | 空闲节点接收同团队的单架构 Docker 镜像构建任务，完成后回传镜像。文件流水线和多架构推送仍使用原执行器 |
+| 执行部署 | 新主机默认用于部署，业务发布默认关闭。授权后可执行 Docker 或 Compose 部署，查看日志和健康检查结果 |
+| 内网代理 | 内置和独立 Agent 都可发现本机 Portainer，代理多台已登记的 SSH 或 Portainer 主机。验证凭证后，每个目标都有独立的主机卡片 |
+
+[主机接入与用途切换](frontend/src/help/articles/host.md) · [独立安装、离线镜像与代理配置](docs/rust-agent.md)
 
 ## 选择交付方式
 
@@ -27,11 +57,13 @@ App2Docker 运行在你自己的 Docker 主机上。团队可以在工作台配�
 | Android APK、ESP32 固件、BIN 或 ZIP | 使用对应预设或预装工具链的执行器，指定归档路径 | 核验签名或文件完整性。应用分发和设备 OTA 另行配置 |
 | 已构建的镜像 | 在「部署管理」选择目标主机、镜像和运行方式 | 在部署任务详情核对执行配置、容器状态和健康检查 |
 
+同一次编译可生成多个目标文件。用 [build.outputs 声明各平台的主文件和配套文件](docs/examples/go-outputs.yaml)，Flow 会按平台展示独立归档，每个包都能单独下载和校验 SHA-256。
+
 只需一次构建时，可以直接上传文件。需要重复构建时，将 Git 数据源、分支和构建参数保存为流水线，再接入 Webhook。镜像流水线也支持 Cron 定时触发。
 
 ## 快速开始
 
-准备一台装有 Git 和 Docker 的 Linux 主机。下面从固定版本源码构建，首次启动只监听本机端口。
+准备一台装有 Git 和 Docker 的 Linux 主机。下面的示例从发行版 `v3.2.1` 构建，首次启动只监听本机端口。要体验本文介绍的最新功能，请从当前分支的源码目录开始，跳过克隆和切换目录两步，并将示例中的镜像标签改为 `local/app2docker:dev`。
 
 > **主机权限**　挂载 Docker 套接字会让 App2Docker 获得控制宿主机容器的权限。请使用受信任的专用主机，限制管理入口，不要把套接字交给仓库脚本。
 

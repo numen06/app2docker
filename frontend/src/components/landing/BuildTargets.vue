@@ -6,7 +6,7 @@ const targets = [
   { name: 'Vue', icon: Triangle, color: '#099669', output: '静态站点', mode:'静态网站模板', title:'把 Vue 站点打成 Nginx 镜像', desc:'构建前端项目，把 dist 中的文件交给静态网站模板，或在仓库 Dockerfile 中完成编译和托管。', result:'dist / Nginx 镜像' },
   { name: 'Java', icon: Coffee, color: '#ed6b30', output: 'JAR', mode:'内置模板', title:'从源码或 JAR 构建 Java 服务', desc:'按项目选择 JDK 和构建方式。已有 JAR 可以直接上传，源码项目可以从 Git 触发构建。', result:'JAR / 服务镜像' },
   { name: 'Python', icon: Braces, color: '#3974ba', output: '服务与脚本', mode:'内置模板 · 文件工作流', title:'部署 Python 服务或分发脚本', desc:'按 Python 版本安装依赖、配置入口和端口。也可以用文件工作流测试脚本并归档可分发的程序包。', result:'服务镜像 / .pyz' },
-  { name: 'Go', icon: Rabbit, color: '#009fc6', output: '服务与网关', mode:'内置模板 · 网关预设', title:'编译 Go 服务与网关程序', desc:'配置主包路径和目标架构，生成容器镜像。匹配网关预设的项目还可测试、打包并校验 Linux ARM 快照。', result:'服务镜像 / Linux ARM 程序' },
+  { name: 'Go', icon: Rabbit, color: '#009fc6', output: '服务与网关', mode:'内置模板 · 文件流水线', title:'一次交叉编译，按平台独立归档', desc:'用 Go 工具链生成多个目标文件，在 build.outputs 中列出平台、主文件和配套文件。每个平台可以单独下载和校验。', result:'Linux / macOS / Windows' },
   { name: 'Rust', icon: Cog, color: '#ab542d', output: '原生程序', mode:'自定义工作流', title:'用 Cargo 交付 Rust 程序', desc:'使用带 Rust 工具链和依赖缓存的构建镜像，按锁文件编译并归档 release 程序。也可用项目 Dockerfile 构建镜像。', result:'可执行文件 / 容器镜像' },
   { name: 'Android', icon: Smartphone, color: '#239555', output: 'APK', mode:'Android QA 预设', title:'生成可追踪的 Android 验证包', desc:'对匹配预设的项目执行测试、打包和签名校验，按提交和版本号查找 APK、符号文件与校验清单。', result:'APK / 调试符号' },
   { name: 'ESP32', icon: Cpu, color: '#6d52cf', output: '嵌入式固件', mode:'自定义工作流', title:'用 ESP-IDF 构建 ESP32 固件', desc:'准备对应芯片的工具链与离线组件，按版本编译应用固件并归档。OTA 签名和下发需要单独授权。', result:'应用固件 .bin' },
@@ -38,9 +38,9 @@ const selected = ref(0)
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 class="font-semibold sm:text-lg">{{ targets[selected].title }}</h3>
         <span class="rounded-md bg-primary/10 px-2 py-1 text-xs text-primary">{{ targets[selected].mode }}</span>
-        <RouterLink :to="targets[selected].name === 'Android' ? '/support/validation#step-1' : '/support/validation#step-2'"
+        <RouterLink :to="['Go','Android'].includes(targets[selected].name) ? '/support/validation#step-1' : '/support/validation#step-2'"
           class="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
-          <CircleCheck class="size-4"/>{{ targets[selected].name === 'Android' ? '项目打包已验证' : '样例打包已验证' }}
+          <CircleCheck class="size-4"/>{{ ['Go','Android'].includes(targets[selected].name) ? '项目打包已验证' : '样例打包已验证' }}
         </RouterLink>
       </div>
       <p class="mt-2 max-w-4xl text-sm leading-6 text-slate-600">{{ targets[selected].desc }}</p>

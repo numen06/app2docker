@@ -1,9 +1,9 @@
 <script setup>
-import { GitBranch, Cloud, Server, FileCode2, Check, Box } from "lucide-vue-next";
+import { GitBranch, SquareTerminal, Server, FileCode2, Check, Box } from "lucide-vue-next";
 const nodes = [
   { x: 94, y: 133, icon: GitBranch, color: '#f46545' },
-  { x: 515, y: 102, icon: Cloud, color: '#2774fa' },
-  { x: 551, y: 295, icon: Server, color: '#3358d4' },
+  { x: 515, y: 102, icon: SquareTerminal, color: '#2774fa', label: 'AI + CLI' },
+  { x: 551, y: 295, icon: Server, color: '#3358d4', label: 'Rust Agent' },
   { x: 117, y: 338, icon: FileCode2, color: '#7655da' },
 ];
 </script>
@@ -72,6 +72,7 @@ const nodes = [
     <g v-for="n in nodes" :key="n.x" :transform="'translate('+n.x+' '+n.y+')'" filter="url(#soft)">
       <rect x="-36" y="-29" width="72" height="72" rx="20" fill="#bcdaff"/>
       <rect x="-36" y="-36" width="72" height="72" rx="20" fill="white" stroke="#dfedff" stroke-width="1.5"/>
+      <text v-if="n.label" y="-50" text-anchor="middle" fill="#214578" font-size="20" font-weight="650">{{ n.label }}</text>
       <component :is="n.icon" x="-18" y="-18" :size="36" :color="n.color" :stroke-width="2"/>
     </g>
     <g transform="translate(364 354)" filter="url(#soft)">

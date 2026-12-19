@@ -38,7 +38,7 @@ const router = createRouter({
     if (to.name === 'landing') {
       const behavior = from.name === 'landing' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
         ? 'smooth' : 'auto'
-      if (['#delivery', '#targets'].includes(to.hash)) {
+      if (['#delivery', '#targets', '#automation'].includes(to.hash)) {
         return { el: to.hash, top: document.querySelector('header')?.offsetHeight || 73, behavior }
       }
       return { top: 0, behavior }

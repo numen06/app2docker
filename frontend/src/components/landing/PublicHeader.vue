@@ -19,7 +19,7 @@ const accountLabel = computed(() => {
 const section = ref("/" + route.hash);
 let scrollTimer;
 const links = [
-  ["/", "产品首页"], ["/#targets", "打包类型"], ["/#delivery", "交付流程"],
+  ["/", "产品首页"], ["/#automation", "CLI 与 Agent"], ["/#targets", "打包类型"], ["/#delivery", "交付流程"],
   ["/support/install", "部署指南"], ["/support", "技术支持"],
 ];
 const active = computed(() => {
@@ -36,7 +36,7 @@ function updateSection() {
     section.value = "/#delivery";
     return;
   }
-  section.value = ["/#delivery", "/#targets"].find(path => {
+  section.value = ["/#delivery", "/#targets", "/#automation"].find(path => {
     const el = document.getElementById(path.slice(2));
     return el && el.getBoundingClientRect().top <= 90;
   }) || "/";
@@ -80,15 +80,15 @@ onBeforeUnmount(() => {
 <template>
   <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur"
     @keydown.esc="dismiss" @focusout="e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) open = false }">
-    <div class="mx-auto flex h-16 max-w-[1240px] items-center gap-3 px-4 sm:h-[72px] sm:gap-8 sm:px-8">
-      <BrandLink class="mr-auto lg:mr-6" @click="open = false"/>
+    <div class="mx-auto flex h-16 max-w-[1240px] items-center gap-3 px-4 sm:h-[72px] sm:gap-5 sm:px-8 xl:gap-8">
+      <BrandLink class="mr-auto xl:mr-6" @click="open = false"/>
       <nav id="public-menu" aria-label="公开导航"
         :class="open ? 'flex' : 'hidden'"
         class="absolute inset-x-0 top-full max-h-[calc(100dvh-73px)] flex-col overflow-y-auto overscroll-contain lg:max-h-none lg:overflow-visible border-y bg-white p-3 shadow-md lg:static lg:mr-auto lg:flex lg:flex-row lg:items-center lg:gap-1 xl:gap-3 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
         <RouterLink v-for="[to,label] in links" :key="to" :to="to" custom
           :replace="route.name === 'landing' && (to === '/' || to.startsWith('/#'))" v-slot="{ href, navigate }">
           <a :href="href" :aria-current="active === to ? 'page' : undefined"
-            class="whitespace-nowrap rounded-lg px-3 py-3 text-sm font-medium hover:text-primary hover:no-underline lg:py-2"
+            class="whitespace-nowrap rounded-lg px-3 py-3 text-sm font-medium hover:text-primary hover:no-underline lg:px-2 lg:py-2 xl:px-3"
             :class="active === to ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted'"
             @click="open = false; navigate($event)">{{ label }}</a>
         </RouterLink>

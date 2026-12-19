@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { ArrowRight, ArrowUpRight, BookOpen, GitBranch, PackageCheck, Terminal, Server, ShieldCheck, Boxes, CodeXml, Layers, Search, Workflow } from 'lucide-vue-next'
 import BrandLink from './BrandLink.vue'
+import AutomationShowcase from './landing/AutomationShowcase.vue'
 import BuildTargets from './landing/BuildTargets.vue'
 import PublicHeader from './landing/PublicHeader.vue'
 import DeliveryGraphic from './landing/DeliveryGraphic.vue'
@@ -47,13 +48,13 @@ const query = ref('')
         <div class="mx-auto grid max-w-[1240px] items-center px-5 pb-6 pt-12 sm:px-8 md:grid-cols-[.98fr_1.02fr] md:py-14 lg:py-16">
           <div class="z-10">
             <div class="mb-6 flex items-center gap-2 text-sm font-semibold tracking-wide text-blue-700">
-              <span class="h-0.5 w-7 bg-blue-600"></span>团队 CI/CD 平台
+              <span class="h-0.5 w-7 bg-blue-600"></span>自托管 CI/CD 平台
             </div>
             <h1 class="text-[clamp(2.25rem,4.45vw,3.85rem)] font-bold leading-[1.22] tracking-[-0.045em]">
               从代码到部署，<br/><span class="text-blue-600">每一步都可追踪</span>
             </h1>
             <p class="mt-6 max-w-[30em] text-base leading-[1.9] text-slate-600 lg:text-lg">
-              从服务镜像、Android 安装包到 ESP32 固件，用流水线统一管理构建和交付。按 Git 提交追踪版本、日志与制品。
+              让 AI 编码助手通过 CLI 发起构建、追踪日志。用 Rust Agent 接入内网主机，分担镜像构建，按授权部署应用。
             </p>
             <div class="mt-8 flex flex-wrap gap-3 font-medium">
               <RouterLink :to="auth.isAuthenticated ? '/app' : '/register'" class="inline-flex items-center gap-3 rounded-lg bg-primary px-5 py-3 text-white shadow-lg shadow-blue-500/15 hover:bg-blue-700 hover:no-underline">{{ auth.isAuthenticated ? '进入工作台' : '开始使用' }} <ArrowRight class="size-4"/></RouterLink>
@@ -76,6 +77,7 @@ const query = ref('')
           <RouterLink to="/support/git-ci" class="inline-flex items-center gap-1 font-medium sm:ml-auto">接入 CI/CD <ArrowRight class="size-4"/></RouterLink>
         </div>
       </div>
+      <AutomationShowcase/>
       <BuildTargets/>
       <section id="delivery" class="mx-auto max-w-[1240px] scroll-mt-16 px-5 py-14 sm:px-8 lg:py-20">
         <div class="flex flex-wrap items-center justify-between gap-5">

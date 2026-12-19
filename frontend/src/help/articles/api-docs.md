@@ -7,7 +7,7 @@
 4. 用 `GET /api/pipelines/{pipeline_id}/artifacts` 查找本次构建的制品。按制品 ID 校验并下载文件。
 
 ## 安装 CLI
-在项目源码根目录的 Python 虚拟环境里执行以下命令。为 CLI 生成独立的本地密钥，已有同名文件时请另选名称。
+在 App2Docker 源码根目录的 Python 3.9 或更高版本虚拟环境里执行以下命令。为 CLI 生成独立的本地密钥，已有同名文件时请另选名称。
 
 ```sh
 python -m pip install -e ./cli
@@ -25,6 +25,21 @@ app2docker config set --server https://app.example.com \
 app2docker doctor
 app2docker pipeline list
 ```
+
+## 让 AI 编码助手调用 CLI
+在支持 Skills 的助手中加载仓库的 `skills/app2docker-build/SKILL.md`。确认助手能在已配置的终端运行 `app2docker doctor`。把凭证留在本机，不要把密钥、密码或令牌粘贴进对话。
+
+可以先让助手列出团队可用的流水线。执行 `app2docker pipeline list --json` 只查询列表。要验证构建，可在已有构建配置的项目中这样提问。
+
+> 构建当前已推送的提交，不要推送镜像或部署。跟踪到结束，返回任务 ID 和结果。如果失败，指出失败步骤和相关日志。
+
+下面的命令实际提交任务。请先确认工作区干净、当前提交和上游分支一致，并检查项目构建配置。
+
+```sh
+app2docker build --source git --no-push --json
+```
+
+CLI 跟踪时将实时日志写入标准错误，最终结果以 JSON 写入标准输出。只想获取任务 ID 时可加 `--detach`。现有流水线会沿用自己的推送和回调配置，触发前请单独核对。
 
 ## 跟踪任务
 使用 `app2docker task status TASK_ID` 查询状态，使用 `app2docker task logs TASK_ID --follow` 跟踪日志。执行 `app2docker pipeline trigger PIPELINE_ID --branch dev --detach` 会真实提交任务，先确认目标分支、推送选项和回调。通过 API 调用时按「接口说明」选择认证方式，并带上对应团队参数。

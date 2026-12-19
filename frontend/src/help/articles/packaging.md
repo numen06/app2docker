@@ -46,7 +46,7 @@ mkdir -p out
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o out/server .
 ```
 
-使用 CGO 的程序还需匹配目标架构的 C 工具链和动态库。匹配内置网关预设的项目使用专用 Linux ARM 快照流程，详情见「Android 与 Linux ARM 打包」。
+使用 CGO 的程序还需匹配目标架构的 C 工具链和动态库。需要多平台产物时，在同一个构建脚本里分别设置 GOOS、GOARCH 与输出路径，再用 `build.outputs` 声明每个平台的文件。详见「流水线与触发器」中的「一次构建生成多份产物」。
 
 ## Rust 原生程序
 使用预装 Cargo、对应 target、链接器以及依赖源缓存的执行器。提交 Cargo.lock，并将下方的工具名替换成 Cargo.toml 中的二进制目标名。
