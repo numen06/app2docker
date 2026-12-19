@@ -28,7 +28,7 @@ export function pipelineLayout({nodes, edges, imported}, mobile) {
   const join = id => g.inEdges(id).length > 1
   let top = 0
   for (const [x, column] of [...columns].sort(([a],[b]) => a - b)) {
-    const names = new Set(column.map(({data}) => imported || (data.kind === 'artifact' && data.section === '版本归档') ? data.section : phases[data.kind]))
+    const names = new Set(column.map(({data}) => imported || data.kind === 'platform' || (data.kind === 'artifact' && data.section === '版本归档') ? data.section : phases[data.kind]))
     const title = [...names].join(' / ')
     if (!mobile) headers.push({ id: 'lane-' + x, type: 'lane', position: {x, y:0},
       data: { title, count: column.length, index: headers.length + 1, width, height:g.graph().height + 56 } })

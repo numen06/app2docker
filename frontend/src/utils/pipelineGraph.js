@@ -139,9 +139,13 @@ export function pipelineGraph(form, info) {
       const duplicate = !run && kind === 'deploy' && hooks.some(h => h.ref && h.ref === node.ref)
       const link = kind === 'deploy' ? '/app/deploy/' + node.ref : kind === 'downstream' ? '/app/pipeline/' + node.ref + '?tab=flow' : null
       const hosts = kind === 'deploy' && (run ? plan.targets?.[node.ref] : target?.targets)
-      const id = add(kind + '-' + index, ['outputs'], kind, stages[kind], target?.name || '目标不可用',
+      const split = grouped && grouped.size > 0
+      const parents = split ? artifacts.map(alias => grouped.get(alias)).filter(Boolean) : ['outputs']
+      const unknown = split && parents.length !== artifacts.length
+      const id = add(kind + '-' + index, parents.length ? parents : ['build'], kind, stages[kind], target?.name || '目标不可用',
         (node.mode === 'auto' ? '自动' : '手动') + ' · ' + artifacts.join('、') + (hosts?.length ? ' · ' + hosts.length + ' 台主机' : ''),
-        [...mapping, ['提醒', duplicate && '已存在同目标回调，请避免重复触发'],
+        [...mapping, ['未匹配', unknown && '请核对平台标识或文件路径'], ['提醒', duplicate && '已存在同目标回调，请避免重复触发'],
+          ...(run ? [...new Set(artifacts)].filter(a => run.archive_bindings?.[a]).map(a => [a + ' 归档',run.archive_bindings[a]]) : []),
           ...(run ? [...new Set(artifacts)].map(alias => [alias, run.bindings?.[alias] || '本次没有唯一可核验的产物']) : [])],
         { status: 'preview', link: target && link })
       if (hosts) targets(id, hosts, true)

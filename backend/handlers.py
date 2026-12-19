@@ -7025,9 +7025,7 @@ async def recover_non_deploy_tasks_after_restart() -> None:
                     remove_worker(tid)
                     snapshot_path(scope(task.team_id, task.pipeline_id), task.task_config["ci"]).unlink(missing_ok=True)
                     store = FileArtifacts(scope(task.team_id, task.pipeline_id) / "artifacts")
-                    found = [r for r in store.list() if r.get("task_id") == tid]
-                    if found and task.project_type != "github_actions":
-                        store.verify(found[0]["id"])
+                    if task.project_type != "github_actions" and store.verify_attempt(tid, task.task_config["ci"]):
                         btm.update_task_status(tid, "completed")
                     else:
                         btm.update_task_status(tid, "failed", error="服务重启中断文件构建，未重复派发")

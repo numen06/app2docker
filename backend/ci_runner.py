@@ -401,7 +401,6 @@ class Worker:
                 check(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._+-]{0,126}", self.version), "版本文件无效")
             self.folder = ci_matrix.path(build["directory"].replace("{version}", self.version))
             rows = ci_matrix.targets(build)
-            self.spec.update(ci_matrix.declarations(build))
             self.groups = {row["platform"]: ci_matrix.filenames([row]) for row in rows}
         else:
             self.prepare_preset()
@@ -509,24 +508,37 @@ class Worker:
         results = execute(plan, self.meta["commit"], self, self.log, self.trace)
         check("failure" not in results.values(), "工作流有任务失败")
         if self.groups:
-            with self.trace.span("制品归档"), self.trace.span("制品归档", "校验与归档"):
-                return self.archive_bundle(store)
-        if self.transfers:
-            with self.trace.span("制品归档"):
-                for name, (dest, sha) in self.transfers.items():
-                    with self.trace.span("制品归档", name):
-                        self.archive_transfer(store, name, dest, sha)
+            check(self.transfers.keys() == self.groups.keys(), "缺少构建产物")
+        if not self.transfers:
+            return
+        with self.trace.span("制品归档"):
+            if self.snapshot.get("build"):
+                return self.archive_platforms(store)
+            if self.groups:
+                with self.trace.span("制品归档", "校验与归档"):
+                    self.spec["sha256"] = self.checksums[self.groups["package"][0]]
+                    result = store.archive(self.spec, transfers=self.transfers)
+                    self.log("归档 " + result["id"])
+                    return result
+            for name, (dest, sha) in self.transfers.items():
+                with self.trace.span("制品归档", name):
+                    self.archive_transfer(store, name, dest, sha)
 
-    def archive_bundle(self, store):
-        """Commit declared outputs together, after every upload and check succeeded."""
-        check(self.transfers.keys() == self.groups.keys(), "缺少构建产物")
-        if self.snapshot.get("build"):
-            self.spec["checksums"] = self.checksums
-        else:
-            self.spec["sha256"] = self.checksums[self.groups["package"][0]]
-        result = store.archive(self.spec, transfers=self.transfers)
-        self.log(f"归档 {len(self.groups)} 份产物 " + result["id"])
-        return result
+    def archive_platforms(self, store):
+        """Keep companions with their primary file. Never combine different platforms."""
+        build = self.snapshot["build"]
+        key = "outputs" if "outputs" in build else "matrix"
+        records = []
+        with store.batch() as batch:
+            for row in ci_matrix.targets(build):
+                name = row["platform"]
+                checksums = {f: self.checksums[f] for f in self.groups[name]}
+                spec = {**self.spec, key: [row], "checksums": checksums}
+                with self.trace.span("制品归档", "归档 · " + name, platform=name):
+                    records.append(batch.archive(spec, transfers={name: self.transfers[name]}))
+        for record in records:
+            self.log("归档 " + record["platform"] + " " + record["id"])
+        return records
 
     def archive_transfer(self, store, name, dest, sha):
         spec = dict(self.meta, workflow_path=self.cfg["workflow_path"], version=self.meta["commit"][:12],

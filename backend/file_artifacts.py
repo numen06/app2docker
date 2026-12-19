@@ -3,6 +3,7 @@
 The caller selects an authorized store, never a path supplied by a build.
 The build only supplies file bytes and cannot mount this directory.
 """
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -117,6 +118,24 @@ class FileArtifacts:
     def __init__(self, root):
         self.root = Path(root)
 
+    @contextmanager
+    def batch(self):
+        """Validate each package in private before exposing any of the new IDs."""
+        self.root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".batch-", dir=self.root) as tmp:
+            staged = FileArtifacts(tmp)
+            yield staged
+            moved = []
+            try:
+                for folder in staged.root.iterdir():
+                    destination = self.root / folder.name
+                    folder.rename(destination)
+                    moved.append(destination)
+            except OSError:
+                for destination in reversed(moved):
+                    destination.rename(staged.root / destination.name)
+                raise
+
     def archive(self, spec, stream=None, *, transfers=None):
         require((stream is None) != (transfers is None), "需要唯一的归档来源")
         generic = spec["project"] == "github_actions"
@@ -156,6 +175,8 @@ class FileArtifacts:
                 for row in outputs:
                     verify_binary(folder / row["file"], row.get("format", "file"))
                 details = {output_key: outputs, "executable": executable, "channel": "snapshot", "signed": False}
+                if len(outputs) == 1:
+                    details["platform"] = outputs[0]["platform"]
             else:
                 details = (dict(channel="workflow", platform="linux", artifact_name=name)
                            if generic else check_outputs(folder, spec, names))
@@ -200,6 +221,21 @@ class FileArtifacts:
                  if re.fullmatch("[0-9a-f]{64}", p.name))
         return sorted((v for v in items if not project or v["project"] == project),
                       key=lambda v: v["created_at"], reverse=True)
+
+    def verify_attempt(self, task, snapshot):
+        """Restart recovery must verify the full declared set, including old shared bundles."""
+        found = [r for r in self.list() if r.get("task_id") == task]
+        if not found:
+            return False
+        if snapshot.get("build"):
+            from backend.ci_matrix import targets
+            expected = targets(snapshot["build"])
+            rows = [row for r in found for row in (r.get("outputs") or r.get("matrix") or [])]
+            if sorted(rows, key=lambda r: r["platform"]) != sorted(expected, key=lambda r: r["platform"]):
+                return False
+        for item in found:
+            self.verify(item["id"])
+        return True
 
     def download(self, key, name, output):
         self._copy_verified(self.get(key), name, output)

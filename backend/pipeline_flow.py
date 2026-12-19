@@ -373,7 +373,7 @@ def read_flow(request, pipeline_id, task_id=None):
             ci = trace.evidence if trace else {}
             response["run"] = dict(task_id=task_id, plan=plan, jobs=ci.get("jobs", []),
                 duration_ms=task_duration_ms(task), matrix=ci.get("matrix"), prepare=ci.get("prepare"),
-                outputs=ci.get("outputs"), build_name=ci.get("build_name"),
+                outputs=ci.get("outputs"), build_name=ci.get("build_name"), archive_mode=ci.get("archive_mode"),
                 trigger=(task.trigger_source if task else trace.trigger_source if trace else
                          history.trigger_source if history else plan.get("trigger")),
                 branch=(task.branch if task else None) or ci.get("ref") or plan.get("branch"),
@@ -387,14 +387,19 @@ def read_flow(request, pipeline_id, task_id=None):
             hooks = [v for k, v in rows.items() if k.startswith("hook:")]
             if not hooks:
                 hooks = [dict(h, status="unknown") for h in plan.get("hooks", [])]
-            if trace:
+            # A platform run exposes files only after the whole set passes validation.
+            # Avoid reading every historical manifest on each poll while compiling.
+            if trace and not (ci.get("archive_mode") == "platform" and
+                              response["run"]["status"] in ("pending", "queued", "running", "building")):
                 try:
                     response["run"]["artifacts"] = [dict(id=r["id"], files=r["files"], name=r.get("artifact_name"),
                          version=r.get("version"), platform=r.get("platform"), matrix=r.get("matrix"), outputs=r.get("outputs"))
                         for r in access(p).list() if owned(p, r) and r.get("task_id") == task_id]
                 except (OSError, ValueError):
                     response["run"]["artifacts_unavailable"] = True
-            response["run"]["bindings"] = resolve_outputs(response["run"])
+            archive_bindings = {}
+            response["run"]["bindings"] = resolve_outputs(response["run"], archive_bindings)
+            response["run"]["archive_bindings"] = archive_bindings
             response["run"]["publications"] = publication_evidence(response["run"]["project"], ci.get("jobs", []))
         response["hooks"] = [describe_hook(db, team, options, h, user) for h in hooks]
         return response
@@ -413,10 +418,10 @@ def observe_image(task_id, name, repository, tag, chunk):
         observe(task_id, "image:" + key, dict(name=name, repository=repository, tag=tag, digest=raw))
 
 
-def resolve_outputs(run):
+def resolve_outputs(run, archive_bindings=None):
     """Resolve aliases against this one attempt. Do not look up mutable tags or latest files."""
     from backend.file_artifacts import SYMBOLS
-    possible = {}
+    possible, archives = {}, {}
     for image in run.get("images", []):
         possible.setdefault(image["name"], set()).add(image["repository"] + "@" + image["digest"])
     for bundle in run.get("artifacts", []):
@@ -433,6 +438,8 @@ def resolve_outputs(run):
                 aliases.add(bundle["name"])
             for alias in aliases:
                 possible.setdefault(alias, set()).add("sha256:" + meta["sha256"])
+                if bundle.get("id"):
+                    archives.setdefault(alias, set()).add(bundle["id"])
     flow = run.get("repository") or run["plan"].get("flow", {})
     bindings = {}
     for kind in KINDS:
@@ -441,4 +448,6 @@ def resolve_outputs(run):
             for name in names:
                 matches = possible.get(name) or set()
                 bindings[name] = next(iter(matches)) if len(matches) == 1 else None
+                if archive_bindings is not None and bindings[name] and len(archives.get(name, ())) == 1:
+                    archive_bindings[name] = next(iter(archives[name]))
     return bindings

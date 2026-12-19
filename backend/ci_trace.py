@@ -15,6 +15,7 @@ def queued(task, cfg):
     if snap.get("build"):
         from backend.ci_matrix import declarations
         data.update(declarations(snap["build"]))
+        data["archive_mode"] = "platform"
         data["build_name"] = snap["build"].get("name")
         data["prepare"] = [s["name"] for s in snap["build"].get("prepare", [])]
     data["jobs"] = []

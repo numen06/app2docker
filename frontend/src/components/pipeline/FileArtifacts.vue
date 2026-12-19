@@ -30,7 +30,8 @@
         <AccordionHeader><AccordionTrigger class="flex w-full items-center justify-between gap-3 rounded-md px-1 py-3 text-left font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring [&[data-state=open]>svg]:rotate-180">
           <span class="break-all">
           {{ item.artifact_name || item.version }} {{ item.version_code ? '· ' + item.version_code : '' }}
-          <span v-if="item.outputs || item.matrix"> · {{ (item.outputs || item.matrix).length }} 份产物</span> · {{ item.channel }} · {{ item.commit.slice(0, 10) }} · {{ new Date(item.origin_time || item.created_at).toLocaleString() }}</span>
+          <span v-if="item.platform && (item.outputs || item.matrix)"> · {{ platformLabel(item.platform) }}</span>
+          <span v-else-if="item.outputs || item.matrix"> · {{ (item.outputs || item.matrix).length }} 份产物</span> · {{ item.channel }} · {{ item.commit.slice(0, 10) }} · {{ new Date(item.origin_time || item.created_at).toLocaleString() }}</span>
           <ChevronDown class="size-4 shrink-0" />
         </AccordionTrigger></AccordionHeader>
         <AccordionContent class="pb-3">
@@ -44,7 +45,7 @@
           <p v-if="item.certificate_sha256">签名证书 SHA256 {{ item.certificate_sha256 }}</p>
         </div>
         <Button size="sm" variant="secondary" class="mr-2" :disabled="busy" @click="verify(item)">校验完整性</Button>
-        <Button size="sm" variant="outline" :disabled="busy" @click="download(item)">下载全部 (.tar)</Button>
+        <Button size="sm" variant="outline" :disabled="busy" @click="download(item)">{{ item.platform && (item.outputs || item.matrix) ? "下载平台包" : "下载全部" }} (.tar)</Button>
         <ArchiveFiles :item="item">
           <template #file="{path}">
             <Button variant="link" size="compact" class="max-w-full whitespace-normal break-all text-left"
@@ -58,6 +59,8 @@
 </template>
 
 <script setup>
+import { downloadArchive } from "@/utils/downloadArchive";
+import { platformLabel } from "@/utils/pipelineArtifacts";
 import ArchiveFiles from "./ArchiveFiles.vue";
 import { ChevronDown } from "lucide-vue-next";
 import { AccordionRoot, AccordionItem, AccordionHeader, AccordionTrigger, AccordionContent } from "radix-vue";
@@ -72,7 +75,7 @@ const emit = defineEmits(["submitted"]);
 const query = ref("");
 const filtered = computed(() => {
   const search = query.value.trim().toLowerCase();
-  return items.value.filter(item => [item.id, item.artifact_name, item.version, item.version_code, item.channel, item.commit,
+  return items.value.filter(item => [item.id, item.platform, item.artifact_name, item.version, item.version_code, item.channel, item.commit,
     item.run_id, item.task_id, item.origin_task_id, ...Object.keys(item.files)].join(" ").toLowerCase().includes(search));
 });
 const plan = ref([]);
@@ -128,21 +131,14 @@ function verify(item) {
 const expanded = ref("");
 function trace(id) {
   query.value = id;
-  expanded.value = items.value.find(item => item.task_id === id)?.id || "";
+  const matches = items.value.filter(item => item.task_id === id);
+  expanded.value = matches.length === 1 ? matches[0].id : "";
   searchInput.value?.focus();
 }
 const searchInput = ref(null);
 defineExpose({ refresh, items, trace });
 function download(item, file) {
-  return request(async () => {
-    const { data } = await axios.get(base() + "/artifacts/" + item.id + "/download",
-      { params: { file }, responseType: "blob", timeout: 300000 });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(data);
-    a.download = file?.split("/").at(-1) || item.project + "-" + item.id.slice(0,12) + ".tar";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-  });
+  return request(() => downloadArchive(props.pipeline.pipeline_id, item, file));
 }
 watch(() => props.pipeline.pipeline_id, () => { items.value = []; refresh(); }, { immediate: true });
 </script>

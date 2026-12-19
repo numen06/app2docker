@@ -65,13 +65,31 @@ def test_matrix_generic(tmp_path, monkeypatch, single):
     result = worker.workflow(store)
     assert [s["artifact"] for s in worker.trace.jobs[0]["steps"] if s.get("uses") == "actions/upload-artifact@v4"] == ["web", "device"]
     assert [j["status"] for j in worker.trace.jobs] == ["success", "success"]
-    assert result["outputs" if single else "matrix"] == rows and result["publishable"] is False
+    assert [r["platform"] for r in result] == ["web", "device"]
+    assert len({r["id"] for r in result}) == len(store.list()) == 2
+    assert [s["platform"] for s in worker.trace.jobs[1]["steps"]] == ["web", "device"]
+    assert store.verify_attempt("task", worker.snapshot)
     monkeypatch.setattr(store, "get", Mock(wraps=store.get))
-    assert set(store.verify(result["id"])["files"]) == {"ui.zip", "firmware.bin", "build.txt", "SHA256SUMS"}
-    store.get.assert_called_once_with(result["id"])
+    for record, row in zip(result, rows):
+        assert record["outputs" if single else "matrix"] == [row] and not record["publishable"]
+        store.get.reset_mock()
+        expected = {row["file"], "build.txt", "SHA256SUMS"}
+        assert set(store.verify(record["id"])["files"]) == expected
+        store.get.assert_called_once_with(record["id"])
+        buf = io.BytesIO()
+        store.export(record["id"], buf)
+        buf.seek(0)
+        with tarfile.open(fileobj=buf) as archive:
+            assert set(archive.getnames()) == expected
     assert worker.shell.call_count == (2 if single else 3)
-    run = {"plan":{"flow":{"downstream":[dict(ref="x",artifact="device")]}}, "artifacts":[result]}
-    assert pipeline_flow.resolve_outputs(run)["device"] == "sha256:" + hashlib.sha256(b"device\n").hexdigest()
+    run = {"plan":{"flow":{"downstream":[dict(ref="x",artifact="device"),dict(ref="y",artifact="web")]}},
+           "artifacts":result[::-1]}
+    archives = {}
+    bindings = pipeline_flow.resolve_outputs(run, archives)
+    assert bindings["device"] == "sha256:" + hashlib.sha256(b"device\n").hexdigest()
+    assert archives == {"web":result[0]["id"], "device":result[1]["id"]}
+    (store.root / result[-1]["id"]).rename(tmp_path / "missing")
+    assert not store.verify_attempt("task", worker.snapshot)
     build["run"] = "false"
     with pytest.raises(ValueError, match="摘要"):
         worker.workflow(store)
@@ -208,6 +226,7 @@ def test_retry_of_pre_plan_build(tmp_path, monkeypatch):
     assert "plan" not in retry["ci"] and retry["ci"]["plan_sha256"] == ci_runner.plan_digest(plan)
     assert "outputs" not in retry["ci"]
     evidence = ci_trace.queued("new", retry).evidence
+    assert evidence["archive_mode"] == "platform"
     assert evidence["outputs"] == build["outputs"] and "make" not in str(evidence)
     third = ci_runner.enqueue(manager, p, retry, "second")
     assert third["ci"]["attempt"] == 3
@@ -246,3 +265,24 @@ def test_archive_parts_integrity_and_shared_limit(tmp_path, monkeypatch):
     assert not list(store.root.iterdir())
     monkeypatch.setattr(file_artifacts, "MAX_BYTES", 8)
     assert store.archive(spec, transfers=transfers)["executable"] == ["one", "two"]
+
+
+def test_platform_companions_and_failed_batch(tmp_path, monkeypatch):
+    rows = [dict(platform="board", file="app", companions=["boot.bin"]),
+            dict(platform="web", file="site", format="elf-arm")]
+    build = dict(directory="out", outputs=rows,
+                 run="mkdir -p out; echo app >out/app; echo boot >out/boot.bin; echo web >out/site")
+    worker, store = local_worker(tmp_path, monkeypatch, build)
+    with pytest.raises(ValueError, match="目标格式"):
+        worker.workflow(store)
+    assert not list(store.root.iterdir())
+    assert worker.trace.jobs[-1]["status"] == "failure"
+    rows[1]["format"] = "file"
+    worker, store = local_worker(tmp_path, monkeypatch, build)
+    board, web = worker.workflow(store)
+    assert set(board["files"]) == {"app", "boot.bin", "build.txt", "SHA256SUMS"}
+    assert "boot.bin" not in web["files"]
+    (store.root / board["id"] / "boot.bin").write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="损坏"):
+        store.verify_attempt("task", worker.snapshot)
+    assert store.verify(web["id"])["platform"] == "web"

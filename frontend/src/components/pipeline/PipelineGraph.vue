@@ -11,7 +11,8 @@ import "@vue-flow/core/dist/style.css";
 import Button from "@/components/ui/button/Button.vue";
 import { elapsed, label, tone } from "@/utils/pipelineGraph";
 
-const props = defineProps({ graph: { type: Object, required: true } });
+const emit = defineEmits(["download"]);
+const props = defineProps({ downloading:Boolean, graph: { type: Object, required: true } });
 const icons = { trigger: GitBranch, build: Hammer, artifact: Package, publish: UploadCloud,
   platform: Package, entry: Package, sign: ShieldCheck, notify: Mail, hook: Webhook, deploy: Layers, host: Server, downstream: Workflow };
 const canvas = ref(null), api = shallowRef(null);
@@ -38,18 +39,30 @@ const expanded = computed(() => canExpand.value && (showOutputs.value ??
 const visibleGraph = computed(() => expanded.value ? expandOutputs(props.graph) : props.graph);
 const active = computed(() => visibleGraph.value.nodes.find(n => n.id === selected.value)?.data);
 const hasPreview = computed(() => props.graph.edges.some(e => e.preview));
+// Dagre depends on topology and dimensions, not log messages or statuses.
+const shape = computed(() => JSON.stringify([
+  vertical.value, visibleGraph.value.imported,
+  visibleGraph.value.nodes.map(({id,data}) => [id, data.kind, data.section, data.parallel, data.compact]),
+  visibleGraph.value.edges.map(e => e.id),
+]));
+const layout = computed(previous => {
+  if (previous?.key === shape.value) return previous;
+  return { key:shape.value, ...pipelineLayout(visibleGraph.value, vertical.value) };
+});
 const drawing = computed(() => {
-  const box = pipelineLayout(visibleGraph.value, vertical.value);
-  const states = new Map(visibleGraph.value.nodes.map(n => [n.id, n.data.status]));
+  const box = layout.value;
+  const content = new Map(visibleGraph.value.nodes.map(n => [n.id, n.data]));
+  const nodes = box.nodes.map(node => node.type === "lane" ? node :
+    {...node, data:{...node.data, ...content.get(node.id)}});
   const edges = visibleGraph.value.edges.map(({id, source, target, preview}) => {
-    const status = states.get(target);
+    const status = content.get(target)?.status;
     const color = preview ? "#c6851e" : ["failed", "failure"].includes(status) ? "#e05454"
       : ["completed", "success", "archived"].includes(status) ? "#19a57c" : "#7393c2";
     return { id, source, target, type:vertical.value ? "smoothstep" : "default",
       style: { stroke:color, strokeWidth:2, strokeDasharray:preview ? "5 5" : undefined },
       markerEnd: { type:MarkerType.ArrowClosed, color, width:14, height:14 } };
   });
-  return {...box, edges};
+  return {...box, nodes, edges};
 });
 const canvasHeight = computed(() => Math.max(238, Math.min(vertical.value ? 1450 : 742, drawing.value.height + 56)));
 const viewport = computed(() => {
@@ -75,7 +88,8 @@ function fit() {
   api.value?.setViewport(viewport.value);
   zoom.value = viewport.value.zoom;
 }
-watch(viewport, fit, { flush:"post" });
+// A status change must not reset the pan or zoom chosen by the viewer.
+watch([() => viewport.value.x, () => viewport.value.y, () => viewport.value.zoom], fit, { flush:"post" });
 </script>
 
 <template>
@@ -153,6 +167,8 @@ watch(viewport, fit, { flush:"post" });
         <strong>{{ active.title }}</strong>
         <span v-if="elapsed(active.duration)" class="text-xs tabular-nums">{{ elapsed(active.duration) }}</span>
         <span v-if="active.status" :class="tone(active.status)">{{ label(active.status) }}</span>
+        <Button v-if="active.archive" size="sm" variant="outline" :disabled="downloading"
+          @click="emit('download',active.archive)">下载平台包</Button>
         <Button v-if="active.link" as="RouterLink" :to="active.link" @click="isFullscreen = false" class="ml-auto" variant="link" size="compact">
           {{ active.action || "查看配置" }}<ArrowUpRight/>
         </Button>

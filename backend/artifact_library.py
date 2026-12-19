@@ -148,8 +148,11 @@ def archives(access):
             for row in store.list():
                 if row.get("team_id") != access.team or row.get("pipeline_id") != key:
                     continue
+                title = row.get("artifact_name") or row["version"]
+                if row.get("platform") and (row.get("outputs") or row.get("matrix")):
+                    title += " · " + row["platform"]
                 results.append(dict(id=row["id"], pipeline_id=key, pipeline=name, can_send=can_send,
-                                    name=row.get("artifact_name") or row["version"],
+                                    name=title,
                                     commit=row["commit"], created_at=row["created_at"],
                                     files=row["files"], outputs=row.get("outputs"), matrix=row.get("matrix"), platform=row.get("platform"),
                                     task_id=row.get("task_id")))

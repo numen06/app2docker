@@ -101,7 +101,7 @@ applyPipelineYaml(y,edited);
 assert.deepEqual(edited.flow,generic.flow);
 const graph = pipelineGraph(generic,{options});
 assert.deepEqual(links(graph,'build'),['platform-0','platform-1']);
-assert.deepEqual(links(graph,'platform-1'),['outputs']);
+assert.deepEqual(links(graph,'platform-1'),[]);
 const past = pipelineGraph(generic,{options,run:{project:'matrix',matrix:[matrix[0]],status:'failed',
   jobs:[{steps:[{platform:'browser',status:'failure',duration_ms:99}]}]}});
 assert.equal(past.nodes[2].data.status,'failure');
@@ -170,3 +170,73 @@ assert.deepEqual(apkRun.nodes[1].data.jobs,[ciJobs[0]]);
 assert.deepEqual(apkRun.nodes[2].data.jobs,[archiveJob]);
 assert.equal(apkRun.nodes[2].data.duration,80);
 console.log('Flow · failed later targets, upload errors and separate archive jobs passed');
+
+const splitRun = {project:'matrix', task_id:'task', archive_mode:'platform', outputs:matrix, status:'running',
+  plan:{flow:{downstream:[{ref:'builder',artifact:'browser'},{ref:'firmware',artifact:'board'}]}}};
+const liveGraph = pipelineGraph(once,{options,run:splitRun});
+const splitGraph = pipelineGraph(once,{options,run:{...splitRun,status:'completed',
+  archive_bindings:{browser:'web-id',board:'board-id'}, artifacts:[
+    {platform:'board',outputs:[matrix[1]],id:'board-id',files:{'app.bin':{},'boot.bin':{size:23}}},
+    {platform:'browser',outputs:[matrix[0]],id:'web-id',files:{'site.zip':{}}},
+  ]}});
+assert.deepEqual(splitGraph.nodes.map(n=>n.id), liveGraph.nodes.map(n=>n.id));
+assert(!splitGraph.nodes.some(n=>n.id==='outputs'));
+assert.deepEqual(links(splitGraph,'platform-0'),['downstream-0']);
+assert.deepEqual(links(splitGraph,'platform-1'),['downstream-1']);
+assert.equal(splitGraph.nodes[2].data.archive.id,'web-id');
+assert.equal(splitGraph.nodes[3].data.archive.id,'board-id');
+assert.equal(splitGraph.nodes[3].data.companions[0].size,23);
+assert.equal(splitGraph.nodes[4].data.fields.find(([k])=>k==='browser 归档')[1],'web-id');
+assert.equal(onceRun.nodes.at(-1).id,'outputs');
+assert.deepEqual(links(onceRun,'platform-1'),['outputs']);
+console.log('Platform archives · stable live graph, workflow routing, companions and historical bundles passed');
+
+const {flowReader,isLiveFlow} = await import('../src/utils/flowPolling.js');
+assert(isLiveFlow({run:{status:'completed'},hooks:[{deployment_status:'deploying'}]}));
+assert(!isLiveFlow({run:{status:'failed'}}));
+assert(!isLiveFlow({}));
+const visible = new EventTarget();
+let tick, delay, resolveLoad, calls = 0, updates = 0, failed = false, signal;
+const original = [globalThis.setTimeout,globalThis.clearTimeout];
+globalThis.setTimeout = (fn,ms)=>{ tick=fn; delay=ms; return 1; };
+globalThis.clearTimeout = ()=>{ tick=null; };
+try {
+  const reader=flowReader({visible,load: async abort=>{
+    signal=abort;
+    calls++;
+    if(calls===3) throw Error('offline');
+    if(calls===4) return {run:{status:'completed'}};
+    return new Promise(resolve=>{resolveLoad=resolve});
+  },update:()=>updates++,error:e=>{failed=!!e}});
+  const initial=reader.refresh();
+  await reader.refresh();
+  assert.equal(calls,1);
+  resolveLoad({run:{status:'running'}});
+  await initial;
+  assert.equal(delay,4000);
+  visible.hidden=true;
+  visible.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(tick,null);
+  visible.hidden=false;
+  visible.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(calls,2);
+  resolveLoad({run:{status:'running'}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(updates,1);
+  await tick();
+  assert.equal(failed,true);
+  assert.equal(delay,10000);
+  assert.equal(updates,1);
+  await tick();
+  assert(!failed && !tick);
+  assert.equal(updates,2);
+  const late=reader.refresh();
+  reader.stop();
+  assert(signal.aborted);
+  resolveLoad({run:{status:'running'}});
+  await late;
+  assert(!tick && updates===2);
+} finally {
+  [globalThis.setTimeout,globalThis.clearTimeout]=original;
+}
+console.log('Flow polling · single flight, hidden tab, reconnect, unchanged data, terminal and cancellation passed');

@@ -76,7 +76,10 @@ def download(request, pipeline_id, key, file=None):
         record = store.get(key)
         if not owned(p, record) or (file and file not in record["files"]):
             raise HTTPException(404, "未找到制品")
-        name = file.rsplit("/", 1)[-1] if file else f"{record['project']}-{key[:12]}.tar"
+        prefix = record["project"]
+        if record.get("platform") and (record.get("outputs") or record.get("matrix")):
+            prefix += f"-{record['version']}-{record['platform']}"
+        name = file.rsplit("/", 1)[-1] if file else f"{prefix}-{key[:12]}.tar"
         path = tmp.name + "/output"
         with open(path, "wb") as out:
             if file:
