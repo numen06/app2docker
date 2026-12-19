@@ -725,6 +725,20 @@ class Role(Base):
     __table_args__ = (Index("idx_role_name", "name"),)
 
 
+class AiConnectTicket(Base):
+    """One pending, revocable enrollment per account. Never store the code."""
+    __tablename__ = "ai_connect_tickets"
+
+    ticket_id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = Column(String(36), nullable=False, unique=True)
+    team_id = Column(String(36), nullable=False)
+    digest = Column(String(64), unique=True)
+    mode = Column(String(16), nullable=False)
+    name = Column(String(100), nullable=False)
+    days = Column(Integer, nullable=False)
+    deadline = Column(Integer, nullable=False)
+
+
 class AppKey(Base):
     """用户 API Key 表（保留历史类名和表名以兼容已有数据）。"""
 

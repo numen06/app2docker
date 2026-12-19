@@ -56,25 +56,30 @@ def public_key_fingerprint(public_key: str) -> tuple[str, str]:
     return canonical, f"SHA256:{digest}"
 
 
-def create_credential(user_id: str, name: str, public_key: str, expires_at=None) -> dict:
+def stage_credential(db, user_id, name, public_key, expires_at):
     if len(public_key or "") > 16384:
         raise ValueError("公钥内容过长")
     clean_name = (name or "CLI 凭证").strip()
     if len(clean_name) > 255:
         raise ValueError("CLI 凭证名称不能超过 255 个字符")
     canonical, fingerprint = public_key_fingerprint(public_key)
+    credential = CliCredential(
+        credential_id=str(uuid.uuid4()),
+        user_id=user_id,
+        name=clean_name or "CLI 凭证",
+        public_key=canonical,
+        fingerprint=fingerprint,
+        enabled=True,
+        expires_at=expires_at,
+    )
+    db.add(credential)
+    return credential
+
+
+def create_credential(user_id: str, name: str, public_key: str, expires_at=None) -> dict:
     db = get_db_session()
     try:
-        credential = CliCredential(
-            credential_id=str(uuid.uuid4()),
-            user_id=user_id,
-            name=clean_name or "CLI 凭证",
-            public_key=canonical,
-            fingerprint=fingerprint,
-            enabled=True,
-            expires_at=expires_at,
-        )
-        db.add(credential)
+        credential = stage_credential(db, user_id, name, public_key, expires_at)
         db.commit()
         return credential_to_dict(credential)
     except IntegrityError as exc:

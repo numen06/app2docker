@@ -12,23 +12,28 @@ def _hash_app_key(raw_key: str) -> str:
     return hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
 
 
+def stage_app_key(db, user_id, name, expires_at):
+    raw_key = f"a2d_{secrets.token_hex(16)}"
+    key_hash = _hash_app_key(raw_key)
+    key_prefix = raw_key[:12]
+
+    app_key = AppKey(
+        user_id=user_id,
+        name=name.strip() if name else "未命名密钥",
+        key_hash=key_hash,
+        key_prefix=key_prefix,
+        enabled=True,
+        expires_at=expires_at,
+    )
+    db.add(app_key)
+    return app_key, raw_key
+
+
 def generate_app_key(user_id: str, name: str, expires_at: Optional[datetime] = None) -> dict:
     """为用户生成新的 API Key（仅返回一次明文）。"""
     db = get_db_session()
     try:
-        raw_key = f"a2d_{secrets.token_hex(16)}"
-        key_hash = _hash_app_key(raw_key)
-        key_prefix = raw_key[:12]
-
-        app_key = AppKey(
-            user_id=user_id,
-            name=name.strip() if name else "未命名密钥",
-            key_hash=key_hash,
-            key_prefix=key_prefix,
-            enabled=True,
-            expires_at=expires_at,
-        )
-        db.add(app_key)
+        app_key, raw_key = stage_app_key(db, user_id, name, expires_at)
         db.commit()
         db.refresh(app_key)
 

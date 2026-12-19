@@ -2,6 +2,17 @@
 
 App2Docker CLI 让开发者、CI 和 AI 编码助手通过同一套命令触发项目构建、跟踪日志，并把一次构建保存为可重复运行的流水线。CLI 支持唯一证书、API Key 和 Basic 三种认证方式。
 
+## 一键连接 AI Agent
+
+通过 HTTPS 打开首页「连接 AI Agent」，登录后选择目标团队和认证方式。证书在目标机生成独立的 Ed25519 密钥，只上传公钥。API Key 由服务端签发，仅在兑换时返回一次。凭证可选 7、30 或 90 天。团队仅决定默认查询范围，凭证拥有当前账号的权限。建议为自动化设置低权限账号。
+
+点「生成并复制接入指令」，粘贴到可信助手的私有会话，让它在目标机的终端执行。一次性接入码 5 分钟内有效，重新生成会作废同账号旧码。不要转发或粘贴到公开工单。怀疑泄漏时立即点击「作废指令」。已兑换的凭证需要在下方证书或 API Key 列表禁用或删除。
+
+- 要求 macOS 或 Linux、Python 3.9+ 和受信任的 HTTPS 证书。证书模式缺少 cryptography 时需要 venv 和访问阿里云 PyPI 镜像的能力。
+- 指令校验安装包 SHA-256，在 `~/.local/share/app2docker-ai/` 下创建独立目录。安装器会输出专用 CLI 路径，自动运行 `doctor` 和 `pipeline list`。已有 CLI 配置不变。
+- Codex 使用 `~/.agents/skills/app2docker-build`，Claude Code 使用 `~/.claude/skills/app2docker-build`。重新加载助手后使用 Skill。若已有手工安装的同名 Skill，请先备份并移走它再重试。
+- 重新连接会把同一助手的 Skill 链接切到新目录。旧凭证仍需在网页撤销。卸载时删除该 Skill 链接和相应的专用目录。验连失败时先检查网络、凭证状态和团队权限，不要把凭证发给助手。
+
 ## 安装
 
 在 App2Docker 仓库中执行：

@@ -39,7 +39,7 @@ export const groups = [
     ['teams','团队管理','全局管理 团队列表'],
     ['roles','角色管理与资源授权','角色权限 菜单权限 无权限 成员 403'],
     ['logs','操作日志','审计 认证日志 登录记录'],
-    ['api-docs','接口说明与 CLI','AI CLI AI 编码助手 app2docker-build Skill 构建接口 API 触发 日志 制品 命令行 公钥 CLI认证 终端'],
+    ['api-docs','接口说明与 CLI','AI Agent 一键连接 API Key AI CLI AI 编码助手 app2docker-build Skill 构建接口 API 触发 日志 制品 命令行 公钥 CLI认证 终端'],
     ['troubleshooting','常见问题与排查','失败 报错 故障 排错 401 403 没有权限 触发失败 支持'],
   ]],
 ]

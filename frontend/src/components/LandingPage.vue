@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import { ArrowRight, ArrowUpRight, BookOpen, GitBranch, PackageCheck, Terminal, Server, ShieldCheck, Boxes, CodeXml, Layers, Search, Workflow } from 'lucide-vue-next'
+import { ArrowRight, ArrowUpRight, Bot, BookOpen, GitBranch, PackageCheck, Terminal, Server, ShieldCheck, Boxes, CodeXml, Layers, Search, Workflow } from 'lucide-vue-next'
 import BrandLink from './BrandLink.vue'
 import AutomationShowcase from './landing/AutomationShowcase.vue'
 import BuildTargets from './landing/BuildTargets.vue'
@@ -58,6 +58,7 @@ const query = ref('')
             </p>
             <div class="mt-8 flex flex-wrap gap-3 font-medium">
               <RouterLink :to="auth.isAuthenticated ? '/app' : '/register'" class="inline-flex items-center gap-3 rounded-lg bg-primary px-5 py-3 text-white shadow-lg shadow-blue-500/15 hover:bg-blue-700 hover:no-underline">{{ auth.isAuthenticated ? '进入工作台' : '开始使用' }} <ArrowRight class="size-4"/></RouterLink>
+              <RouterLink to="/app/user-center?tab=appkeys" class="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-blue-700 hover:bg-blue-100 hover:no-underline"><Bot class="size-5"/>连接 AI Agent</RouterLink>
               <RouterLink to="/support/install" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-3 text-slate-800 hover:border-blue-400 hover:text-primary hover:no-underline"><BookOpen class="size-[18px]"/>部署指南</RouterLink>
             </div>
           </div>

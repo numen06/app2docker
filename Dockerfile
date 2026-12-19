@@ -103,6 +103,8 @@ ENV PATH="/app/.venv/bin:$PATH"
 
 # 复制后端代码（含 backend/VERSION，供运行时版本号与更新检查）
 COPY backend/ ./backend/
+COPY cli/src/app2docker_cli/ ./cli/src/app2docker_cli/
+COPY skills/app2docker-build/ ./skills/app2docker-build/
 
 # Build the same static Linux binary for embedded and standalone use.
 FROM rust:1.96-alpine AS agent-builder

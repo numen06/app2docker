@@ -40,7 +40,7 @@ onBeforeUnmount(() => clearTimeout(timer))
         <h2 class="flex items-center gap-3 text-2xl font-bold tracking-tight">
           <span class="rounded-xl bg-blue-50 p-2 text-blue-600"><Bot/></span>AI + CLI
         </h2>
-        <p class="mt-4 leading-7 text-slate-600">加载 <code class="whitespace-nowrap text-sm text-blue-700">app2docker-build</code> Skill 后，AI 编码助手可调用 CLI 提交构建、读取 JSON 结果，并根据日志定位失败步骤。</p>
+        <p class="mt-4 leading-7 text-slate-600">通过证书或 API Key 一键接入 AI 编码助手，自动安装 CLI 和 Skill。让助手提交构建、读取 JSON 结果，并根据日志定位失败步骤。</p>
         <div class="mt-5 flex-1 space-y-4">
           <div class="choices" role="group" aria-label="CLI 示例">
             <UiButton v-for="(item,i) in commands" :key="item.label" variant="ghost" size="compact"
@@ -65,7 +65,7 @@ onBeforeUnmount(() => clearTimeout(timer))
             </div>
           </div>
         </div>
-        <RouterLink class="guide" to="/support/api-docs#step-2">配置 CLI 与 AI 助手 <ArrowRight class="size-4"/></RouterLink>
+        <RouterLink class="guide" to="/support/api-docs#step-4">配置 CLI 与 AI 助手 <ArrowRight class="size-4"/></RouterLink>
       </article>
 
       <article class="panel flex min-w-0 flex-col p-5 sm:p-7 lg:row-span-4 lg:grid lg:grid-rows-subgrid">

@@ -22,9 +22,19 @@ App2Docker 运行在自己的 Docker 主机上。团队可以在网页配置流�
 
 ## AI 与 CLI
 
-仓库提供 [App2Docker CLI](docs/cli-guide.md) 和 [app2docker-build Skill](skills/app2docker-build/SKILL.md)。把 Skill 加载到支持它的 AI 编码助手中，就可以这样交代任务。
+### 一键连接 AI Agent
+
+1. 打开 App2Docker 首页的 **连接 AI Agent**，或进入工作台的 **账户菜单 → CLI 认证**。
+2. 选择证书或 API Key、助手目录和有效期。点击 **生成并复制接入指令**，在 5 分钟内粘贴给可信的 Codex 或 Claude Code。
+3. 助手在本机安装专用 [CLI](docs/cli-guide.md) 和 [Skill](skills/app2docker-build/SKILL.md)，验证连接并列出默认团队的流水线。安装不会触发构建、推送或部署。
+
+需要 HTTPS 和带 Python 3.9+ 的 macOS 或 Linux。证书模式只上传公钥，API Key 模式自动把新密钥写入本机。**指令内的一次性接入码在兑换前相当于授权，凭证继承当前账号权限。** 建议使用最小权限账号，可在 CLI 认证页随时撤销。详见[接入、重连和撤销](docs/cli-guide.md#一键连接-ai-agent)。
+
+重新加载助手后，可以这样交代任务。
 
 > 构建当前已推送的提交，不要推送镜像或部署。跟踪到结束，给我任务 ID 和结果。如果失败，指出出错的步骤和相关日志。
+
+### 手动使用 CLI
 
 在仓库根目录的 Python 虚拟环境中执行 `python -m pip install -e ./cli`。按[连接指南](docs/cli-guide.md#配置连接)配置服务地址、团队和认证。用公钥认证时，私钥留在本机。切换到已配置构建规则的项目，确保工作区干净，当前分支已推送并与上游同步。
 

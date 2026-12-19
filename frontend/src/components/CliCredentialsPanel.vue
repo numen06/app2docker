@@ -1,5 +1,6 @@
 <template>
   <section class="min-w-0">
+    <AiConnectPanel @connected="loadCredentials(); loadAppKeys()" />
     <AlertBanner :message="error" class="mb-3" />
     <AlertBanner :message="success" variant="success" class="mb-3" />
     <PageToolbar title="证书凭证" icon="fingerprint">
@@ -182,6 +183,7 @@
 </template>
 
 <script setup>
+import AiConnectPanel from "./AiConnectPanel.vue";
 import { showConfirm } from "@/composables/useConfirm";
 
 import { onMounted, ref } from "vue";

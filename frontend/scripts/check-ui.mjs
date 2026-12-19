@@ -80,3 +80,15 @@ for (const project_type of ['feige-android', 'feige-gateway', 'github_actions'])
 assert(!isFileCI({project_type:'jar'}))
 assert.deepEqual(filePayload({project_type:'jar'}), {})
 console.log('UI checks passed · ' + pages + ' Vue files · 4 build modes')
+
+const { connectPrompt } = await import('../src/utils/aiConnect.js')
+const grant = { code: 'z'.repeat(43), sha256: 'a'.repeat(64) }
+for (const mode of ['certificate', 'api-key']) {
+  const prompt = connectPrompt('https://example.com:8000', grant, mode, 'agents')
+  assert.equal(prompt.split(grant.code).length, 2)
+  assert.match(prompt, /hashlib.sha256/)
+  assert.ok(prompt.includes("'" + mode + "'"))
+  assert.doesNotMatch(prompt, /--api-key|--private-key|[?&]code=/)
+}
+assert.throws(() => connectPrompt('http://example.org', grant, 'certificate', 'agents'))
+assert.throws(() => connectPrompt('https://example.org', { ...grant, code: "x'" }, 'api-key', 'agents'))
