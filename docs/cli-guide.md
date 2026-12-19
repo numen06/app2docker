@@ -10,8 +10,10 @@ App2Docker CLI 让开发者、CI 和 AI 编码助手通过同一套命令触发�
 
 - 要求 macOS 或 Linux、Python 3.9+ 和受信任的 HTTPS 证书。证书模式缺少 cryptography 时需要 venv 和访问阿里云 PyPI 镜像的能力。
 - 指令校验安装包 SHA-256，在 `~/.local/share/app2docker-ai/` 下创建独立目录。安装器会输出专用 CLI 路径，自动运行 `doctor` 和 `pipeline list`。已有 CLI 配置不变。
-- Codex 使用 `~/.agents/skills/app2docker-build`，Claude Code 使用 `~/.claude/skills/app2docker-build`。重新加载助手后使用 Skill。若已有手工安装的同名 Skill，请先备份并移走它再重试。
-- 重新连接会把同一助手的 Skill 链接切到新目录。旧凭证仍需在网页撤销。卸载时删除该 Skill 链接和相应的专用目录。验连失败时先检查网络、凭证状态和团队权限，不要把凭证发给助手。
+- [通义千问 Qwen Code](https://qwenlm.github.io/qwen-code-docs/en/users/features/skills/)、[Kimi Code CLI](https://www.kimi.com/code/docs/en/kimi-code-cli/customization/skills.html)、[Qoder](https://docs.qoder.com/zh/qoder/skills) 和 Codex 选择 `.agents`。安装器将 Skill 链接到 `~/.agents/skills/app2docker-build`。如果旧版界面显示「Codex · .agents」，选择该项即可。Claude Code 选择 `.claude`。
+- 重新加载助手，确认能找到 `app2docker-build`。同一用户下读取共享目录的助手会使用同一个 Skill 链接。如果已有手工安装的同名 Skill，请先备份并移走它再重试。
+- 在 TRAE 或腾讯 CodeBuddy 的终端中，可以直接使用安装器输出的专用 CLI 路径运行 `doctor` 或 `pipeline list`。若使用各工具的专属 Skill 目录，请按工具说明另行导入。
+- 重新连接会更新所选目录中的 Skill 链接，使用该目录的助手都会切换到新配置。旧凭证仍需在网页撤销。卸载时删除该 Skill 链接和相应的专用目录。验连失败时先检查网络、凭证状态和团队权限，不要把凭证发给助手。
 
 ## 安装
 

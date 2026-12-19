@@ -101,7 +101,7 @@ onBeforeUnmount(() => { disposed = true; clear() })
       <h2 class="flex items-center gap-2 font-semibold"><Bot class="size-5 text-primary"/>连接 AI Agent</h2>
       <RouterLink class="text-sm text-primary" to="/support/api-docs#step-4">接入指南</RouterLink>
     </div>
-    <p class="text-sm leading-6 text-muted-foreground">把指令交给可信的 AI 助手，在 macOS 或 Linux 上安装专用 CLI 和 Skill。需要 Python 3.9+。自动验连并列出流水线，不触发构建或部署。</p>
+    <p class="text-sm leading-6 text-muted-foreground">Qwen Code、Kimi Code CLI、Qoder 和 Codex 选共享目录。请将指令交给可信的助手，在 macOS 或 Linux 上安装 CLI 和 Skill。需要 Python 3.9+。只验连并列出流水线，不触发构建或部署。</p>
     <div class="grid gap-3 sm:grid-cols-2" role="group" aria-label="认证方式">
       <UiButton v-for="option in [
         ['certificate', Fingerprint, '证书认证', '本机生成密钥，仅上传公钥。推荐使用。'],
@@ -116,7 +116,8 @@ onBeforeUnmount(() => { disposed = true; clear() })
     <div class="grid gap-3 sm:grid-cols-3">
       <UiLabel class="grid min-w-0 gap-2 text-sm">助手目录
         <UiNativeSelect v-model="target" :disabled="disabled">
-          <option value="agents">Codex · .agents</option><option value="claude">Claude Code · .claude</option>
+          <option value="agents">共享目录 · .agents</option>
+          <option value="claude">Claude Code · .claude</option>
         </UiNativeSelect>
       </UiLabel>
       <UiLabel class="grid min-w-0 gap-2 text-sm">凭证名称

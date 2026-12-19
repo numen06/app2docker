@@ -19,6 +19,7 @@ for (const doc of index) {
   }
 }
 for (const [text, expected] of Object.entries({
+  '通义千问':'api-docs', 'Qwen Code':'api-docs', 'Kimi':'api-docs', 'Qoder':'api-docs', 'TRAE':'api-docs', 'CodeBuddy':'api-docs',
   'AI Agent':'api-docs', 'AI CLI':'api-docs', 'AI 编码助手':'api-docs', 'Rust Agent':'host', '内网代理':'host',
   '怎么部署': 'deploy', '部署 App2Docker': 'install', '接入主机':'host',
   '如何部署应用': 'deploy', 'GitHub CI CD':'git-ci', 'Gitee':'git-ci',
