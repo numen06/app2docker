@@ -114,7 +114,7 @@
                   :class="getProjectTypeBadgeClass(pipeline.project_type)"
                 >
                   <AppIcon :name="getProjectTypeIcon(pipeline.project_type)" class="h-3.5 w-3.5" />
-                  <span class="truncate">{{ pipeline.flow?.build ? "文件构建 · " + (pipeline.flow.build.outputs || pipeline.flow.build.strategy.matrix.include).length + " 份产物" : fileModes[pipeline.project_type] || getProjectTypeLabel(pipeline.project_type) }}</span>
+                  <span class="truncate">{{ pipeline.flow?.build ? "文件构建 · " + (declaredOutputs(pipeline.flow.build)?.length || 0) + " 份产物" : fileModes[pipeline.project_type] || getProjectTypeLabel(pipeline.project_type) }}</span>
                 </span>
               </div>
             </div>
@@ -749,7 +749,7 @@ import CardDescriptionPopover from "@/components/ui/CardDescriptionPopover.vue";
 import EmptyState from "@/components/ui/EmptyState.vue";
 import PageToolbar from "@/components/ui/PageToolbar.vue";
 import { taskLocation, useTaskListState } from "@/composables/useTaskNavigation";
-import { fileModes, isFileCI } from "@/utils/fileCI";
+import { declaredOutputs, fileModes, isFileCI } from "@/utils/fileCI";
 import { toastSuccess, toastError, toastInfo, toastApiError } from "@/utils/notify";
 import { showConfirm } from "@/composables/useConfirm";
 import Button from "@/components/ui/button/Button.vue";

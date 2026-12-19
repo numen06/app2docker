@@ -13,6 +13,8 @@ def queued(task, cfg):
     data = {key: snap[key] for key in ("ref", "commit", "builder", "config_sha256",
             "source_sha256", "project", "outputs", "matrix", "parent_task_id", "actor", "delivery") if key in snap}
     if snap.get("build"):
+        from backend.ci_matrix import declarations
+        data.update(declarations(snap["build"]))
         data["build_name"] = snap["build"].get("name")
         data["prepare"] = [s["name"] for s in snap["build"].get("prepare", [])]
     data["jobs"] = []
@@ -75,12 +77,12 @@ class Trace:
                 row.evidence = dict(row.evidence, jobs=self.jobs)
                 db.commit()
 
-    def mark(self, job, status, step=None):
+    def mark(self, job, status, step=None, **metadata):
         if step is None:
             entry = dict(name=job, steps=[])
             self.jobs.append(entry)
         else:
-            entry = dict(name=step[:128])
+            entry = dict(name=step[:128], **metadata)
             self.jobs[-1]["steps"].append(entry)
         entry["status"] = status
         if status == "running":
@@ -89,8 +91,8 @@ class Trace:
         return entry
 
     @contextmanager
-    def span(self, job, step=None):
-        entry = self.mark(job, "running", step)
+    def span(self, job, step=None, **metadata):
+        entry = self.mark(job, "running", step, **metadata)
         start = monotonic()
         try:
             yield entry

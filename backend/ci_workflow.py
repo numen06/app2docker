@@ -298,6 +298,13 @@ def compile_workflow(source, path, images, event, ref):
                 ref=ref, sha256=hashlib.sha256(source.encode()).hexdigest(), parser=1)
 
 
+def step_metadata(step):
+    data = {key: step[key] for key in ("kind", "platform", "uses") if key in step}
+    if step.get("with"):
+        data["artifact"] = step["with"]["name"]
+    return data
+
+
 def describe_plan(plan):
     """A preview never contains scripts, interpolated values, or environment settings."""
     jobs = []
@@ -305,11 +312,9 @@ def describe_plan(plan):
         job = plan["jobs"][key]
         steps = []
         for step in job["steps"]:
-            action = step.get("uses", "run")
-            item = dict(name=step.get("name") or action, action=action)
-            if step.get("with"):
-                item["artifact"] = step["with"]["name"]
-            steps.append(item)
+            item = step_metadata(step)
+            action = item.pop("uses", "run")
+            steps.append(dict(item, name=step.get("name") or action, action=action))
         jobs.append(dict(name=key, needs=job["needs"], image=job["image"], steps=steps))
     return jobs
 
@@ -348,18 +353,14 @@ def execute(plan, sha, runner, log, trace=None):
                         ctx.update({"success()": not broken, "failure()": broken or failed})
                         ctx.update({"env." + k: v for k, v in env.items()})
                         label = str(step.get("name") or step.get("uses") or "run")
+                        metadata = step_metadata(step)
                         if not enabled(step.get("if", "true"), ctx, needs, True):
                             if trace:
-                                trace.mark(name, "skipped", label)
+                                trace.mark(name, "skipped", label, **metadata)
                             continue
                         log(f"{name} · {i+1} {label}")
                         try:
-                            with trace.span(name, label) if trace else nullcontext() as entry:
-                                if entry is not None:
-                                    entry.update({key: step[key] for key in ("kind", "platform", "uses") if key in step})
-                                    if step.get("with"):
-                                        entry["artifact"] = step["with"]["name"]
-                                    trace.save()
+                            with trace.span(name, label, **metadata) if trace else nullcontext():
                                 if "run" in step:
                                     # Only repository workflows opt in to expression interpolation.
                                     script = step["run"] if plan.get("literal") else expand(step["run"], ctx, needs, True)

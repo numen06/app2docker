@@ -202,8 +202,13 @@ def test_file_ci_cannot_publish_or_switch_team(monkeypatch):
 def test_trace_failed_and_skipped_steps(monkeypatch):
     from backend.ci_trace import Trace
     trace = Trace("test")
-    monkeypatch.setattr(trace, "save", lambda: None)
+    writes = []
+    monkeypatch.setattr(trace, "save", lambda: writes.append(json.dumps(trace.jobs)))
     execute(compile_sample(), "a"*40, FakeWorker(True), lambda _: None, trace)
+    # Two active jobs, three active steps and three skipped entries.
+    assert len(writes) == 2 * (2 + 3) + 3
+    assert "actions/checkout@v4" in writes[1] and "TARGET" not in writes[-1]
+    assert trace.jobs[0]["steps"][-1]["artifact"] == "results"
     assert [j["status"] for j in trace.jobs] == ["failure", "success", "skipped"]
     assert [step["status"] for step in trace.jobs[0]["steps"]] == [
         "success", "failure", "skipped", "skipped"]

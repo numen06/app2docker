@@ -1,3 +1,4 @@
+import { declaredOutputs } from "./fileCI.js";
 import { dump, load, JSON_SCHEMA } from "js-yaml";
 
 export const stages = { publish: "发布渠道", deploy: "部署任务", downstream: "下游流水线" };
@@ -57,7 +58,7 @@ export function applyPipelineYaml(text, form) {
       fields(build.strategy, ["matrix"], "build.strategy");
       fields(build.strategy.matrix, ["include"], "build.strategy.matrix");
     }
-    const rows = build.outputs || build.strategy?.matrix.include;
+    const rows = declaredOutputs(build);
     if (!Array.isArray(rows) || !rows.length || rows.length > 16 ||
         !build.directory || typeof build.run !== "string" || !build.run.trim())
       throw Error("请配置产物目录、构建命令和 1 至 16 份产物");

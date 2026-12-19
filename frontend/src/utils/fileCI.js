@@ -5,6 +5,9 @@ export const fileModes = {
   github_actions: "GitHub Actions · 核心语法",
 };
 export const isFileCI = (form) => Object.hasOwn(fileModes, form?.project_type);
+export function declaredOutputs(build) {
+  return build?.outputs ?? build?.strategy?.matrix?.include;
+}
 export function filePayload(form) {
   if (!isFileCI(form)) return {};
   const actions = form.project_type === "github_actions";

@@ -9,7 +9,7 @@ from unittest.mock import Mock
 import pytest
 import yaml
 
-from backend import ci_matrix, ci_runner, pipeline_flow
+from backend import ci_matrix, ci_runner, ci_trace, file_artifacts, pipeline_flow
 from backend.file_artifacts import FileArtifacts
 
 
@@ -26,7 +26,11 @@ def local_worker(tmp_path, monkeypatch, build=None, workflow=None):
                     source_id="a"*32)
     if build:
         snapshot.update(build=build, config_sha256=ci_matrix.fingerprint(build))
-        snapshot["plan"] = ci_runner.native_plan({}, snapshot)
+        native = ci_runner.native_plan({}, snapshot)
+        if "outputs" in build:
+            snapshot["plan_sha256"] = ci_runner.plan_digest(native)
+        else:
+            snapshot["plan"] = native  # Legacy expanded snapshot
     else:
         snapshot["plan"] = ci_runner.compile_workflow(workflow, "ci.yml", {"linux": "pinned"},
                                                        "push", snapshot["ref"])
@@ -62,7 +66,9 @@ def test_matrix_generic(tmp_path, monkeypatch, single):
     assert [s["artifact"] for s in worker.trace.jobs[0]["steps"] if s.get("uses") == "actions/upload-artifact@v4"] == ["web", "device"]
     assert [j["status"] for j in worker.trace.jobs] == ["success", "success"]
     assert result["outputs" if single else "matrix"] == rows and result["publishable"] is False
+    monkeypatch.setattr(store, "get", Mock(wraps=store.get))
     assert set(store.verify(result["id"])["files"]) == {"ui.zip", "firmware.bin", "build.txt", "SHA256SUMS"}
+    store.get.assert_called_once_with(result["id"])
     assert worker.shell.call_count == (2 if single else 3)
     run = {"plan":{"flow":{"downstream":[dict(ref="x",artifact="device")]}}, "artifacts":[result]}
     assert pipeline_flow.resolve_outputs(run)["device"] == "sha256:" + hashlib.sha256(b"device\n").hexdigest()
@@ -199,6 +205,44 @@ def test_retry_of_pre_plan_build(tmp_path, monkeypatch):
     manager.create_task.side_effect = lambda _, **kw: kw
     retry = ci_runner.enqueue(manager, p, cfg, "old")
     assert retry["ci"]["attempt"] == 2 and "plan" not in previous
+    assert "plan" not in retry["ci"] and retry["ci"]["plan_sha256"] == ci_runner.plan_digest(plan)
+    assert "outputs" not in retry["ci"]
+    evidence = ci_trace.queued("new", retry).evidence
+    assert evidence["outputs"] == build["outputs"] and "make" not in str(evidence)
+    third = ci_runner.enqueue(manager, p, retry, "second")
+    assert third["ci"]["attempt"] == 3
+    third["ci"]["plan_sha256"] = "0"*64
+    with pytest.raises(ValueError, match="已变化"):
+        ci_runner.enqueue(manager, p, third, "bad")
     retry["ci"]["plan"] = dict(plan, order=[])
     with pytest.raises(ValueError, match="已变化"):
         ci_runner.enqueue(manager, p, retry, "bad")
+
+
+def test_archive_parts_integrity_and_shared_limit(tmp_path, monkeypatch):
+    rows = [dict(platform="first", file="one"), dict(platform="second", file="two")]
+    transfers = {}
+    checksums = {}
+    for row in rows:
+        path = tmp_path / (row["platform"] + ".tar")
+        with tarfile.open(path, "w") as tar:
+            entry = tarfile.TarInfo(row["file"])
+            entry.size, entry.mode = 4, 0o755
+            tar.addfile(entry, io.BytesIO(b"test"))
+        transfers[row["platform"]] = path, hashlib.sha256(path.read_bytes()).hexdigest()
+        checksums[row["file"]] = hashlib.sha256(b"test").hexdigest()
+    spec = dict(outputs=rows, checksums=checksums, project="matrix", commit="a"*40,
+                version="demo", builder="test", toolchain={})
+    store = FileArtifacts(tmp_path / "store")
+    with pytest.raises(ValueError, match="缺少制品"):
+        store.archive(spec, transfers={"first": transfers["first"]})
+    with pytest.raises(ValueError, match="重复"):
+        store.archive(spec, transfers=dict(transfers, second=transfers["first"]))
+    with pytest.raises(ValueError, match="校验失败"):
+        store.archive(spec, transfers=dict(transfers, second=(path, "0"*64)))
+    monkeypatch.setattr(file_artifacts, "MAX_BYTES", 7)
+    with pytest.raises(ValueError, match="超限"):
+        store.archive(spec, transfers=transfers)
+    assert not list(store.root.iterdir())
+    monkeypatch.setattr(file_artifacts, "MAX_BYTES", 8)
+    assert store.archive(spec, transfers=transfers)["executable"] == ["one", "two"]

@@ -18,6 +18,11 @@ def targets(build):
     return build["strategy"]["matrix"]["include"]
 
 
+def declarations(build):
+    """Public shape used by previews, immutable run evidence and manifests."""
+    return {"outputs" if "outputs" in build else "matrix": targets(build)}
+
+
 def filenames(rows):
     return [name for row in rows for name in [row["file"], *row.get("companions", [])]]
 
@@ -31,7 +36,7 @@ def validate_targets(rows):
         check(isinstance(label, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", label)
               and label not in seen, "平台标识无效或重复")
         seen.add(label)
-        path(row.get("file"))
+        check(isinstance(row.get("file"), str), "缺少产物主文件")
         check(row.get("format", "file") in ("file", "elf-arm", "elf-arm64", "elf-amd64",
               "macho-arm64", "macho-amd64", "pe-amd64"), "不支持的二进制格式")
         extra = row.get("companions", [])
@@ -96,8 +101,7 @@ def verify_binary(file, fmt):
 
 
 def build_steps(build):
-    """Lower compact YAML to one job. All uploads run inside the source job."""
-    validate(build)
+    """Lower a validated build to one job. All uploads run inside the source job."""
     steps = [dict(name="检出源码", uses="actions/checkout@v4")]
     steps.extend(dict(step) for step in build.get("prepare", []))
     single = "outputs" in build

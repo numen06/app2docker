@@ -1,4 +1,5 @@
 <script setup>
+import { declaredOutputs } from "@/utils/fileCI";
 import { computed } from "vue";
 import Button from "@/components/ui/button/Button.vue";
 import Input from "@/components/ui/input/Input.vue";
@@ -8,7 +9,7 @@ import Textarea from "@/components/ui/textarea/Textarea.vue";
 
 const props = defineProps({ flow: { type:Object, required:true } });
 const build = computed(() => props.flow.build);
-const rows = computed(() => build.value?.outputs || build.value?.strategy?.matrix.include);
+const rows = computed(() => declaredOutputs(build.value));
 const formats = ["file", "elf-arm", "elf-arm64", "elf-amd64", "macho-arm64", "macho-amd64", "pe-amd64"];
 function add() {
   if (!build.value) props.flow.build = {directory:"dist",outputs:[],run:""};

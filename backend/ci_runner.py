@@ -138,22 +138,23 @@ def native_plan(cfg, snapshot):
     """Adapt trusted platform configuration to the same job/step IR as repository workflows."""
     build = snapshot.get("build")
     if build:
-        check(ci_matrix.fingerprint(build) == snapshot["config_sha256"], "构建配置摘要不匹配")
+        config_hash = ci_matrix.fingerprint(build)
         steps = ci_matrix.build_steps(build)
     else:
         check(cfg["project_type"] in (APK, GATEWAY), "缺少文件构建配置")
         script = native_script(cfg["project_type"], cfg)
-        check(hashlib.sha256(script.encode()).hexdigest() == snapshot["config_sha256"], "构建脚本已变更，请重新运行")
+        config_hash = hashlib.sha256(script.encode()).hexdigest()
         steps = [
             dict(name="检出源码", uses="actions/checkout@v4"),
             dict(name="测试与打包", kind="build", run=script),
             {"name": "收集预设产物", "uses": "actions/upload-artifact@v4",
              "with": {"name": "package", "path": "package"}},
         ]
+    check(snapshot.get("config_sha256", config_hash) == config_hash, "构建配置摘要不匹配")
     event = "push" if snapshot.get("initial_trigger", cfg.get("trigger_source")) == "webhook" else "workflow_dispatch"
     job = dict(image=snapshot["image"], needs=[], steps=steps)
     return dict(jobs={"build": job}, order=["build"], env={}, literal=True, event=event,
-                ref=snapshot["ref"], sha256=snapshot["config_sha256"], parser=1)
+                ref=snapshot["ref"], sha256=config_hash, parser=1)
 
 
 def prepare(cfg, preview=False):
@@ -201,39 +202,38 @@ def prepare(cfg, preview=False):
             return git("show", obj).decode()
         # A feature branch cannot hide the default branch's release rules.
         git("fetch", "--no-tags", "--depth=1", url, "HEAD")
-        for revision in (sha, "FETCH_HEAD"):
-            policy = None
+        default_sha = git("rev-parse", "FETCH_HEAD^{commit}").decode().strip()
+        configs = {}
+        for revision in dict.fromkeys((sha, default_sha)):
             if git("ls-tree", revision, "--", ".app2docker.yaml"):
-                policy = parse_config(read(revision, ".app2docker.yaml")).get("release")
+                configs[revision] = parse_config(read(revision, ".app2docker.yaml"))
+            policy = configs.get(revision, {}).get("release")
             check(not recorded_policy(DB_FILE, url, policy), "受保护发布仓库须通过原发布策略构建")
         mapping = images()
         project = cfg["project_type"]
         snapshot = dict(builder=builder, commit=sha, ref=ref, project=project)
         if cfg.get("flow_source") == "repository":
             from backend.pipeline_flow import repository_flow
-            check(git("ls-tree", sha, "--", ".app2docker.yaml"), "缺少 .app2docker.yaml")
-            snapshot["repository_flow"] = repository_flow(parse_config(read(sha, ".app2docker.yaml")))
+            check(sha in configs, "缺少 .app2docker.yaml")
+            snapshot["repository_flow"] = repository_flow(configs[sha])
         if project == ACTIONS:
             path = cfg["workflow_path"]
-            if event == "workflow_dispatch":
-                check(git("ls-tree", "FETCH_HEAD", "--", path), f"{path} 不在默认分支")
-                compile_workflow(read("FETCH_HEAD", path), path, mapping, event, ref)
+            if event == "workflow_dispatch" and default_sha != sha:
+                check(git("ls-tree", default_sha, "--", path), f"{path} 不在默认分支")
+                compile_workflow(read(default_sha, path), path, mapping, event, ref)
             check(git("ls-tree", sha, "--", path), f"文件不存在 {path}")
             plan = compile_workflow(read(sha, path), path, mapping, event, ref)
             from backend.pipeline_credentials import validate_plan
             validate_plan(cfg, plan)
-            snapshot.update(plan=plan, config_sha256=plan["sha256"])
         else:
             check(project in mapping, "缺少 NUC 构建镜像")
+            snapshot["image"] = mapping[project]
             if cfg.get("build"):
-                build = cfg["build"]
-                snapshot.update(image=mapping[project], config_sha256=ci_matrix.fingerprint(build),
-                                build=build)
-                snapshot["outputs" if "outputs" in build else "matrix"] = ci_matrix.targets(build)
-            else:
-                script = native_script(project, cfg)
-                snapshot.update(image=mapping[project], config_sha256=hashlib.sha256(script.encode()).hexdigest())
-            snapshot["plan"] = native_plan(cfg, snapshot)
+                snapshot["build"] = cfg["build"]
+                if preview:
+                    snapshot.update(ci_matrix.declarations(cfg["build"]))
+            plan = native_plan(cfg, snapshot)
+        snapshot.update(plan=plan, config_sha256=plan["sha256"])
         if not preview:
             paths = ["backend", "frontend", "Makefile", "VERSION", "scripts", "models", "template"] if project == GATEWAY else []
             if snapshot.get("build"):
@@ -245,6 +245,16 @@ def prepare(cfg, preview=False):
             snapshot["source_id"] = uuid.uuid4().hex
             archive.rename(directory / snapshot["source_id"])
         return snapshot
+
+
+def plan_digest(plan):
+    return hashlib.sha256(json.dumps(plan, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def matches_plan(snapshot, plan):
+    """Old tasks stored a full plan, newer native tasks pin only its digest."""
+    return (("plan" not in snapshot or snapshot["plan"] == plan)
+            and ("plan_sha256" not in snapshot or snapshot["plan_sha256"] == plan_digest(plan)))
 
 
 def enqueue(manager, pipeline, request, retry_of=None, actor=None):
@@ -260,10 +270,14 @@ def enqueue(manager, pipeline, request, retry_of=None, actor=None):
     snap = prepare(cfg)
     try:
         if previous:
-            if snap.get("plan") and "plan" not in previous and cfg["project_type"] != ACTIONS:
-                previous = dict(previous, plan=native_plan(cfg, previous))
-            check(all(snap.get(k) == previous.get(k) for k in
-                      ("builder", "commit", "config_sha256", "source_sha256", "plan", "image", "ref", "repository_flow")),
+            plan = snap.get("plan")
+            if plan and "plan" not in previous and "plan_sha256" not in previous:
+                # Before native plans existed, only the frozen build was stored.
+                check(cfg["project_type"] != ACTIONS and native_plan(cfg, previous) == plan,
+                      "原任务的执行计划已变化，无法重试")
+            check(matches_plan(previous, plan) and
+                  all(snap.get(k) == previous.get(k) for k in
+                      ("builder", "commit", "config_sha256", "source_sha256", "image", "ref", "repository_flow")),
                   "原任务的源码、配置或执行环境已变化，无法重试")
             snap.update(run_id=previous["run_id"], attempt=previous["attempt"] + 1, parent_task_id=retry_of)
             cfg["trigger_source"] = "retry"
@@ -272,6 +286,10 @@ def enqueue(manager, pipeline, request, retry_of=None, actor=None):
         snap.update(initial_trigger=trigger, actor=actor or trigger)
         if trigger == "webhook" and (previous or request).get("delivery"):
             snap["delivery"] = (previous or request)["delivery"]
+        # Native steps are reproducible from the frozen build. Pin their expansion
+        # without copying a potentially large shell script once per matrix row.
+        if snap.get("plan") and cfg["project_type"] != ACTIONS:
+            snap["plan_sha256"] = plan_digest(snap.pop("plan"))
         cfg.pop("build", None)
         cfg.update(ci=snap, source_commit=snap["commit"])
         return manager.create_task("build_from_source", **cfg)
@@ -383,7 +401,7 @@ class Worker:
                 check(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._+-]{0,126}", self.version), "版本文件无效")
             self.folder = ci_matrix.path(build["directory"].replace("{version}", self.version))
             rows = ci_matrix.targets(build)
-            self.spec["outputs" if "outputs" in build else "matrix"] = rows
+            self.spec.update(ci_matrix.declarations(build))
             self.groups = {row["platform"]: ci_matrix.filenames([row]) for row in rows}
         else:
             self.prepare_preset()
@@ -483,9 +501,8 @@ class Worker:
     def workflow(self, store):
         plan = self.snapshot.get("plan")
         if self.cfg["project_type"] != ACTIONS:
-            expected = native_plan(self.cfg, self.snapshot)
-            check(plan is None or plan == expected, "执行计划与构建配置不符")
-            plan = expected
+            plan = native_plan(self.cfg, self.snapshot)
+            check(matches_plan(self.snapshot, plan), "执行计划与构建配置或摘要不符")
         else:
             check(plan and not plan.get("literal") and plan["sha256"] == self.meta["config_sha256"],
                   "工作流摘要不匹配")
@@ -507,28 +524,14 @@ class Worker:
             self.spec["checksums"] = self.checksums
         else:
             self.spec["sha256"] = self.checksums[self.groups["package"][0]]
-        with tempfile.TemporaryFile() as stream:
-            with tarfile.open(fileobj=stream, mode="w") as archive:
-                for dest, sha in self.transfers.values():
-                    with dest.open("rb") as src:
-                        check(digest(src) == sha, "归档前制品校验失败")
-                        src.seek(0)
-                        with tarfile.open(fileobj=src) as part:
-                            for member in part:
-                                archive.addfile(member, part.extractfile(member))
-            stream.seek(0)
-            result = store.archive(self.spec, stream)
-            self.log(f"归档 {len(self.groups)} 份产物 " + result["id"])
-            return result
+        result = store.archive(self.spec, transfers=self.transfers)
+        self.log(f"归档 {len(self.groups)} 份产物 " + result["id"])
+        return result
 
     def archive_transfer(self, store, name, dest, sha):
-        with tempfile.TemporaryFile() as stream:
-            with tarfile.open(fileobj=stream, mode="w") as out:
-                out.add(dest, arcname=dest.name)
-            stream.seek(0)
-            spec = dict(self.meta, workflow_path=self.cfg["workflow_path"], version=self.meta["commit"][:12],
-                        artifact_name=name, sha256=sha, toolchain={k: v["image"] for k, v in self.snapshot["plan"]["jobs"].items()})
-            self.log("归档 " + store.archive(spec, stream)["id"])
+        spec = dict(self.meta, workflow_path=self.cfg["workflow_path"], version=self.meta["commit"][:12],
+                    artifact_name=name, sha256=sha, toolchain={k: v["image"] for k, v in self.snapshot["plan"]["jobs"].items()})
+        self.log("归档 " + store.archive(spec, transfers={name: (dest, sha)})["id"])
 
 
 def write_tar(cmd, output):

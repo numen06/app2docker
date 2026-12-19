@@ -79,23 +79,37 @@ def check_outputs(folder, spec, names):
 
 
 def receive(stream, folder, names, executable=None):
+    _receive_parts((stream,), folder, names, executable)
+
+
+def _verified_streams(transfers):
+    for path, expected in transfers.values():
+        with path.open("rb") as src:
+            require(digest(src) == expected, "归档前制品校验失败")
+            src.seek(0)
+            yield src
+
+
+def _receive_parts(streams, folder, names, executable):
+    """All parts share one allowlist and byte budget, even across platforms."""
     remaining = set(names)
     total = 0
-    with tarfile.open(mode="r|*", fileobj=stream) as archive:
-        for entry in archive:
-            require(entry.name in remaining and entry.isreg() and not entry.issparse(),
-                    "无效、重复或非普通制品文件")
-            total += entry.size
-            require(0 < entry.size and total <= MAX_BYTES, "空文件或制品超限")
-            if entry.name.endswith(".txt"):
-                require(entry.size <= 1024 * 1024, "证明文件过大")
-            path = folder / entry.name
-            path.parent.mkdir(exist_ok=True, parents=True)
-            with archive.extractfile(entry) as src, path.open("xb") as dst:
-                shutil.copyfileobj(src, dst)
-            if executable is not None and entry.mode & 0o111:
-                executable.append(entry.name)
-            remaining.remove(entry.name)
+    for stream in streams:
+        with tarfile.open(mode="r|*", fileobj=stream) as archive:
+            for entry in archive:
+                require(entry.name in remaining and entry.isreg() and not entry.issparse(),
+                        "无效、重复或非普通制品文件")
+                total += entry.size
+                require(0 < entry.size and total <= MAX_BYTES, "空文件或制品超限")
+                if entry.name.endswith(".txt"):
+                    require(entry.size <= 1024 * 1024, "证明文件过大")
+                path = folder / entry.name
+                path.parent.mkdir(exist_ok=True, parents=True)
+                with archive.extractfile(entry) as src, path.open("xb") as dst:
+                    shutil.copyfileobj(src, dst)
+                if executable is not None and entry.mode & 0o111:
+                    executable.append(entry.name)
+                remaining.remove(entry.name)
     require(not remaining, "缺少制品 " + ", ".join(sorted(remaining)))
 
 
@@ -103,11 +117,13 @@ class FileArtifacts:
     def __init__(self, root):
         self.root = Path(root)
 
-    def archive(self, spec, stream):
+    def archive(self, spec, stream=None, *, transfers=None):
+        require((stream is None) != (transfers is None), "需要唯一的归档来源")
         generic = spec["project"] == "github_actions"
         output_key = "outputs" if "outputs" in spec else "matrix"
         outputs = spec.get(output_key)
         if outputs is not None:
+            require(not generic, "工作流制品不能混用原生产物声明")
             from backend.ci_matrix import filenames, validate_targets
             validate_targets(outputs)
             names = filenames(outputs)
@@ -122,7 +138,19 @@ class FileArtifacts:
         with tempfile.TemporaryDirectory(prefix=".pending-", dir=self.root) as tmp:
             folder = Path(tmp)
             executable = []
-            receive(stream, folder, names, executable)
+            if stream is not None:
+                receive(stream, folder, names, executable)
+            elif generic:
+                # A normalized Actions tar is already the file to be stored.
+                require(set(transfers) == {name}, "制品与声明不符")
+                path, expected = transfers[name]
+                require(expected == spec["sha256"], "制品摘要不符")
+                with path.open("rb") as src, (folder / names[0]).open("xb") as dst:
+                    info = os.fstat(src.fileno())
+                    require(stat.S_ISREG(info.st_mode) and 0 < info.st_size <= MAX_BYTES, "无效制品或制品超限")
+                    shutil.copyfileobj(src, dst)
+            else:
+                _receive_parts(_verified_streams(transfers), folder, names, executable)
             if outputs is not None:
                 from backend.ci_matrix import verify_binary
                 for row in outputs:
@@ -174,9 +202,12 @@ class FileArtifacts:
                       key=lambda v: v["created_at"], reverse=True)
 
     def download(self, key, name, output):
-        info = self.get(key)["files"].get(name)
+        self._copy_verified(self.get(key), name, output)
+
+    def _copy_verified(self, record, name, output):
+        info = record["files"].get(name)
         require(info, "文件不属于指定制品")
-        folder = self.root / key
+        folder = self.root / record["id"]
         path = folder / name
         require(path.resolve() == folder.resolve() / name and stat.S_ISREG(path.lstat().st_mode),
                 "存储文件无效")
@@ -190,7 +221,7 @@ class FileArtifacts:
     def verify(self, key):
         record = self.get(key)
         for name in record["files"]:
-            self.download(key, name, None)
+            self._copy_verified(record, name, None)
         return record
 
     def export(self, key, output):

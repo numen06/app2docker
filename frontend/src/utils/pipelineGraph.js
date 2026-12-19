@@ -1,6 +1,6 @@
 import { matrixGraph } from './matrixGraph.js'
 import { outputBranches } from './pipelineArtifacts.js'
-import { fileModes, isFileCI } from './fileCI.js'
+import { declaredOutputs, fileModes, isFileCI } from './fileCI.js'
 import { groups, stages } from './pipelineFlow.js'
 
 const strategies = { select_branches: '分支白名单', filter_match: '匹配配置分支', use_push: '推送分支', use_configured: '配置分支', all: '全部分支' }
@@ -28,7 +28,7 @@ export function elapsed(ms) {
 }
 
 export function outputsOf(form) {
-  const matrix = form.flow?.build?.outputs || form.flow?.build?.strategy?.matrix?.include
+  const matrix = declaredOutputs(form.flow?.build)
   if (matrix) return matrix.map(row => row.platform)
   if (form.project_type === 'matrix') return []
   if (form.project_type === 'feige-android') return ['apk', 'symbols']
@@ -59,6 +59,9 @@ export function pipelineGraph(form, info) {
   const buildJobs = jobs.filter(job => !run.publications?.some(pub => pub.name === job.name))
   const execution = buildJobs.filter(job => job.name !== '制品归档')
   const buildJob = execution.length === 1 ? execution[0] : null
+  const archiveJob = buildJobs.find(job => job.name === '制品归档')
+  const archive = archiveJob || buildJob?.steps?.find(step => step.name === '校验与归档')
+  const buildStatus = buildJob?.status || run?.status
   const config = run ? run.repository || plan.flow : form.flow.source === 'repository' ? info.repository?.flow : form.flow
   const project = run ? plan.project || run.project : form.project_type
   const files = isFileCI({ project_type: project })
@@ -74,15 +77,16 @@ export function pipelineGraph(form, info) {
       ['分支映射', mapping || form.webhook_allowed_branches?.join('、')],
       ['定时', form.trigger_schedule && form.cron_expression],
     ])
-  if (!matrixGraph(add, form, run, buildJob, log)) {
+  const grouped = matrixGraph(add, form, run, { execution, buildJob, buildStatus, archive, log })
+  if (!grouped) {
     const workflow = run ? plan.workflow : form.workflow_path
     const dockerfile = !files && (run ? plan.dockerfile : form.dockerfile_name)
-    const stepCount = buildJobs.flatMap(job => job.steps || []).length
+    const stepCount = execution.flatMap(job => job.steps || []).length
     const build = fileModes[project] || project || '历史配置未记录'
     add('build', ['trigger'], 'build', '编译构建', build, workflow || dockerfile || (stepCount ? stepCount + ' 个步骤' : '项目构建配置'),
       [['构建主机', run?.builder], ['Profile', run ? plan.profile : form.profile], ['任务', run?.task_id]],
-      { status: buildJob?.status || run?.status, link: log, action: '查看构建日志', jobs: buildJobs,
-        duration: buildJob?.duration_ms ?? (!run?.publications?.length ? run?.duration_ms : undefined) })
+      { status: buildStatus, link: log, action: '查看构建日志', jobs: execution,
+        duration: buildJob?.duration_ms ?? (!archive && !run?.publications?.length ? run?.duration_ms : undefined) })
 
     const images = run?.images || [], bundles = run?.artifacts || []
     const outputs = run ? [...images.map(i => i.name), ...bundles.flatMap(b => Object.keys(b.files))] : outputsOf(form)
@@ -97,13 +101,12 @@ export function pipelineGraph(form, info) {
       ['归档', run?.artifacts_unavailable && '索引不可用'],
     ]
     const summary = outputs.join(' · ') || (run ? '没有产物摘要' : '由工作流声明')
-    const archive = buildJob?.steps?.find(step => step.name === '校验与归档')
     const imageCount = run ? images.length : files ? 0 : outputs.length
     const fileCount = run ? outputs.length - images.length : 0
     const count = [imageCount && imageCount + ' 个镜像', fileCount && fileCount + ' 个文件']
       .filter(Boolean).join(' · ')
     add('outputs', ['build'], 'artifact', '产物', files ? '文件归档' : project ? '镜像' : '构建输出', summary, fields,
-      { caption: count || summary, duration: archive?.duration_ms, status: archive?.status,
+      { caption: count || summary, jobs: archiveJob ? [archiveJob] : [], duration: archive?.duration_ms, status: archive?.status,
         link: log, action: '查看构建日志' })
 
   }
@@ -166,7 +169,7 @@ export function pipelineGraph(form, info) {
   }
   // Worker spans use a monotonic clock. Don't mix them with server wall time or count nested steps twice.
   const timed = jobs.length > 0 && jobs.every(job => Number.isFinite(job.duration_ms))
-  return { nodes, edges, outputs: nodes.some(n => n.data.kind === "platform") ? [] : outputBranches(run),
+  return { nodes, edges, outputs: grouped ? [] : outputBranches(run),
     duration: timed ? jobs.reduce((total, job) => total + job.duration_ms, 0) : run?.duration_ms,
     durationLabel: timed ? '作业累计' : '构建任务' }
 }

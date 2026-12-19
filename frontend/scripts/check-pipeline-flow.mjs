@@ -150,3 +150,23 @@ assert.equal(actionsRun.nodes[2].data.fields.find(([k])=>k==='归档')[1],'id-br
 assert.equal(actionsRun.nodes[3].data.fields.find(([k])=>k==='归档')[1],'id-board');
 assert.equal(actionsRun.outputs.length,0);
 console.log('Shared plan · named Actions artifacts and compact bundle traced without duplicate files');
+
+const failedMatrix = pipelineGraph(generic,{options,run:{project:'matrix',matrix,status:'failed',
+  jobs:[{name:'build',status:'failure',duration_ms:42,steps:[
+    {kind:'build',platform:'browser',duration_ms:10,status:'success'},
+    {kind:'build',platform:'board',duration_ms:20,status:'failure'},
+    {uses:'actions/upload-artifact@v4',artifact:'board',status:'skipped'},
+  ]}]}});
+assert.equal(failedMatrix.nodes[1].data.duration,42);
+assert.deepEqual(failedMatrix.nodes.slice(1).map(n=>n.data.status),['failure','unarchived','failure','skipped']);
+const failedUpload = pipelineGraph(once,{options,run:{project:'matrix',outputs:matrix,status:'failed',
+  jobs:[{name:'build',status:'failure',steps:[
+    {kind:'build',status:'success'},
+    {uses:'actions/upload-artifact@v4',artifact:'board',status:'failure'},
+  ]}]}});
+assert.deepEqual(failedUpload.nodes.slice(1).map(n=>n.data.status),['failure','unarchived','failure','skipped']);
+const apkRun = pipelineGraph(form,{options,run:{project:'feige-android',jobs:ciJobs,status:'completed'}});
+assert.deepEqual(apkRun.nodes[1].data.jobs,[ciJobs[0]]);
+assert.deepEqual(apkRun.nodes[2].data.jobs,[archiveJob]);
+assert.equal(apkRun.nodes[2].data.duration,80);
+console.log('Flow · failed later targets, upload errors and separate archive jobs passed');
