@@ -12,7 +12,7 @@
   <a href="#rust-agent">Rust Agent</a> ·
   <a href="#第一个工作流">工作流示例</a> ·
   <a href="#使用指南">使用指南</a> ·
-  <a href="release-notes/3.2.1.md">v3.2.1 发行说明</a> ·
+  <a href="release-notes/3.3.0.md">v3.3.0 发行说明</a> ·
   <a href="LICENSE">MIT License</a>
 </p>
 
@@ -73,23 +73,23 @@ app2docker build --source git --no-push --json
 
 ## 快速开始
 
-准备一台装有 Git 和 Docker 的 Linux 主机。下面的示例从发行版 `v3.2.1` 构建，首次启动只监听本机端口。要体验本文介绍的最新功能，请从当前分支的源码目录开始，跳过克隆和切换目录两步，并将示例中的镜像标签改为 `local/app2docker:dev`。
+准备一台装有 Git 和 Docker 的 Linux 主机。下面的示例从发行版 `v3.3.0` 构建，首次启动只监听本机端口。
 
 > **主机权限**　挂载 Docker 套接字会让 App2Docker 获得控制宿主机容器的权限。请使用受信任的专用主机，限制管理入口，不要把套接字交给仓库脚本。
 
 ### 1. 构建并启动
 
 ```sh
-git clone --branch v3.2.1 --depth 1 https://gitee.com/numen06/app2docker.git
+git clone --branch v3.3.0 --depth 1 https://gitee.com/numen06/app2docker.git
 cd app2docker
-docker build -t local/app2docker:3.2.1 .
+docker build -t local/app2docker:3.3.0 .
 
 docker volume create app2docker-data
 docker run -d --name app2docker --restart unless-stopped \
   -p 127.0.0.1:8000:8000 \
   -v app2docker-data:/app/data \
   -v /var/run/docker.sock:/var/run/docker.sock \
-  local/app2docker:3.2.1
+  local/app2docker:3.3.0
 ```
 
 ### 2. 检查服务
@@ -99,7 +99,7 @@ curl -fsS http://127.0.0.1:8000/health
 curl -fsS http://127.0.0.1:8000/api/public/version
 ```
 
-健康状态应为 `healthy`，版本应为 `3.2.1`。打开 [本机工作台](http://127.0.0.1:8000/)，全新数据卷的初始账号和密码均为 `admin`。**首次登录后立即修改密码**，再配置 HTTPS 和团队访问。已有数据卷沿用原账号。
+健康状态应为 `healthy`，版本应为 `3.3.0`。打开 [本机工作台](http://127.0.0.1:8000/)，全新数据卷的初始账号和密码均为 `admin`。**首次登录后立即修改密码**，再配置 HTTPS 和团队访问。已有数据卷沿用原账号。
 
 ### 3. 跑通第一次构建
 
