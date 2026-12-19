@@ -27,6 +27,9 @@ app2docker pipeline list
 ```
 
 ## 一键连接 AI Agent
+
+**使用 DeepSeek 或豆包时怎么选目录？** 在支持该模型的编程助手中配置模型，确认助手可以调用本地终端，再按助手选择 Skill 目录。接入页的 API Key 由 App2Docker 签发，只用于访问 App2Docker。请勿在接入页填写模型密钥，也不要把接入指令发到普通聊天窗口。
+
 1. 使用 HTTPS 打开首页「连接 AI Agent」，或进入「账户菜单 → CLI 认证」。确认当前团队，选择证书或 API Key、助手目录、凭证名称和有效期。
 2. 点「生成并复制接入指令」，在 5 分钟内交给可信的 AI 编码助手在 macOS 或 Linux 终端执行。需要 Python 3.9+。证书模式只上传公钥，如缺少依赖会使用 venv 从阿里云 PyPI 镜像安装 cryptography。API Key 自动保存到目标机。
 3. 安装器会校验安装包，安装专用 CLI 和 app2docker-build Skill，运行验连和流水线列表查询。通义千问 Qwen Code、Kimi Code CLI、Qoder 和 Codex 选择共享目录 `~/.agents/skills`。Claude Code 使用 `~/.claude/skills`。重新加载助手后，确认能找到 `app2docker-build`。

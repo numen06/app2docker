@@ -24,7 +24,9 @@ App2Docker 运行在自己的 Docker 主机上。团队可以在网页配置流�
 
 ### 一键连接 AI Agent
 
-用通义千问 Qwen Code、Kimi Code CLI 或 Qoder 时，可以直接问助手「上次构建在哪一步失败了？把相关日志找出来」。在 TRAE 或腾讯 CodeBuddy 的终端里，也可以直接调用 App2Docker CLI。
+「上次构建在哪一步失败了？帮我找出相关日志。」接入后，你可以这样问通义千问 Qwen Code、Kimi Code CLI 或 Qoder。TRAE 和腾讯 CodeBuddy 用户也可以在终端中直接调用 App2Docker CLI。
+
+如果你使用 **DeepSeek、豆包** 等模型，请在支持该模型的编程助手中配置模型，并授予助手本地终端执行权限。App2Docker 通过 CLI 连接助手，无需填写模型 API Key。
 
 1. 打开 App2Docker 首页的 **连接 AI Agent**，或进入工作台的 **账户菜单 → CLI 认证**。
 2. 选择证书或 API Key，设置有效期。Qwen Code、Kimi Code CLI 和 Qoder 选 `.agents` 共享目录。点击 **生成并复制接入指令**，在 5 分钟内粘贴给可信的助手。

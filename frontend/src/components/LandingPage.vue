@@ -54,7 +54,7 @@ const query = ref('')
               从代码到部署，<br/><span class="text-blue-600">每一步都可追踪</span>
             </h1>
             <p class="mt-6 max-w-[30em] text-base leading-[1.9] text-slate-600 lg:text-lg">
-              在 Qwen Code、Kimi Code CLI 或 Qoder 中发起构建、追踪日志。用 Rust Agent 接入内网主机，分担镜像构建，按授权部署应用。
+              使用 DeepSeek、豆包等模型时，可让编程助手通过 CLI 发起构建、追踪日志。用 Rust Agent 接入内网主机，分担镜像构建，按授权部署应用。
             </p>
             <div class="mt-8 flex flex-wrap gap-3 font-medium">
               <RouterLink :to="auth.isAuthenticated ? '/app' : '/register'" class="inline-flex items-center gap-3 rounded-lg bg-primary px-5 py-3 text-white shadow-lg shadow-blue-500/15 hover:bg-blue-700 hover:no-underline">{{ auth.isAuthenticated ? '进入工作台' : '开始使用' }} <ArrowRight class="size-4"/></RouterLink>

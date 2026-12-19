@@ -40,7 +40,7 @@ onBeforeUnmount(() => clearTimeout(timer))
         <h2 class="flex items-center gap-3 text-2xl font-bold tracking-tight">
           <span class="rounded-xl bg-blue-50 p-2 text-blue-600"><Bot/></span>AI + CLI
         </h2>
-        <p class="mt-4 leading-7 text-slate-600">用通义千问 Qwen Code、Kimi Code CLI 或 Qoder 查询流水线、提交构建、分析失败日志。选择证书或 API Key，一条指令安装 CLI 和 Skill。</p>
+        <p class="mt-4 leading-7 text-slate-600">一条指令安装 CLI 和 Skill。用通义千问 Qwen Code、Kimi Code CLI 或 Qoder 查询流水线、分析构建日志。支持证书和 API Key 认证。</p>
         <div class="mt-5 flex-1 space-y-4">
           <div class="choices" role="group" aria-label="CLI 示例">
             <UiButton v-for="(item,i) in commands" :key="item.label" variant="ghost" size="compact"

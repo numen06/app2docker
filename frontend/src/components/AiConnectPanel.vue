@@ -101,11 +101,11 @@ onBeforeUnmount(() => { disposed = true; clear() })
       <h2 class="flex items-center gap-2 font-semibold"><Bot class="size-5 text-primary"/>连接 AI Agent</h2>
       <RouterLink class="text-sm text-primary" to="/support/api-docs#step-4">接入指南</RouterLink>
     </div>
-    <p class="text-sm leading-6 text-muted-foreground">Qwen Code、Kimi Code CLI、Qoder 和 Codex 选共享目录。请将指令交给可信的助手，在 macOS 或 Linux 上安装 CLI 和 Skill。需要 Python 3.9+。只验连并列出流水线，不触发构建或部署。</p>
+    <p class="text-sm leading-6 text-muted-foreground">Qwen Code、Kimi Code CLI、Qoder 和 Codex 选共享目录。使用 DeepSeek 或豆包时，按编程助手选择目录。请将指令交给可信的助手，在 macOS 或 Linux 上安装 CLI 和 Skill。需要 Python 3.9+。只验连并列出流水线，不触发构建或部署。</p>
     <div class="grid gap-3 sm:grid-cols-2" role="group" aria-label="认证方式">
       <UiButton v-for="option in [
         ['certificate', Fingerprint, '证书认证', '本机生成密钥，仅上传公钥。推荐使用。'],
-        ['api-key', KeyRound, 'API Key', '签发独立密钥，自动保存到目标机。'],
+        ['api-key', KeyRound, 'API Key', '签发 App2Docker 密钥，自动保存到目标机。'],
       ]" :key="option[0]" variant="outline" :disabled="disabled" :aria-pressed="mode===option[0]"
         class="h-auto min-w-0 justify-start gap-3 whitespace-normal p-3 text-left disabled:opacity-80 aria-pressed:border-primary aria-pressed:bg-primary/5"
         @click="mode=option[0]">
