@@ -13,6 +13,7 @@ import json
 import os
 import re
 import time
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
@@ -123,6 +124,68 @@ def _pick_highest_semver_release(releases: list) -> dict:
     return best
 
 
+class _ReleasePage(HTMLParser):
+    """Read Gitee's public release cards, ignoring navigation and download links."""
+
+    def __init__(self):
+        super().__init__()
+        self.releases = []
+        self.card = None
+        self.depth = 0
+        self.field = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        classes = (attrs.get("class") or "").split()
+        if tag == "div":
+            if self.depth:
+                self.depth += 1
+            elif "release-tag-item" in classes:
+                version = attrs.get("data-tag") or ""
+                if re.fullmatch(r"v?\d+\.\d+\.\d+", version):
+                    self.card = {"tag_name": version, "name": "", "body": ""}
+                    self.depth = 1
+        if not self.card:
+            return
+        path = f"/{GITEE_OWNER}/{GITEE_REPO}/releases/tag/{self.card['tag_name']}"
+        if tag == "a" and "title" in classes and attrs.get("href") == path:
+            self.field = "name"
+        elif tag == "textarea" and "content" in classes:
+            self.field = "body"
+
+    def handle_data(self, data):
+        if self.field and self.card:
+            self.card[self.field] += data
+
+    def handle_endtag(self, tag):
+        if tag in ("a", "textarea"):
+            self.field = None
+        if tag == "div" and self.depth:
+            self.depth -= 1
+            if not self.depth:
+                if self.card["name"].strip():
+                    self.releases.append(self.card)
+                self.card = self.field = None
+
+
+def _public_releases() -> list:
+    url = f"https://gitee.com/{GITEE_OWNER}/{GITEE_REPO}/releases"
+    request = Request(url, headers={"User-Agent": "app2docker-version-checker"})
+    parser = _ReleasePage()
+    limit = 2 * 1024 * 1024
+    with urlopen(request, timeout=8) as response:
+        if response.geturl() != url:
+            raise ValueError("Gitee 发行页跳转到了其他地址")
+        data = response.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("Gitee 发行页超出读取上限")
+    parser.feed(data.decode("utf-8"))
+    parser.close()
+    if not parser.releases:
+        raise ValueError("Gitee 接口限流，公开发行页未找到有效版本")
+    return parser.releases
+
+
 def fetch_latest_gitee_release(force_refresh: bool = False) -> dict:
     """获取 Gitee 上语义版本号最大的 Release（带短时缓存，减轻对 Gitee 的请求压力）。"""
     global _release_cache, _release_cache_at
@@ -140,12 +203,17 @@ def fetch_latest_gitee_release(force_refresh: bool = False) -> dict:
         GITEE_RELEASES_LIST_API,
         headers={"User-Agent": "app2docker-version-checker"},
     )
-    with urlopen(request, timeout=8) as response:
-        payload = json.loads(response.read().decode("utf-8"))
-        if isinstance(payload, list) and payload:
-            release = _pick_highest_semver_release(payload)
-        else:
-            release = {}
+    try:
+        with urlopen(request, timeout=8) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        with exc:
+            if exc.code != 429 and not (
+                exc.code == 403 and b"rate limit" in exc.read(4096).lower()
+            ):
+                raise
+        payload = _public_releases()
+    release = _pick_highest_semver_release(payload) if isinstance(payload, list) else {}
     if ttl > 0:
         _release_cache = copy.deepcopy(release)
         _release_cache_at = now
