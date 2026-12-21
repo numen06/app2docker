@@ -163,4 +163,8 @@ jobs:
 
 欢迎通过 [Issues](https://gitee.com/numen06/app2docker/issues) 报告问题或提交改进建议。请附上 App2Docker 版本、Docker 环境、最小复现步骤和脱敏日志。提交代码时，请说明验证方式。修改工作台功能时，也请更新[对应的帮助文章](docs/public-support.md)。
 
+公开仓库只收录通用脚本。请把业务脚本、签名材料和运行配置保存在私有环境中。测试账号由脚本随机生成密码，测试数据文件仅供本地使用。
+
+首次克隆后，可运行 `git config --local core.hooksPath .githooks` 启用提交检查。检查使用 Python 3 读取暂存区，拦截本地文件与常见明文凭证。已安装 Gitleaks 8.30 时还会扫描暂存的改动。
+
 App2Docker 使用 [MIT 许可证](LICENSE)。

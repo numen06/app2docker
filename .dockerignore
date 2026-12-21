@@ -37,3 +37,24 @@ docker_build/
 *.log
 .DS_Store
 agent/target/
+
+# Private configuration and local test outputs
+.env
+.env.*
+deployment.conf
+config.yml
+scripts/*-data.json
+scripts/android_*
+scripts/nuc_*.py
+scripts/*android*signer*.py
+scripts/ci-images
+scripts/get_agent_token.py
+.cursor/
+.codex-attachments/
+.githooks/
+**/*.p12
+**/*.pfx
+**/*.keystore
+**/*.jks
+**/*.key
+**/*.pem
