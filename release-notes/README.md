@@ -9,6 +9,7 @@
 
 | 版本 | 升级内容 |
 | --- | --- |
+| [v3.3.2](https://gitee.com/numen06/app2docker/releases/tag/v3.3.2) | [提交前检查凭证，缩小镜像构建范围](3.3.2.md) |
 | [v3.3.1](https://gitee.com/numen06/app2docker/releases/tag/v3.3.1) | [优化 DeepSeek、豆包等模型的 CLI 接入指引](3.3.1.md) |
 | [v3.3.0](https://gitee.com/numen06/app2docker/releases/tag/v3.3.0) | [一键接入 AI 助手、Flow 追踪与多平台制品](3.3.0.md) |
 | [v3.2.1](https://gitee.com/numen06/app2docker/releases/tag/v3.2.1) | [部署健康检查、Rust Agent 代理与任务追踪](3.2.1.md) |
