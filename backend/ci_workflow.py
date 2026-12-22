@@ -348,6 +348,8 @@ def execute(plan, sha, runner, log, trace=None):
         broken = False
         with trace.span(name) if trace else nullcontext() as job_entry:
             try:
+                if hasattr(runner, "cache_job"):
+                    runner.cache_job = name
                 with runner.job(job["image"]) as worker:
                     for i, step in enumerate(job["steps"]):
                         ctx.update({"success()": not broken, "failure()": broken or failed})
@@ -373,6 +375,8 @@ def execute(plan, sha, runner, log, trace=None):
                         except Exception as exc:
                             broken = True
                             log(f"{name} · {i+1} 失败 {exc}")
+                    if hasattr(worker, "cache_failed"):
+                        worker.cache_failed = broken
             except Exception as exc:
                 broken = True
                 log(f"{name} 执行失败 {exc}")

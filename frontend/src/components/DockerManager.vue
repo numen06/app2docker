@@ -222,10 +222,12 @@
       <div class="rounded-t-xl border-b border-border bg-card px-4 py-3 py-0">
         <UiTabs class="mb-4" v-model="activeTab" :items="[
         { value: 'containers', label: '容器管理', icon: 'cubes', count: containerLastSync ? containerTotal : undefined },
-        { value: 'images', label: '镜像管理', icon: 'images', count: imageLastSync ? imageTotal : undefined }
+        { value: 'images', label: '镜像管理', icon: 'images', count: imageLastSync ? imageTotal : undefined },
+        { value: 'cache', label: '构建缓存', icon: 'database' }
       ]" />
       </div>
 
+      <DependencyCaches v-if="activeTab === 'cache'" />
       <!-- 容器 Tab -->
       <div v-show="activeTab === 'containers'" class="p-2 @min-[56rem]/workspace:p-0">
         <!-- 搜索和操作栏 -->
@@ -482,6 +484,7 @@
 </template>
 
 <script setup>
+import DependencyCaches from "./DependencyCaches.vue";
 import { toastSuccess, toastError, toastInfo, toastApiError } from "@/utils/notify";
 import { showConfirm } from "@/composables/useConfirm";
 import { Badge } from "@/components/ui/badge";

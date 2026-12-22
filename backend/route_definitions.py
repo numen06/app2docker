@@ -3093,6 +3093,7 @@ async def upload_file(
             except json.JSONDecodeError:
                 print(f"⚠️ 构建步骤信息格式错误，忽略: {build_steps}")
 
+        _check_cache_options(build_steps_dict)
         # 解析资源包配置
         resource_package_configs_list = []
         if resource_package_configs:
@@ -3800,6 +3801,7 @@ async def build_from_source(
     """从 Git 源码构建镜像"""
     try:
         username = require_auth(request)
+        _check_cache_options(build_steps)
         from backend.database import get_db_session
 
         db = get_db_session()
@@ -5357,6 +5359,58 @@ async def get_docker_build_stats(request: Request):
         return cache_manager.get_build_dir_stats()
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取构建目录统计失败: {str(e)}")
+
+
+def _check_cache_options(steps):
+    from backend.dependency_cache import validate
+    if isinstance(steps, dict) and "cache" in steps:
+        try:
+            validate(steps["cache"])
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/dependency-caches")
+def dependency_caches(request: Request, team_id: str):
+    from backend import dependency_cache as cache
+    from backend.database import get_db_session
+    from backend.models import AgentHost, Pipeline
+    username = require_auth(request)
+    with get_db_session() as db:
+        team = resolve_team_scope_from_request(db, username, team_id)
+        member = require_team_member(db, team, get_user_id_by_username(db, username))
+        nodes = {h.host_id: h.name for h in db.query(AgentHost).filter_by(team_id=team)}
+        pipes = {p.pipeline_id: p.name for p in db.query(Pipeline).filter_by(team_id=team)}
+        rows = []
+        for row in cache.records(team):
+            public = {k: row[k] for k in ("key", "ref", "node", "engine", "tools", "runs",
+                                           "size", "used", "failed", "pipeline", "job", "project")}
+            public.update(layers=row.get("layers"),
+                          node_name=nodes.get(row["node"], "本机" if row["node"] == "local" else "离线节点"),
+                          pipeline_name=pipes.get(row["pipeline"], "已删除" if row["pipeline"] else "手动构建"),
+                          busy=row["busy"] > cache.time.time())
+            rows.append(public)
+        return dict(items=rows, manage=member.role in ("admin", "owner"),
+                    days=int(cache.os.getenv("A2D_CACHE_DAYS", "30")),
+                    types=cache.os.getenv("A2D_CACHE_TYPES", ""), disabled=cache.os.getenv("A2D_CACHE_DISABLED") == "1")
+
+
+@router.delete("/dependency-caches/{key}")
+def clear_dependency_cache(key: str, request: Request, team_id: str):
+    from backend import dependency_cache as cache
+    from backend.database import get_db_session
+    username = require_auth(request)
+    with get_db_session() as db:
+        team = resolve_team_scope_from_request(db, username, team_id)
+        require_team_admin(db, team, get_user_id_by_username(db, username))
+    try:
+        if key == "expired":
+            return {"removed": cache.cleanup(team)}
+        if cache.clear(key, team):
+            return {"removed": 1}
+    except (ValueError, OSError, cache.subprocess.SubprocessError):
+        raise HTTPException(409, "无法安全清理缓存，请检查卷归属及使用状态")
+    raise HTTPException(409, "缓存不存在或正在使用")
 
 
 @router.get("/maintenance/cache-cleanup/status")
@@ -7912,6 +7966,7 @@ def _filter_pipelines_by_access(
 
 
 class CreatePipelineRequest(BaseModel):
+    cache: Optional[dict] = None
     config_source: str = "native"
     workflow_path: Optional[str] = None
     team_id: str
@@ -7957,6 +8012,8 @@ class CreatePipelineRequest(BaseModel):
 
 class RunPipelineRequest(BaseModel):
     """手动触发流水线请求"""
+
+    cache_off: bool = False
 
     branch: Optional[str] = None  # 指定构建分支（如果提供则覆盖流水线配置）
     ref_type: Optional[str] = None  # branch / tag
@@ -8063,10 +8120,13 @@ async def create_pipeline(request: CreatePipelineRequest, http_request: Request)
         if not request.source_id and not git_url:
             raise HTTPException(status_code=400, detail="必须提供 git_url 或 source_id")
 
+        if request.cache is not None:
+            _check_cache_options({"cache": request.cache})
         pipeline_id = manager.create_pipeline(
             name=request.name,
             git_url=git_url,
             branch=branch,
+            cache=request.cache,
             profile=request.profile,
             config_source=request.config_source,
             workflow_path=request.workflow_path,
@@ -8911,7 +8971,8 @@ async def run_pipeline(
         )
         final_ref_name = final_ref_name or final_branch
         if pipeline.get("project_type") in ci_runner.TYPES:
-            return await ci_routes.dispatch(pipeline, final_ref_name, final_ref_type, trigger_source, actor=username)
+            return await ci_routes.dispatch(pipeline, final_ref_name, final_ref_type, trigger_source, actor=username,
+                                            cache_off=bool(request and request.cache_off))
 
         # 调试日志 - 详细输出
         print(f"🔍 {trigger_source} 触发流水线 {pipeline_id}:")
@@ -8981,6 +9042,7 @@ async def run_pipeline(
                     git_ref_name=final_ref_name,
                 )
                 task_config["username"] = username
+                task_config["cache_off"] = bool(request and request.cache_off)
                 task_id = build_manager._trigger_task_from_config(task_config)
                 task_ids.append(task_id)
 
@@ -9078,6 +9140,7 @@ async def run_pipeline(
                 git_ref_name=final_ref_name,
             )
             task_config["username"] = username
+            task_config["cache_off"] = bool(request and request.cache_off)
 
             # 检查是否有正在运行的任务
             current_task_id = manager.get_pipeline_running_task(pipeline_id)

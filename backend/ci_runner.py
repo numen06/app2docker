@@ -13,7 +13,7 @@ import threading
 import uuid
 from urllib.parse import urlsplit
 
-from backend import ci_matrix
+from backend import ci_matrix, dependency_cache
 from backend.ci_trace import Trace
 from backend import android_prod_release as prod
 from backend.ci_presets import ANDROID_BUILD, GATEWAY_BUILD, REHEARSAL_KEY
@@ -96,6 +96,7 @@ def config(p, trigger, branch, ref_type, commit=None):
     return {**{k: p.get(k) for k in ("pipeline_id", "team_id", "git_url", "source_id",
             "created_by", "project_type", "workflow_path", "config_source")},
             "build": build,
+            "cache": (p.get("flow") or {}).get("cache"), "production": prod.production(p),
             "flow_source": (p.get("flow") or {}).get("source", "platform"),
             "branch": branch, "git_ref_type": ref_type, "trigger_source": trigger,
             "source_commit": commit, "image_name": project, "tag": "ci", "should_push": False}
@@ -223,8 +224,12 @@ def prepare(cfg, preview=False):
                 compile_workflow(read(default_sha, path), path, mapping, event, ref)
             check(git("ls-tree", sha, "--", path), f"文件不存在 {path}")
             plan = compile_workflow(read(sha, path), path, mapping, event, ref)
-            from backend.pipeline_credentials import validate_plan
+            from backend.pipeline_credentials import references, validate_plan
             validate_plan(cfg, plan)
+            snapshot["private_jobs"] = [
+                name for name, job in plan["jobs"].items()
+                if any(references(item.get("env", {})) for item in (plan, job, *job["steps"]))
+            ]
         else:
             check(project in mapping, "缺少 NUC 构建镜像")
             snapshot["image"] = mapping[project]
@@ -233,6 +238,17 @@ def prepare(cfg, preview=False):
                 if preview:
                     snapshot.update(ci_matrix.declarations(cfg["build"]))
             plan = native_plan(cfg, snapshot)
+        cache = (snapshot.get("repository_flow") or {}).get("cache", cfg.get("cache"))
+        snapshot["cache"] = dependency_cache.policy(project, cache, cfg.get("cache_off"))
+        paths = snapshot["cache"].get("paths", [])
+        if paths:
+            output_dir = (snapshot.get("build") or {}).get("directory", "")
+            check(not output_dir.startswith(".cache/") and output_dir != ".cache", "缓存与产物目录冲突")
+            for job in plan["jobs"].values():
+                for step in job["steps"]:
+                    path = (step.get("with") or {}).get("path", "").removeprefix("./")
+                    check(not path or all(path != p and not path.startswith(p + "/") and
+                          not p.startswith(path.rstrip("/") + "/") for p in paths), "缓存目录与产物路径冲突")
         snapshot.update(plan=plan, config_sha256=plan["sha256"])
         if not preview:
             paths = ["backend", "frontend", "Makefile", "VERSION", "scripts", "models", "template"] if project == GATEWAY else []
@@ -267,6 +283,7 @@ def enqueue(manager, pipeline, request, retry_of=None, actor=None):
     trigger = (previous.get("initial_trigger") if previous else request["trigger_source"])
     cfg = config(pipeline, trigger, request["branch"], request["git_ref_type"],
                  previous["commit"] if previous else request.get("source_commit"))
+    cfg["cache_off"] = request.get("cache_off") is True
     snap = prepare(cfg)
     try:
         if previous:
@@ -303,6 +320,7 @@ class Worker:
         self.task, self.cfg, self.log = task, cfg, log
         self.directory, self.transfers = Path(directory), {}
         self.groups, self.bundle_bytes = {}, 0
+        self.cache_job = "build"
         self.trace = Trace(task)
         self.snapshot = cfg["ci"]
         self.base = scope(cfg["team_id"], cfg["pipeline_id"])
@@ -318,6 +336,15 @@ class Worker:
     @contextlib.contextmanager
     def job(self, image):
         check(image in images().values(), "执行器已撤销")
+        with dependency_cache.file_cache(self, image) as mounts:
+            with self.container(image, mounts):
+                try:
+                    yield self
+                finally:
+                    dependency_cache.measure(self)
+
+    @contextlib.contextmanager
+    def container(self, image, mounts):
         script = self.cfg["project_type"] == ACTIONS
         flags = ["--network=none", "--cap-drop=ALL", "--tmpfs",
                  "/run/a2d:rw,nosuid,noexec,nodev,size=16m,mode=1777"] if script else []
@@ -326,7 +353,7 @@ class Worker:
         command(["docker", "run", "-d", "--rm", "--pull=never", "--name", self.name,
                  "--label", "app2docker.file-ci=" + self.task, "--init", "--pids-limit=1200",
                  "--memory=10g", "--cpus=4", "--security-opt=no-new-privileges", "-w", "/work",
-                 *flags, "--entrypoint", "sleep", image,
+                 *flags, *mounts, "--entrypoint", "sleep", image,
                  "5400" if self.snapshot.get("build") else "3900" if self.cfg["project_type"] == APK else "2100"])
         try:
             yield self

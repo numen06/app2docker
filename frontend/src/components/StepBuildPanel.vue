@@ -1294,6 +1294,9 @@
           <codemirror :model-value="buildConfigJson" :style="{height:'min(500px, 55dvh)', fontSize:'13px'}"
             :disabled="true" :extensions="jsonEditorExtensions" />
         </section>
+        <CachePolicy v-if="buildConfig.sourceType === 'git'" class="mb-3" v-model="cachePolicy" />
+        <p v-else class="mb-3 text-sm text-muted-foreground">上传文件没有固定仓库和分支，不复用依赖缓存。</p>
+        <UiLabel class="mb-3 flex items-center gap-2 text-sm"><UiCheckbox v-model="cacheOff" />本次跳过缓存</UiLabel>
         <!-- 构建配置摘要 -->
         <div class="build-summary-card mb-3">
           <div class="build-summary-card__header">
@@ -1640,6 +1643,7 @@
 </template>
 
 <script setup>
+import CachePolicy from "./CachePolicy.vue";
 import SearchCombobox from "@/components/ui/SearchCombobox.vue";
 import { toastSuccess, toastError, toastInfo, toastApiError } from "@/utils/notify";
 
@@ -1683,6 +1687,7 @@ const buildStepIndicators = [
 const building = ref(false);
 
 // 构建配置
+const cachePolicy = ref(), cacheOff = ref(false);
 const buildConfig = ref({
   sourceType: "git", // 'file' | 'git'
   file: null,
@@ -2655,6 +2660,8 @@ const buildConfigJson = computed(() => {
     resource_package_ids: (buildConfig.value.resourcePackages || []).length > 0
       ? buildConfig.value.resourcePackages.map(pkg => pkg.package_id || pkg)
       : undefined,
+    cache_off: cacheOff.value,
+    cache: source ? cachePolicy.value : undefined,
     trigger_source: 'manual'
   }
 
@@ -3448,6 +3455,7 @@ async function startBuild() {
       // 文件上传构建
       // 构建步骤信息
       const buildSteps = {
+        cache_off: cacheOff.value,
         step1: {
           name:"选择数据源",
           completed: true,
@@ -3565,6 +3573,7 @@ async function startBuild() {
 
       // 构建步骤信息
       const buildSteps = {
+        cache_off: cacheOff.value, cache: cachePolicy.value,
         step1: {
           name:"选择数据源",
           completed: true,
@@ -3757,6 +3766,8 @@ async function startBuild() {
 }
 
 function resetBuildConfig() {
+  cacheOff.value = false;
+  cachePolicy.value = undefined;
   buildConfig.value = {
     sourceType: "git",
     file: null,

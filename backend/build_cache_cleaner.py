@@ -363,7 +363,8 @@ def _run_docker_cmd(args: list, timeout: int = 600) -> Tuple[bool, str, str]:
 
 def _execute_prune(config: dict) -> Tuple[bool, str]:
     keep_cache = bool(config.get("keep_builder_cache", False))
-    builder_cmd = ["docker", "builder", "prune", "-f"]
+    builder_cmd = ["docker", "buildx", "prune", "-f", "--filter", "type!=exec.cachemount",
+                   "--filter", "until=72h"]
     if not keep_cache:
         builder_cmd.append("--all")
 

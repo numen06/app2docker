@@ -88,3 +88,22 @@ outputs 列出脚本生成的 1 到 16 份产物。每份包含一个标识 plat
 平台简洁配置与仓库 Actions 工作流共用执行器。简洁配置中的 prepare 和 run 转换成运行步骤，outputs 每一项转换成一个 upload-artifact 步骤，配套文件随主文件收集。每个声明的平台单独归档，旧的合包记录仍可下载。旧配置可以继续使用，无需转换或提交仓库。
 
 在「构建与制品」点击「预检」，可查看转换后的作业和步骤。使用仓库工作流时，选择「GitHub Actions · 核心语法」，在授权的仓库和镜像中执行。仓库工作流的命名产物可用 download-artifact 在作业之间传递。两种配置沿用各自的网络与凭证授权。
+
+## 让下一次构建复用依赖
+
+在流水线「基本信息 → 依赖缓存」选择「自动识别」，保存后连续运行两次同一分支。手动 Git 构建在「开始构建」步骤设置。勾选「本次跳过缓存」只影响这一次。没有固定来源的上传包不复用依赖。
+
+表单与 YAML 共用配置。使用仓库托管时，把以下片段合并到仓库的 .app2docker.yaml。已有 build 时只添加 cache 子项。
+
+```yaml
+build:
+  cache:
+    mode: custom
+    presets: [go, npm]
+    paths: [.cache/compiler]
+```
+
+- 省略 cache 时跟随构建类型的默认值。使用 mode: auto 自动选择，使用 mode: off 禁用依赖复用。自定义模式至少选择一项工具或目录。
+- 文件构建会把 .cache/compiler 挂到工作区内，脚本需要将编译缓存写入该目录。最多四项，仅接受 .cache/ 下一级目录，不能覆盖源码和制品。
+- Docker 镜像构建使用 BuildKit。内置模板按需挂载。项目自己的 Dockerfile 需要在下载依赖的 RUN 上声明挂载，例如 `RUN --mount=type=cache,target=/root/.npm/_cacache,sharing=locked npm ci`。平台保留原文件，按构建范围分配缓存。
+- 在历史运行的 Flow 查看节点、工具、复用状态与镜像层命中数。复用目录后，依赖工具仍会根据锁文件决定需要下载哪些包。查看或清理缓存请进入「Docker 管理 → 构建缓存」。

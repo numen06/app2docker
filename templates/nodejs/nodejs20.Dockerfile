@@ -15,7 +15,7 @@ WORKDIR /app
 COPY package*.json ./
 
 # 安装依赖
-RUN npm install
+RUN --mount=type=cache,target=/root/.npm/_cacache,sharing=locked npm install
 
 # 复制应用文件
 COPY . .

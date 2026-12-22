@@ -2,10 +2,12 @@ import { declaredOutputs } from "./fileCI.js";
 import { dump, load, JSON_SCHEMA } from "js-yaml";
 
 export const stages = { publish: "发布渠道", deploy: "部署任务", downstream: "下游流水线" };
+export const cacheTools = ["gradle","dart-pub","maven","npm","pnpm","yarn","go","cargo","pip","uv","esp-idf","platformio"];
 export const groups = Object.keys(stages);
 
 export function pipelineYaml(form, flow = form.flow) {
   const build = { ...form.flow?.build, ref: form.pipeline_id, type: form.project_type };
+  if (flow?.cache) build.cache = flow.cache;
   if (form.workflow_path) build.workflow = form.workflow_path;
   if (form.profile) build.profile = form.profile;
   const push = {
@@ -32,7 +34,7 @@ export function applyPipelineYaml(text, form) {
   if (text.length > 65536) throw Error("YAML 过大");
   const doc = load(text, { schema: JSON_SCHEMA, maxAliasCount: 0 });
   fields(doc, ["name", "trigger", "build", ...groups], "流水线");
-  fields(doc.build, ["ref", "type", "profile", "workflow", "outputs", "name", "strategy", "prepare", "setup", "run", "version_file", "directory", "source_paths"], "build");
+  fields(doc.build, ["ref", "type", "profile", "workflow", "cache", "outputs", "name", "strategy", "prepare", "setup", "run", "version_file", "directory", "source_paths"], "build");
   fields(doc.trigger, ["branch", "cron", "push"], "trigger");
   const push = doc.trigger.push;
   if (push) {
@@ -50,7 +52,17 @@ export function applyPipelineYaml(text, form) {
   if (![doc.name, doc.trigger.branch, doc.trigger.cron ?? "", doc.build.profile ?? ""]
     .every(v => typeof v === "string") || !doc.name.trim()) throw Error("请检查名称、分支、定时和 profile");
   const next = { source: "platform" };
-  const {ref, type, profile, workflow, ...build} = doc.build;
+  const {ref, type, profile, workflow, cache, ...build} = doc.build;
+  if (cache !== undefined) {
+    fields(cache, ["mode", "presets", "paths"], "build.cache");
+    const mode = cache.mode ?? "auto", presets = cache.presets ?? [], paths = cache.paths ?? [];
+    if (!["off", "auto", "custom"].includes(mode) || !Array.isArray(presets) || !Array.isArray(paths)
+        || presets.some(x => !cacheTools.includes(x)) || paths.length > 4
+        || paths.some(x => typeof x !== "string" || !/^\.cache\/[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/.test(x))
+        || new Set(paths).size !== paths.length || new Set(presets).size !== presets.length
+        || (mode === "custom") !== Boolean(presets.length + paths.length)) throw Error("build.cache 模式、预设或路径不正确");
+    next.cache = cache;
+  }
   if (Object.keys(build).length) {
     if (!["matrix", "feige-gateway"].includes(type)) throw Error("请选择原生文件构建执行器");
     if (("outputs" in build) === ("strategy" in build)) throw Error("请选择 outputs 或 strategy 其中一种");

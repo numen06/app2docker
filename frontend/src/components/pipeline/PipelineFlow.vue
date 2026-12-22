@@ -16,6 +16,7 @@ import {taskLocation} from "@/composables/useTaskNavigation";
 const PipelineGraph = defineAsyncComponent(() => import("./PipelineGraph.vue"));
 const props = defineProps({form: Object, section: String, task: String});
 const info = ref(null), failure = ref(""), draft = ref(""), yamlError = ref("");
+const cacheLabels = {discarded:"构建失败，已停用该缓存", private:"凭证任务，已跳过", off:"已跳过", unavailable:"未使用", cold:"首次建立", reused:"复用目录", busy:"占用中，已跳过", legacy:"节点未升级", namespace:"已分配独立缓存", layers:"仅镜像层"};
 const detail = computed(() => props.task ? info.value?.run : null);
 const repo = computed(() => props.form.flow?.source === "repository");
 const options = computed(() => info.value?.options || {});
@@ -141,6 +142,16 @@ const short = value => value?.slice(0,12);
         <RouterLink class="text-primary" :to="taskLocation(task)">构建详情</RouterLink>
       </div>
       <PipelineGraph :key="task || form.pipeline_id" :graph="graph" :downloading="downloading" @download="download"/>
+      <div v-if="detail?.caches?.length" class="space-y-2 rounded-lg border p-3">
+        <h4 class="font-medium">构建缓存</h4>
+        <div v-for="c in detail.caches" :key="c.job" class="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+          <span>{{ c.job }} · {{ c.node === "local" ? "本机" : c.node }}</span>
+          <span>{{ cacheLabels[c.status] || c.status }}</span>
+          <span>{{ [...c.tools,...(c.paths || [])].join(" · ") }}</span>
+          <span v-if="c.engine === 'buildkit'">镜像层命中 {{ c.layers }} 次</span>
+          <span v-if="c.size != null">{{ (c.size/1048576).toFixed(1) }} MiB</span>
+        </div>
+      </div>
       <p v-if="!graph.nodes.some(n => ['deploy','downstream','publish','hook'].includes(n.data.kind))" class="text-muted-foreground">{{ task ? "无已关联的下游记录" : "尚未关联发布、部署或下游流水线" }}</p>
     </template>
   </section>

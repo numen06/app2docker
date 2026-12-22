@@ -17,6 +17,9 @@ fn build_command(job: &Value) -> Result<Command> {
     let mut cmd = Command::new("docker");
     cmd.args(["buildx", "build", "--progress=plain", "--output=type=docker,dest=-",
               "--provenance=false", "--file", file]);
+    if job["no_cache"] == true {
+        cmd.arg("--no-cache");
+    }
     if job["pull"] == true {
         cmd.arg("--pull");
     }
@@ -28,6 +31,10 @@ fn build_command(job: &Value) -> Result<Command> {
     if let Some(args) = job["args"].as_object() {
         for (name, value) in args {
             ensure!(!name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'), "invalid build arg");
+            if name == "BUILDKIT_CACHE_MOUNT_NS" {
+                let token = value.as_str().and_then(|v| v.strip_prefix("a2d-")).context("cache namespace")?;
+                ensure!(token.len() == 32 && token.bytes().all(|b| b.is_ascii_hexdigit()), "invalid cache namespace");
+            }
             cmd.arg("--build-arg").arg(format!("{name}={}", value.as_str().context("invalid value")?));
         }
     }
@@ -84,7 +91,8 @@ async fn session(cfg: &Config) -> Result<()> {
     loop {
         tokio::select! {
             _ = beat.tick() => {
-                let status = host::snapshot(false).await;
+                let mut status = host::snapshot(false).await;
+                status["host_info"]["buildkit_cache"] = json!(1);
                 ws.send(Message::Text(status.to_string().into())).await?;
             }
             frame = ws.next() => match frame.context("closed")?? {
@@ -120,4 +128,16 @@ pub async fn serve(mut cfg: Config) -> Result<()> {
 fn rejects_out_of_context_paths() {
     assert!(build_command(&json!({"dockerfile":"../Dockerfile"})).is_err());
     assert!(build_command(&json!({"dockerfile":"app/Dockerfile"})).is_ok());
+}
+
+#[test]
+fn cache_namespace_and_single_build_bypass() {
+    let mut job = json!({"dockerfile":"Dockerfile","no_cache":true,
+        "args":{"BUILDKIT_CACHE_MOUNT_NS":"a2d-0123456789abcdef0123456789abcdef"}});
+    let cmd = build_command(&job).unwrap();
+    let args: Vec<_> = cmd.as_std().get_args().collect();
+    assert!(args.iter().any(|&a| a == "--no-cache"));
+    assert!(args.iter().any(|&a| a == "BUILDKIT_CACHE_MOUNT_NS=a2d-0123456789abcdef0123456789abcdef"));
+    job["args"]["BUILDKIT_CACHE_MOUNT_NS"] = json!("shared");
+    assert!(build_command(&job).is_err());
 }

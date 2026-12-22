@@ -22,13 +22,13 @@ RUN apk add --no-cache git
 COPY go.mod go.sum* ./
 
 # 下载依赖
-RUN if [ -f go.mod ]; then go mod download; fi
+RUN --mount=type=cache,target=/go/pkg/mod,sharing=locked if [ -f go.mod ]; then go mod download; fi
 
 # 复制源代码
 COPY . .
 
 # 编译应用
-RUN go build -ldflags="-s -w" -o /app/main .
+RUN --mount=type=cache,target=/go/pkg/mod,sharing=locked --mount=type=cache,target=/root/.cache/go-build,sharing=locked go build -ldflags="-s -w" -o /app/main .
 
 # 运行阶段
 FROM alpine:latest

@@ -280,6 +280,8 @@ class PipelineScheduler:
             if disk_percent is None:
                 return
 
+            from backend.dependency_cache import daily_cleanup
+            daily_cleanup(disk_percent)
             state = load_cleanup_state()
             need, reason = should_cleanup(disk_percent, maint_cfg, state)
             if not need:

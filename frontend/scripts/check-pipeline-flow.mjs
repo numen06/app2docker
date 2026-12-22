@@ -6,6 +6,8 @@ const base = {
   branch_tag_mapping: [{ branch: 'dev', tag: 'test', _rowId: 'ui-only' }],
 };
 const cases = [
+  {cache:{mode:"custom", presets:["gradle","dart-pub"], paths:[".cache/compiler"]}},
+  {cache:{mode:"off"}}, {cache:{mode:"auto"}},
   {publish:[{ref:'android-test',artifact:'apk',mode:'manual'}]},
   {deploy:['a','b'].map(ref=>({ref,artifact:'image',mode:'auto'}))},
   {downstream:[{ref:'web',artifact:'dist.zip',mode:'manual'}]},
@@ -25,7 +27,7 @@ for (const flow of cases) {
   assert.throws(()=>applyPipelineYaml(yaml+'\nname: duplicated',form));
   assert.deepEqual(form,saved);
 }
-console.log('Pipeline YAML · 5 roundtrips and rejection checks passed');
+console.log('Pipeline YAML · 8 roundtrips and rejection checks passed');
 
 const {pipelineGraph, importedGraph} = await import('../src/utils/pipelineGraph.js');
 const targets = ['agent','ssh','portainer'].map(type => ({type, name:'app'}));

@@ -2057,6 +2057,8 @@ class BuildManager:
                 os.path.join(build_context, "Dockerfile"), "w", encoding="utf-8"
             ) as f:
                 f.write(dockerfile_content)
+            from backend.dependency_cache import render_mounts
+            render_mounts(template_file, os.path.join(build_context, "Dockerfile"), task_id)
             log(f"✅ 已生成 Dockerfile\n")
             warn_for_risky_maven_offline_build(
                 os.path.join(build_context, "Dockerfile"), log
@@ -2475,7 +2477,8 @@ class BuildManager:
             selected_services=selected_services,
             service_push_config=service_push_config,
             push_mode=push_mode,
-            build_steps={},  # 构建步骤信息
+            build_steps={"cache_off": task_config.get("cache_off") is True,
+                         **({"cache": task_config["cache"]} if task_config.get("cache") else {})},
             service_template_params=service_template_params,
             resource_package_ids=resource_package_ids,
             trigger_source=trigger_source,
@@ -3075,6 +3078,9 @@ class BuildManager:
                 if merged.get("push_mode"):
                     push_mode = merged["push_mode"]
 
+                from backend.dependency_cache import record_context
+                record_context(task_id, used_profile, project_type, sub_path, yaml_config,
+                               (self.task_manager.get_task(task_id) or {}).get("pipeline_id"))
                 # A profile cannot bypass the repository's common release policy.
                 from backend.release_policy import (
                     approved_dev_target, claim_release, recorded_policy, validate_release,
@@ -3317,6 +3323,8 @@ class BuildManager:
                     dockerfile_path,
                     all_template_params,
                 )
+                from backend.dependency_cache import render_mounts
+                render_mounts(template_path, dockerfile_path, task_id)
                 log(f"✅ 已生成 Dockerfile\n")
 
             warn_for_risky_maven_offline_build(dockerfile_path, log)
@@ -5504,6 +5512,13 @@ class BuildTaskManager:
 
             if serializable_kwargs.get("ci"):
                 task_config = {**serializable_kwargs, "image_name": image_name, "tag": tag}
+            elif task_config:
+                steps = serializable_kwargs.get("build_steps") or {}
+                if isinstance(steps, dict):
+                    task_config["cache_off"] = steps.get("cache_off") is True
+                    if not task_config.get("pipeline_id") and "cache" in steps:
+                        from backend.dependency_cache import validate
+                        task_config["cache"] = validate(steps["cache"])
             # 保存任务到数据库
             from backend.database import get_db_session
             from backend.models import Task

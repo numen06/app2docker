@@ -548,6 +548,7 @@
             ><AppIcon  name="times" /></UiButton>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+            <UiLabel class="mb-3 flex items-center gap-2 text-sm"><UiCheckbox v-model="cacheOff" />本次跳过缓存</UiLabel>
             <div class="mb-3">
               <UiLabel class="block text-sm font-medium text-foreground">
                 <strong>选择分支或标签</strong>
@@ -807,6 +808,7 @@ const permissionDialogOpen = ref(false);
 const permissionPipeline = ref(null);
 const showManualRunModal = ref(false);
 const manualRunPipeline = ref(null);
+const cacheOff = ref(false);
 const manualRunSelectedBranch = ref("");
 const manualRunBranches = ref([]);
 const manualRunTags = ref([]);
@@ -1139,6 +1141,7 @@ async function runPipeline(pipeline) {
   // 设置防抖定时器（500ms）
   debounceTimers.value[pipelineId] = setTimeout(async () => {
     // 保存要触发的流水线
+    cacheOff.value = false;
     manualRunPipeline.value = pipeline;
     manualRunSelectedBranch.value = makeManualRunRefValue("branch", pipeline.branch ||""); // 默认使用配置的分支
 
@@ -1408,6 +1411,7 @@ async function confirmManualRun() {
       selectedRefType ==="tag"
         ? { ref_type:"tag", ref_name: selectedBranch }
         : { branch: selectedBranch, ref_type:"branch", ref_name: selectedBranch };
+    runPayload.cache_off = cacheOff.value;
     console.log("   - 请求体:", runPayload);
 
     // 调用API时传递分支参数（使用保存的值，而不是 manualRunSelectedBranch.value）

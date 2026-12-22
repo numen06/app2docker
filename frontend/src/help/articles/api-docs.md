@@ -52,3 +52,6 @@ CLI 跟踪时将实时日志写入标准错误，最终结果以 JSON 写入标�
 
 ## 跟踪任务
 使用 `app2docker task status TASK_ID` 查询状态，使用 `app2docker task logs TASK_ID --follow` 跟踪日志。执行 `app2docker pipeline trigger PIPELINE_ID --branch dev --detach` 会真实提交任务，先确认目标分支、推送选项和回调。通过 API 调用时按「接口说明」选择认证方式，并带上对应团队参数。
+
+## 单次跳过缓存
+手动触发流水线时，向 `POST /api/pipelines/{pipeline_id}/run` 传入 `{"cache_off":true}`。手动 Git 构建可在 `build_steps` 中传入 `cache_off` 或 `cache`。例如 `{"build_steps":{"cache":{"mode":"auto"}}}`。跳过优先于其他配置，不改变后续触发规则。

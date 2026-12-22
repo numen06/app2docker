@@ -1,5 +1,8 @@
 <template>
   <div class="pipeline-form-editor">
+                <CachePolicy v-if="section === 'basic'" class="mb-3"
+                  :repository="formData.flow?.source === 'repository'"
+                  :model-value="formData.flow?.cache" @update:model-value="setCache" />
                 <!-- 基本信息 Tab -->
                 <div
                   v-if="section === 'basic'"
@@ -1621,6 +1624,7 @@
 </template>
 
 <script setup>
+import CachePolicy from "../CachePolicy.vue";
 import PipelineBuildMode from "./PipelineBuildMode.vue";
 import { isFileCI } from "@/utils/fileCI";
 import { toastSuccess, toastError, toastInfo, toastApiError } from "@/utils/notify";
@@ -1648,6 +1652,11 @@ if (!editor) {
   throw new Error("PipelineFormEditor 需要在 pipelineEditor 上下文中使用");
 }
 const formData = editor.formData;
+function setCache(cache) {
+  const flow = formData.value.flow ??= {source:"platform"};
+  if (cache) flow.cache = cache;
+  else delete flow.cache;
+}
 
 watch(
   () => props.section,

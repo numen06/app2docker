@@ -5,6 +5,7 @@
       <Badge variant="warning">业务发布关闭</Badge>
       <Button size="sm" variant="outline" :disabled="busy" @click="refresh">刷新制品</Button>
       <Button size="sm" variant="outline" :disabled="busy" @click="preview">预检</Button>
+      <UiLabel class="flex items-center gap-2 text-sm"><UiCheckbox v-model="cacheOff" />本次跳过缓存</UiLabel>
       <Button size="sm" :disabled="busy || !pipeline.enabled" @click="run">构建 {{ pipeline.branch }}</Button>
     </header>
     <p class="my-2 text-muted-foreground" role="status">{{ busy ? '处理中…' : message || '按提交、任务或文件名查找归档，下载前可校验全部文件。' }}</p>
@@ -114,9 +115,11 @@ function preview() {
     message.value = ["预检通过", data.commit, ...(data.outputs || data.matrix || data.jobs).map(j => j.platform || j.name)].join(" · ");
   });
 }
+const cacheOff = ref(false);
 function run() {
   return request(async () => {
-    const { data } = await axios.post(base() + "/run", {}, { timeout: 180000 });
+    const { data } = await axios.post(base() + "/run", {cache_off:cacheOff.value}, { timeout: 180000 });
+    cacheOff.value = false;
     message.value = "已提交 " + data.task_id + "，进度将自动刷新。";
     emit("submitted");
   });

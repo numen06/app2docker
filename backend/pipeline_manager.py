@@ -186,10 +186,13 @@ class PipelineManager:
         created_by: str = None,
         config_source: str = "native",
         workflow_path: str = None,
+        cache: dict = None,
     ) -> str:
         """创建流水线配置"""
         from backend.ci_runner import validate
         validate(project_type, config_source, workflow_path)
+        from backend.dependency_cache import validate as validate_cache
+        flow = {"cache": validate_cache(cache)} if cache is not None else {}
         pipeline_id = str(uuid.uuid4())
 
         # 生成 Webhook Token
@@ -236,7 +239,7 @@ class PipelineManager:
                 git_url=git_url,
                 branch=branch,
                 profile=(profile or "").strip() or None,
-                config_source=config_source, workflow_path=workflow_path or None,
+                config_source=config_source, workflow_path=workflow_path or None, flow=flow,
                 sub_path=sub_path,
                 project_type=project_type,
                 template=template,

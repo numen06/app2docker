@@ -1,5 +1,7 @@
 """Single-slot Rust workers for team-scoped Docker image builds."""
 import asyncio
+import contextlib
+from backend import dependency_cache as cache
 import io
 import json
 import logging
@@ -98,6 +100,8 @@ class Slot:
         self.job = None
         self.ready = False
         self.retiring = False
+        self.cache = False
+        self.arch = None
 
 
 class Job:
@@ -125,7 +129,7 @@ def worker_state(host_id):
         return "ready" if slot.ready else "waiting"
 
 
-def _claim(task_id, job):
+def _claim(task_id, job, *, wake=True):
     with _lock:
         if not _slots:
             return
@@ -139,48 +143,92 @@ def _claim(task_id, job):
         allowed = {r.host_id for r in db.query(AgentHost.host_id).filter_by(
             team_id=task.team_id, host_type="agent", purpose="build", status="online")}
     with _lock:
-        for key, slot in _slots.items():
+        preferred = getattr(job, "preferred", set())
+        for key, slot in sorted(_slots.items(), key=lambda item: item[0] not in preferred):
+            if getattr(job, "fresh", False) and not slot.cache:
+                continue
             if key in allowed and slot.host["team_id"] == team and slot.ready and not slot.job:
                 slot.job = job
                 slot.ready = False
-                slot.loop.call_soon_threadsafe(slot.wake.set)
+                if wake:
+                    slot.loop.call_soon_threadsafe(slot.wake.set)
                 return slot
 
 
 def scheduled_build(builder, task_id, **options):
     """Keep existing Buildx handling for jobs needing push, credentials or multiple platforms."""
-    with _lock:
-        local = not _slots
-    if (local or options.get("push") or options.get("auth_config")
-            or len(options.get("platforms") or []) > 1 or not isinstance(options["tag"], str)):
-        yield from builder.build_image(**options)
-        return
-    job = Job(options)
-    try:
-        slot = _claim(task_id, job)
-        if not slot:
-            yield from builder.build_image(**options)
-            return
-        yield {"stream": "分配到构建节点 " + slot.host["name"] + "\n"}
-        deadline = time.monotonic() + 3700
-        while not job.done.is_set() or not job.events.empty():
-            try:
-                yield {"stream": job.events.get(timeout=1)}
-            except queue.Empty:
-                if time.monotonic() >= deadline:
-                    raise TimeoutError("远端构建超时")
-                if not job.done.is_set():
-                    yield {"stream": ""}
-        if job.error:
-            raise RuntimeError(job.error)
+    cfg = None
+    if options.get("path"):
         with get_db_session() as db:
             task = db.get(Task, task_id)
-            if not task or task.status == "stopped" or task.team_id != slot.host["team_id"]:
-                raise RuntimeError("任务已停止或团队变更")
-        _load_image(builder.client, job.result, options["tag"])
-        yield {"stream": "Successfully built and tagged " + options["tag"] + "（构建节点回传）\n"}
+            if task:
+                cfg = cache.image_config(db, task)
+    if any(str(k).split("=")[0].strip().upper() == "BUILDKIT_CACHE_MOUNT_NS"
+           for field in ("buildargs", "build_args") for k in (options.get(field) or {})):
+        raise ValueError("缓存命名空间由服务端管理")
+    with _lock:
+        local = not _slots
+    local = (local or options.get("push") or options.get("auth_config")
+             or len(options.get("platforms") or []) > 1 or not isinstance(options["tag"], str))
+    job = None if local else Job(options)
+    slot = None
+    try:
+        if job:
+            job.fresh = bool(cfg and cfg.get("cache_off"))
+            if cfg and cfg["cache"].get("mode") != "off":
+                try:
+                    job.preferred = {r["node"] for r in cache.records(cfg["team_id"]) if
+                                     r["engine"] == "buildkit" and r["pipeline"] == cfg.get("pipeline_id")
+                                     and r["ref"] == cfg.get("branch") and not r["failed"]}
+                except Exception:
+                    logger.warning("构建缓存亲和信息不可用")
+            slot = _claim(task_id, job, wake=False)
+        node = slot.host["host_id"] if slot else "local"
+        if cfg and slot:
+            cfg["worker_arch"] = slot.arch
+        lease = cache.image_cache(task_id, cfg, options, node, not slot or slot.cache) if cfg else contextlib.nullcontext()
+        with lease as data:
+            if data:
+                yield {"stream": "依赖缓存 " + data["status"] + " · " + node + "\n"}
+            stream = _remote(builder, task_id, job, slot) if slot else builder.build_image(**options)
+            for chunk in stream:
+                if data and isinstance(chunk, dict):
+                    data["layers"] += len(re.findall(r"(?m)^#\d+ CACHED\s*$", chunk.get("stream") or ""))
+                    if chunk.get("error") or chunk.get("errorDetail"):
+                        data["error"] = True
+                yield chunk
     finally:
-        job.close()
+        if job:
+            job.close()
+        if slot and not getattr(job, "sent", False):
+            with _lock:
+                if slot.job is job:
+                    slot.job = None
+                    slot.ready = True
+
+
+def _remote(builder, task_id, job, slot):
+    job.sent = True
+    slot.loop.call_soon_threadsafe(slot.wake.set)
+    yield {"stream": "分配到构建节点 " + slot.host["name"] + "\n"}
+    options = job.options
+    deadline = time.monotonic() + 3700
+    while not job.done.is_set() or not job.events.empty():
+        try:
+            yield {"stream": job.events.get(timeout=1)}
+        except queue.Empty:
+            if time.monotonic() >= deadline:
+                raise TimeoutError("远端构建超时")
+            if not job.done.is_set():
+                yield {"stream": ""}
+    if job.error:
+        raise RuntimeError(job.error)
+    with get_db_session() as db:
+        task = db.get(Task, task_id)
+        if not task or task.status == "stopped" or task.team_id != slot.host["team_id"]:
+            raise RuntimeError("任务已停止或团队变更")
+    _load_image(builder.client, job.result, options["tag"])
+    yield {"stream": "Successfully built and tagged " + options["tag"] + "（构建节点回传）\n"}
 
 
 async def _exchange(ws, job):
@@ -190,7 +238,7 @@ async def _exchange(ws, job):
     with await asyncio.to_thread(_context, opts["path"], file) as context:
         await ws.send_json({"type": "build", "dockerfile": file, "target": opts.get("target"),
                             "platform": (opts.get("platforms") or [None])[0],
-                            "args": args, "pull": bool(opts.get("pull"))})
+                            "no_cache": bool(opts.get("no_cache")), "args": args, "pull": bool(opts.get("pull"))})
         while data := await asyncio.to_thread(context.read, 256 * 1024):
             if job.cancel.is_set():
                 raise RuntimeError("已取消")
@@ -275,6 +323,8 @@ async def worker_socket(ws: WebSocket):
             if read in done:
                 report = read.result()
                 info = report["host_info"]
+                slot.cache = info.get("buildkit_cache") == 1
+                slot.arch = str(info.get("arch") or "")[:32]
                 info.update(deploy_enabled=False, building=False)
                 if not manager.update_host_status(key, "online", info, report["docker_info"]):
                     break

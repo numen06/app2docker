@@ -114,11 +114,12 @@ def preview(request, pipeline_id):
         raise HTTPException(422, str(exc))
 
 
-async def dispatch(p, branch, kind, trigger, commit=None, actor=None, delivery=None):
+async def dispatch(p, branch, kind, trigger, commit=None, actor=None, delivery=None, cache_off=False):
     from backend.handlers import BuildManager
     ref = ("refs/tags/" if kind == "tag" else "refs/heads/") + (branch or "")
     try:
         cfg = ci_runner.config(p, trigger, branch, kind, commit)
+        cfg["cache_off"] = cache_off
         if delivery:
             cfg["delivery"] = delivery
         task = await asyncio.to_thread(BuildManager()._trigger_task_from_config, cfg, actor=actor)

@@ -1392,6 +1392,7 @@ async function savePipeline() {
       if (onSaved) onSaved(pipelineId);
       return pipelineId;
     } else {
+      if (flow?.cache) payload.cache = flow.cache;
       const res = await axios.post("/api/pipelines", payload);
       const newId = res.data?.pipeline_id;
       if (newId) {

@@ -30,7 +30,11 @@ def identifier(value):
 
 
 def validate(flow):
-    require(isinstance(flow, dict) and set(flow) <= {*KINDS, "source", "build"}, "关联配置包含未知字段")
+    require(isinstance(flow, dict) and set(flow) <= {*KINDS, "source", "build", "cache"}, "关联配置包含未知字段")
+    if "cache" in flow:
+        from backend.dependency_cache import validate as validate_cache
+        validate_cache(flow["cache"])
+        require(flow.get("source") != "repository", "仓库托管时请在仓库配置缓存")
     if "build" in flow:
         from backend.ci_matrix import validate as validate_matrix
         validate_matrix(flow["build"])
@@ -65,7 +69,10 @@ def validate(flow):
 def repository_flow(document):
     require(isinstance(document, dict), "仓库 YAML 根节点应为对象")
     data = {k: document[k] for k in KINDS if k in document}
-    require(data, ".app2docker.yaml 未声明 publish、deploy 或 downstream")
+    build = document.get("build")
+    if isinstance(build, dict) and "cache" in build:
+        data["cache"] = build["cache"]
+    require(data, ".app2docker.yaml 未声明 publish、deploy、downstream 或 build.cache")
     return validate(data)
 
 
@@ -144,10 +151,10 @@ def validate_update(pipeline, flow, user):
     if "build" in flow:
         from backend.ci_runner import GATEWAY, MATRIX
         require(pipeline["project_type"] in (GATEWAY, MATRIX), "请选择原生文件构建执行器")
-    if flow.get("build") != (pipeline.get("flow") or {}).get("build"):
+    if any(flow.get(k) != (pipeline.get("flow") or {}).get(k) for k in ("build", "cache")):
         with get_db_session() as db:
             require(get_effective_permission(db, user, "pipeline", pipeline["pipeline_id"]) == "admin",
-                    "修改构建命令需要流水线管理权限")
+                    "修改构建命令或缓存需要流水线管理权限")
     if not any(flow.get(kind) for kind in KINDS):
         return
     with get_db_session() as db:
@@ -382,6 +389,7 @@ def read_flow(request, pipeline_id, task_id=None):
                 image=task.image if task else None, tag=task.tag if task else None,
                 status=task.status if task else rows.get("result", {}).get("status", "unknown"),
                 repository=rows.get("repository", {}).get("flow") or plan.get("repository_flow"),
+                caches=[v for k, v in rows.items() if k.startswith("cache:")],
                 images=[v for k, v in rows.items() if k.startswith("image:")],
                 received=[v for k, v in rows.items() if k.startswith("received:")])
             hooks = [v for k, v in rows.items() if k.startswith("hook:")]
