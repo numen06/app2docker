@@ -83,6 +83,8 @@ app2docker build --source git --no-push --json
 
 ### 1. 构建并启动
 
+也可以直接下载发行版源码，解压后在项目根目录从 `docker build` 开始。Docker 会下载依赖、生成字体并编译前端和 Rust Agent，无需另外下载或上传静态资源包。
+
 ```sh
 git clone --branch v3.3.3 --depth 1 https://gitee.com/numen06/app2docker.git
 cd app2docker

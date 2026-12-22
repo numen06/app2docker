@@ -1,8 +1,9 @@
 # 多阶段构建：前端 + 后端
 
 # ============ 阶段 1: 构建前端 ============
-# 使用阿里云 Node.js 镜像加速下载
-FROM alibaba-cloud-linux-3-registry.cn-hangzhou.cr.aliyuncs.com/alinux3/node:20.16 AS frontend-builder
+# 前端依赖要求 Node.js >= 20.19，可用 --build-arg NODE_IMAGE=node:22-alpine 切换镜像源
+ARG NODE_IMAGE=docker.m.daocloud.io/library/node:22-alpine
+FROM ${NODE_IMAGE} AS frontend-builder
 
 # 切换到 root 用户以创建目录
 USER root
@@ -20,20 +21,23 @@ USER node
 # 设置 Node.js 环境变量（构建时需要 devDependencies，所以不设置 NODE_ENV=production）
 ENV NODE_OPTIONS="--max-old-space-size=4096"
 
-# 复制 package.json 与 postinstall 脚本（npm install 会执行 copy-misans-fonts）
+# 从锁文件安装依赖，postinstall 从 misans-vf 生成字体
 COPY --chown=node:node frontend/package*.json ./
 COPY --chown=node:node frontend/scripts ./scripts
 
 # 安装依赖（包括 devDependencies，因为 vite 在 devDependencies 中）
-RUN npm config set registry https://registry.npmmirror.com && \
-    npm install --legacy-peer-deps && \
-    npm cache clean --force
+RUN npm ci --include=dev --legacy-peer-deps --no-fund --no-audit \
+    --registry=https://registry.npmmirror.com
 
 # 复制剩余前端代码并构建
 COPY --chown=node:node frontend/ ./
 
 # 构建生产版本（输出到 /app/dist）
 RUN npm run build
+
+# 仅保留编译输出，避免将 Node 工具链和依赖带入运行镜像
+FROM scratch AS frontend-assets
+COPY --from=frontend-builder /app/dist/ /dist/
 
 # ============ 阶段 2: Python 后端基础镜像 ============
 FROM registry.cn-shanghai.aliyuncs.com/51jbm/docker:27.2.0-cli AS backend-base
@@ -124,8 +128,8 @@ ENTRYPOINT ["/usr/local/bin/app2docker-agent"]
 FROM backend-base AS app2docker
 COPY --from=agent-builder /agent/target/release/app2docker-agent /usr/local/bin/app2docker-agent
 
-# 从第一阶段复制构建好的前端文件（vite.config.js 中 outDir 设置为 '../dist'）
-COPY --from=frontend-builder /app/dist ./dist
+COPY --from=frontend-assets /dist/ ./dist/
+RUN test -s dist/index.html && test -s dist/fonts/misans/MiSans.min.css
 
 # 复制内置模板
 COPY templates/ ./templates/

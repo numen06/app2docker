@@ -5,7 +5,8 @@ import subprocess
 import sys
 
 PRIVATE_PATH = re.compile(
-    r"^(?:scripts/(?:[^/]+-data\.json$|android_[^/]+/|ci-images/|nuc_.*\.py$|"
+    r"^(?:(?:frontend/)?dist/|frontend-assets[./]|frontend/public/fonts/misans/(?:.*\.woff2|MiSans\.min\.css)$|"
+    r"scripts/(?:[^/]+-data\.json$|android_[^/]+/|ci-images/|nuc_.*\.py$|"
     r".*android.*signer.*\.py$|get_agent_token\.py$)|deployment\.conf$|config\.yml$|"
     r"data/(?:config\.yml$|logs/)|\.cursor/plans/|\.codex-attachments/)"
     r"|(?:^|/)\.env(?:$|\.(?!example$))|\.(?:p12|pfx|jks|keystore|pem|key)$", re.I

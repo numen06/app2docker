@@ -11,7 +11,13 @@ ENV/
 # Node
 node_modules/
 frontend/node_modules/
+dist/
 frontend/dist/
+frontend/public/fonts/misans/*.woff2
+frontend/public/fonts/misans/MiSans.min.css
+frontend-assets/
+frontend-assets.*
+.codegraph/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
